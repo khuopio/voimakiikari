@@ -33,3 +33,9 @@ google-services.json
 
 # Android Profiling
 *.hprof
+
+# Secrets: API keys live in environment variables, never in the repo
+.env
+*.env
+.env.*
+!.env.example
