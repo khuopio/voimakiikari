@@ -1,5 +1,6 @@
-# Example for the Hetzner host. Keys come from a git-ignored .env file next to this one.
-# Put a TLS proxy such as Caddy in front for voimakiikari.net.
+# Hetzner host setup. Keys come from a git-ignored .env file next to this one.
+# Caddy serves HTTPS on 80/443 and is the only public entry point; the app port
+# stays inside the compose network.
 services:
   server:
     build:
@@ -7,9 +8,28 @@ services:
       dockerfile: server/Dockerfile
     restart: unless-stopped
     env_file: .env
-    ports:
-      - "127.0.0.1:8080:8080"
+    expose:
+      - "8080"
     volumes:
       - voimakiikari-data:/data
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - server
+    environment:
+      DOMAIN: ${DOMAIN:-api.voimakiikari.net}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
 volumes:
   voimakiikari-data:
+  caddy-data:
+  caddy-config:
