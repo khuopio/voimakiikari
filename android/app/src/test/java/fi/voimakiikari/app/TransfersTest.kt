@@ -108,3 +108,22 @@ class TransfersTest {
         assertEquals(2, series.times.size)
     }
 }
+
+class MapBaseTest {
+    @org.junit.Test
+    fun bundledMapParsesAndCoversFinland() {
+        val lines = java.io.File("src/main/assets/map_base.txt").readLines()
+        val shapes = fi.voimakiikari.app.ui.transfers.MapBase.parse(lines)
+        val finland = shapes.filter { it.kind == "FI" }
+        org.junit.Assert.assertTrue(finland.isNotEmpty())
+        // Helsinki's longitude and Utsjoki's latitude fall inside Finland's outline extent.
+        org.junit.Assert.assertTrue(finland.any { s -> s.lon.min() < 25.0f && s.lon.max() > 25.0f })
+        org.junit.Assert.assertTrue(finland.maxOf { it.lat.max() } > 69.5f)
+        // Every link is drawn inside the map.
+        for ((_, geo) in fi.voimakiikari.app.ui.transfers.LinkGeography) {
+            for (p in listOf(geo.from, geo.to, geo.label)) {
+                org.junit.Assert.assertTrue(p.first in 15.5..32.5 && p.second in 58.5..70.3)
+            }
+        }
+    }
+}

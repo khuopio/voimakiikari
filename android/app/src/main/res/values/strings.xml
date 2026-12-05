@@ -21,10 +21,12 @@
 
     <string name="finland">Finland</string>
     <string name="aland">Åland</string>
-    <string name="map_legend">Solid line: AC link. Dashed line: DC cable.</string>
+    <string name="map_legend">Solid line: AC link. Dashed line: DC cable. Arrows point the way power flows.</string>
 
     <string name="export_to">Export to %1$s</string>
     <string name="import_from">Import from %1$s</string>
+    <string name="flow_export_short">Export</string>
+    <string name="flow_import_short">Import</string>
     <string name="no_flow">No flow</string>
     <string name="no_data">No data</string>
     <string name="mw_value">%1$s MW</string>

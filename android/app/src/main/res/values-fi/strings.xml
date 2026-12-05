@@ -19,10 +19,12 @@
 
     <string name="finland">Suomi</string>
     <string name="aland">Ahvenanmaa</string>
-    <string name="map_legend">Yhtenäinen viiva: vaihtosähköyhteys. Katkoviiva: tasasähkökaapeli.</string>
+    <string name="map_legend">Yhtenäinen viiva: vaihtosähköyhteys. Katkoviiva: tasasähkökaapeli. Nuoli näyttää siirron suunnan.</string>
 
     <string name="export_to">Vienti: %1$s</string>
     <string name="import_from">Tuonti: %1$s</string>
+    <string name="flow_export_short">Vienti</string>
+    <string name="flow_import_short">Tuonti</string>
     <string name="no_flow">Ei siirtoa</string>
     <string name="no_data">Ei tietoa</string>
     <string name="mw_value">%1$s MW</string>

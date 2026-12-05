@@ -7,7 +7,7 @@ The Android app: Kotlin, Jetpack Compose, Retrofit and Room, minimum API 26. UI 
 Milestone 1: app skeleton and the Transfers screen.
 
 - Bottom navigation with the five screens from the spec. Transfers is the default tab; Status, Production, System and Market are placeholders.
-- Transfers: schematic map (arrow width follows MW, AC solid, DC dashed), net position, a card per border with direction and a bar against the intraday capacity (SE1, SE3, EE), a "no flow in 24 h" row for quiet borders, and a 6 h / 24 h / 7 d history chart with a shared zero line where tapping a border shows it alone.
+- Transfers: outline map of Finland and its neighbours with each link at its real location (arrow width follows MW, AC solid, DC dashed, a value chip per border), net position, a card per border with direction and a bar against the intraday capacity (SE1, SE3, EE), a "no flow in 24 h" row for quiet borders, and a 6 h / 24 h / 7 d history chart with a shared zero line where tapping a border shows it alone.
 - The snapshot refreshes every 60 s while the screen is visible. Values older than three polling intervals of their series are greyed out.
 - The last snapshot and history are kept in Room, so the screen works offline and says how old the data is.
 - "Source: Fingrid (CC BY 4.0)" on every screen.
@@ -45,3 +45,7 @@ Debug builds allow plain HTTP so they can talk to a local server; release builds
 | `ui` | Compose screens, navigation, theme |
 
 The dataset registry is the same `shared/registry` module the server uses (`implementation(project(":registry"))`).
+
+## Map base
+
+`app/src/main/assets/map_base.txt` holds simplified country and lake outlines from [Natural Earth](https://www.naturalearthdata.com/) 1:10m (public domain). Rebuild it with `tools/make_map.py` (needs `shapely`); the script's header has the details.

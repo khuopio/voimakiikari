@@ -1,22 +1,42 @@
 package fi.voimakiikari.app.ui.transfers
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fi.voimakiikari.app.R
@@ -29,157 +49,227 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Positions on the schematic, as fractions of the canvas width and height. */
-private object Nodes {
-    val finland = Offset(0.62f, 0.50f)
-    val aland = Offset(0.38f, 0.74f)
-    val position = mapOf(
-        "SE1" to Offset(0.30f, 0.20f),
-        "SE3" to Offset(0.12f, 0.60f),
-        "EE" to Offset(0.66f, 0.92f),
-        "NO" to Offset(0.62f, 0.07f),
-        "RU" to Offset(0.94f, 0.50f),
-    )
+private class MapColors(
+    val sea: Color,
+    val land: Color,
+    val finland: Color,
+    val outline: Color,
+    val leader: Color,
+    val label: Color,
+    val inactive: Color,
+)
+
+@Composable
+private fun mapColors(): MapColors {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return if (dark) {
+        MapColors(
+            sea = Color(0xFF16232F), land = Color(0xFF2B2F34), finland = Color(0xFF3B424B),
+            outline = Color(0xFF5C6670), leader = Color(0x99B0BEC5), label = Color(0x66FFFFFF),
+            inactive = Color(0xFF78828C),
+        )
+    } else {
+        MapColors(
+            sea = Color(0xFFD3E4F1), land = Color(0xFFEDEDE8), finland = Color(0xFFFFFFFF),
+            outline = Color(0xFFA3AEB8), leader = Color(0x99546E7A), label = Color(0x55000000),
+            inactive = Color(0xFF9AA4AD),
+        )
+    }
 }
 
-private class MapNode(val label: String, val at: Offset, val radius: Float)
-
 /**
- * A schematic of Finland and its neighbours with one arrow per link. Arrow width follows
- * the flow in MW and the arrow points the way power flows. AC links are solid, DC cables
- * dashed, stale or missing flows grey.
+ * Cross-border flows on an outline map. Each link is drawn where it really crosses the border;
+ * its width follows the MW and its arrow points the way power flows. AC links are solid, DC
+ * cables dashed, and missing or stale values grey. A value chip per border sits in the
+ * neighbouring country or sea, joined to its link by a thin leader line.
  */
 @Composable
 fun TransferMap(borders: List<BorderState>, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val shapes = remember { MapBase.load(context) }
+    val colors = mapColors()
     val measurer = rememberTextMeasurer()
-    val textColor = MaterialTheme.colorScheme.onSurface
-    val nodeColor = MaterialTheme.colorScheme.surfaceVariant
-    val fiColor = MaterialTheme.colorScheme.primaryContainer
-    val grey = MaterialTheme.colorScheme.outline
-    val finland = stringResource(R.string.finland)
-    val aland = stringResource(R.string.aland)
-    val names = borders.associate { it.border.code to it.border.localName() }
-    val mwLabels = borders.associate { it.border.code to it.mw?.let { mw -> formatMw(abs(mw)) } }
-
-    Canvas(modifier.fillMaxWidth().aspectRatio(1.1f)) {
-        val unit = min(size.width, size.height)
-        fun at(f: Offset) = Offset(f.x * size.width, f.y * size.height)
-
-        val fi = MapNode(finland, at(Nodes.finland), unit * 0.13f)
-        val ax = MapNode(aland, at(Nodes.aland), unit * 0.055f)
-        val neighbours = Nodes.position.mapValues { (code, p) ->
-            MapNode(names[code] ?: code, at(p), unit * 0.07f)
+    val finlandLabel = stringResource(R.string.finland)
+    val linkColors = borders.associate { state ->
+        state.border.code to when {
+            state.mw == null || state.stale || state.border.linkType == LinkType.NONE -> colors.inactive
+            else -> parseBorderColor(state.border.color)
         }
+    }
 
-        for (state in borders) {
-            val code = state.border.code
-            val (from, to) = when (code) {
-                // Positive Åland flow is from Åland to Sweden (SE3).
-                "AX_SE" -> ax to (neighbours["SE3"] ?: continue)
-                else -> fi to (neighbours[code] ?: continue)
-            }
-            val color = when {
-                state.mw == null || state.stale || state.border.linkType == LinkType.NONE -> grey
-                else -> parseBorderColor(state.border.color)
-            }
-            drawLink(
-                from = from,
-                to = to,
-                mw = state.mw,
-                direction = state.direction,
-                dashed = state.border.linkType == LinkType.DC,
-                color = color,
-                label = mwLabels[code]?.let { "$it MW" },
-                measurer = measurer,
-                textColor = textColor,
-            )
-        }
-
-        drawNode(fi, fiColor, textColor, measurer, bold = true)
-        drawNode(ax, nodeColor, textColor, measurer)
-        neighbours.values.forEach { drawNode(it, nodeColor, textColor, measurer) }
+    Box(
+        modifier
+            .fillMaxWidth()
+            .aspectRatio(MapProjection.aspect)
+            .clip(RoundedCornerShape(12.dp))
+            .clipToBounds(),
+    ) {
+        Box(
+            Modifier.fillMaxSize().drawWithCache {
+                val w = size.width
+                val h = size.height
+                val paths = shapes.map { shape ->
+                    val path = Path()
+                    for (i in shape.lon.indices) {
+                        val x = MapProjection.x(shape.lon[i].toDouble(), w)
+                        val y = MapProjection.y(shape.lat[i].toDouble(), h)
+                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    }
+                    path.close()
+                    shape.kind to path
+                }
+                val finlandText = measurer.measure(
+                    finlandLabel,
+                    TextStyle(color = colors.label, fontSize = 22.sp, fontWeight = FontWeight.Bold, letterSpacing = 4.sp),
+                )
+                onDrawBehind {
+                    drawRect(colors.sea)
+                    for ((kind, path) in paths) {
+                        val fill = when (kind) {
+                            "FI", "AX" -> colors.finland
+                            "LAKE" -> colors.sea
+                            else -> colors.land
+                        }
+                        drawPath(path, fill)
+                        drawPath(path, colors.outline, style = Stroke(width = 0.7.dp.toPx()))
+                    }
+                    drawText(
+                        finlandText,
+                        topLeft = Offset(
+                            MapProjection.x(26.4, w) - finlandText.size.width / 2f,
+                            MapProjection.y(63.6, h) - finlandText.size.height / 2f,
+                        ),
+                    )
+                    for (state in borders) {
+                        val geo = LinkGeography[state.border.code] ?: continue
+                        drawLink(state, geo, linkColors[state.border.code] ?: colors.inactive, colors.leader)
+                    }
+                }
+            },
+        )
+        ChipLayout(borders, Modifier.fillMaxSize())
     }
 }
 
-private fun DrawScope.drawNode(
-    node: MapNode,
-    fill: Color,
-    textColor: Color,
-    measurer: TextMeasurer,
-    bold: Boolean = false,
-) {
-    drawCircle(fill, node.radius, node.at)
-    val style = TextStyle(
-        color = textColor,
-        fontSize = if (bold) 14.sp else 11.sp,
-        fontWeight = if (bold) androidx.compose.ui.text.font.FontWeight.Bold else null,
-    )
-    val layout = measurer.measure(node.label, style)
-    val below = node.at.y + node.radius + 2.dp.toPx()
-    val y = if (below + layout.size.height > size.height) node.at.y - node.radius - layout.size.height else below
-    val x = (node.at.x - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width)
-    drawText(layout, topLeft = Offset(x, y))
-}
+private fun DrawScope.point(p: Pair<Double, Double>) =
+    Offset(MapProjection.x(p.first, size.width), MapProjection.y(p.second, size.height))
 
-private fun DrawScope.drawLink(
-    from: MapNode,
-    to: MapNode,
-    mw: Double?,
-    direction: FlowDirection,
-    dashed: Boolean,
-    color: Color,
-    label: String?,
-    measurer: TextMeasurer,
-    textColor: Color,
-) {
-    val dx = to.at.x - from.at.x
-    val dy = to.at.y - from.at.y
-    val length = hypot(dx, dy)
+private fun DrawScope.drawLink(state: BorderState, geo: LinkGeo, color: Color, leaderColor: Color) {
+    val from = point(geo.from)
+    val to = point(geo.to)
+    val mid = Offset((from.x + to.x) / 2, (from.y + to.y) / 2)
+
+    // Leader line from the chip to the link, under everything else.
+    drawLine(leaderColor, point(geo.label), mid, strokeWidth = 1.dp.toPx())
+
+    val magnitude = (abs(state.mw ?: 0.0) / 1500.0).coerceIn(0.0, 1.0).toFloat()
+    val width = 3.dp.toPx() + magnitude * 7.dp.toPx()
+    val direction = state.direction
+    val (tail, head) = if (direction == FlowDirection.IMPORT) to to from else from to to
+    val length = hypot(head.x - tail.x, head.y - tail.y)
     if (length == 0f) return
-    val ux = dx / length
-    val uy = dy / length
-    val start = Offset(from.at.x + ux * from.radius, from.at.y + uy * from.radius)
-    val end = Offset(to.at.x - ux * to.radius, to.at.y - uy * to.radius)
+    val angle = atan2(head.y - tail.y, head.x - tail.x)
+    val headLength = if (direction == FlowDirection.NONE) 0f else (width * 1.6f + 6.dp.toPx()).coerceAtMost(length * 0.6f)
+    val shaftEnd = Offset(head.x - cos(angle) * headLength * 0.8f, head.y - sin(angle) * headLength * 0.8f)
 
-    // 2 dp at zero, growing to 12 dp at 2,000 MW.
-    val magnitude = (abs(mw ?: 0.0) / 2000.0).coerceIn(0.0, 1.0).toFloat()
-    val width = 2.dp.toPx() + magnitude * 10.dp.toPx()
+    // A white casing keeps the link readable over coastlines.
+    drawLine(Color.White.copy(alpha = 0.7f), tail, shaftEnd, strokeWidth = width + 2.dp.toPx(), cap = StrokeCap.Round)
     drawLine(
-        color = color,
-        start = start,
-        end = end,
+        color,
+        tail,
+        shaftEnd,
         strokeWidth = width,
-        cap = StrokeCap.Round,
-        pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(12.dp.toPx(), 8.dp.toPx())) else null,
+        cap = if (state.border.linkType == LinkType.DC) StrokeCap.Butt else StrokeCap.Round,
+        pathEffect = if (state.border.linkType == LinkType.DC) {
+            PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 3.dp.toPx()))
+        } else {
+            null
+        },
     )
-
-    val mid = Offset((start.x + end.x) / 2, (start.y + end.y) / 2)
     if (direction != FlowDirection.NONE) {
-        // Export points from the first node to the second.
-        val angle = atan2(uy, ux) + if (direction == FlowDirection.EXPORT) 0f else Math.PI.toFloat()
-        val headLength = 10.dp.toPx() + width
-        val tip = Offset(mid.x + cos(angle) * headLength / 2, mid.y + sin(angle) * headLength / 2)
-        val spread = 0.5f
-        val head = Path().apply {
-            moveTo(tip.x, tip.y)
-            lineTo(tip.x - cos(angle - spread) * headLength, tip.y - sin(angle - spread) * headLength)
-            lineTo(tip.x - cos(angle + spread) * headLength, tip.y - sin(angle + spread) * headLength)
+        val spread = 0.55f
+        val arrow = Path().apply {
+            moveTo(head.x, head.y)
+            lineTo(head.x - cos(angle - spread) * headLength, head.y - sin(angle - spread) * headLength)
+            lineTo(head.x - cos(angle + spread) * headLength, head.y - sin(angle + spread) * headLength)
             close()
         }
-        drawPath(head, color)
+        drawPath(arrow, color)
     }
+}
 
-    if (label != null) {
-        val layout = measurer.measure(label, TextStyle(color = textColor, fontSize = 11.sp))
-        // Put the label beside the line, on the side away from the arrow.
-        val offset = 8.dp.toPx() + width / 2
-        val nx = -uy
-        val ny = ux
-        val x = (mid.x + nx * offset - layout.size.width / 2f).coerceIn(0f, size.width - layout.size.width)
-        val y = (mid.y + ny * offset - layout.size.height / 2f).coerceIn(0f, size.height - layout.size.height)
-        drawText(layout, topLeft = Offset(x, y))
+/** Places each border's chip centred on its label position, kept inside the map. */
+@Composable
+private fun ChipLayout(borders: List<BorderState>, modifier: Modifier) {
+    val placed = borders.filter { LinkGeography.containsKey(it.border.code) }
+    Layout(
+        content = { placed.forEach { FlowChip(it) } },
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val w = constraints.maxWidth
+        val h = constraints.maxHeight
+        val loose = Constraints(maxWidth = w, maxHeight = h)
+        val placeables = measurables.map { it.measure(loose) }
+        layout(w, h) {
+            placeables.forEachIndexed { i, p ->
+                val label = LinkGeography.getValue(placed[i].border.code).label
+                val cx = MapProjection.x(label.first, w.toFloat())
+                val cy = MapProjection.y(label.second, h.toFloat())
+                val x = (cx - p.width / 2f).roundToInt().coerceIn(0, (w - p.width).coerceAtLeast(0))
+                val y = (cy - p.height / 2f).roundToInt().coerceIn(0, (h - p.height).coerceAtLeast(0))
+                p.place(x, y)
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlowChip(state: BorderState) {
+    val mw = state.mw
+    val valueColor = if (state.stale) {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val status = when {
+        state.border.linkType == LinkType.NONE && state.direction == FlowDirection.NONE ->
+            stringResource(R.string.link_none)
+        mw == null -> stringResource(R.string.no_data)
+        state.direction == FlowDirection.EXPORT -> stringResource(R.string.flow_export_short)
+        state.direction == FlowDirection.IMPORT -> stringResource(R.string.flow_import_short)
+        else -> stringResource(R.string.no_flow)
+    }
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        shadowElevation = 2.dp,
+    ) {
+        Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(8.dp).clip(CircleShape).background(parseBorderColor(state.border.color)))
+                Text(
+                    state.border.localName(),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    modifier = Modifier.padding(start = 4.dp),
+                )
+            }
+            Text(
+                if (mw == null) "–" else stringResource(R.string.mw_value, formatMw(abs(mw))),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                color = valueColor,
+                maxLines = 1,
+            )
+            Text(
+                status,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
     }
 }
