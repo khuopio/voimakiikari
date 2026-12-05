@@ -42,4 +42,25 @@ class RateLimiterTest {
         l.acquire()
         assertEquals(3, l.callsInLast24h())
     }
+
+    @Test
+    fun spacesFromTheEndOfASlowResponse() = runTest {
+        val l = limiter()
+        l.acquire()
+        clock.advance(Duration.ofMillis(1_500)) // the response takes 1.5 s
+        l.finished()
+        l.acquire()
+        assertEquals(listOf(Duration.ofSeconds(2)), slept)
+    }
+
+    @Test
+    fun countsSpacingFromTheResponseEvenWhenFast() = runTest {
+        val l = limiter()
+        l.acquire()
+        clock.advance(Duration.ofMillis(300))
+        l.finished()
+        clock.advance(Duration.ofMillis(200))
+        l.acquire()
+        assertEquals(listOf(Duration.ofMillis(1_800)), slept)
+    }
 }

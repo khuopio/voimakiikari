@@ -28,7 +28,8 @@ class FingridHttpException(val status: Int, message: String) : Exception(message
 /**
  * Reads time series from Fingrid's open data API
  * (`GET {base}/datasets/{id}/data`, key in the `x-api-key` header).
- * Every request, including each further page, goes through the [RateLimiter].
+ * Every request, including each further page, goes through the [RateLimiter],
+ * which spaces calls from the end of the previous response.
  */
 class FingridClient(
     private val http: HttpClient,
@@ -43,18 +44,22 @@ class FingridClient(
         var page = 1
         while (page <= maxPages) {
             limiter.acquire()
-            val response = http.get("${baseUrl.trimEnd('/')}/datasets/$datasetId/data") {
-                header("x-api-key", apiKey)
-                parameter("startTime", format(start))
-                parameter("endTime", format(end))
-                parameter("format", "json")
-                parameter("pageSize", pageSize)
-                parameter("page", page)
-                parameter("sortBy", "startTime")
-                parameter("sortOrder", "asc")
+            val parsed = try {
+                val response = http.get("${baseUrl.trimEnd('/')}/datasets/$datasetId/data") {
+                    header("x-api-key", apiKey)
+                    parameter("startTime", format(start))
+                    parameter("endTime", format(end))
+                    parameter("format", "json")
+                    parameter("pageSize", pageSize)
+                    parameter("page", page)
+                    parameter("sortBy", "startTime")
+                    parameter("sortOrder", "asc")
+                }
+                checkStatus(response, datasetId)
+                parse(response.bodyAsText())
+            } finally {
+                limiter.finished()
             }
-            checkStatus(response, datasetId)
-            val parsed = parse(response.bodyAsText())
             points += parsed.points
             val next = parsed.nextPage
             if (next == null || next <= page || parsed.points.isEmpty()) break
