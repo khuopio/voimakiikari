@@ -38,7 +38,7 @@ Tests use hand-written responses in the real formats (`src/test/resources`) and 
 | 3 | 15 min | wind, solar (248) and production forecasts, imbalance prices 420/421, kinetic energy, 2 temperatures (8) | 768 |
 | 4 | 60 min | intraday capacities 44/38, 45/39, 114/111, consumption forecast (7) | 168 |
 
-About 8,600 calls a day. Calls are strictly sequential and at least 2.1 s apart; every page of a paginated answer counts. A 429 pauses polling (Retry-After, else 30 s doubling to 10 min), and the rolling-24 h budget stops polling before Fingrid's quota. On start every dataset is due at once: measured series ask from their newest stored sample (or 48 h back on an empty database), so a restart fills its own gap; forecasts and capacities ask 48 h ahead.
+About 8,600 calls a day. Calls are strictly sequential, and each starts at least 2.1 s after the previous response arrived, so a slow request cannot land closer than that to the next one on Fingrid's side; every page of a paginated answer counts. A 429 pauses polling (Retry-After, else 30 s doubling to 10 min), and the rolling-24 h budget stops polling before Fingrid's quota. On start every dataset is due at once: measured series ask from their newest stored sample (or 48 h back on an empty database), so a restart fills its own gap; forecasts and capacities ask 48 h ahead.
 
 ## API
 
