@@ -64,9 +64,9 @@ The app and server share one static registry of about 35 Fingrid series. The IDs
 
 | Border | Link type | Real-time flow ID | Sign as published | Capacity IDs (export, import) |
 | --- | --- | --- | --- | --- |
-| Finland – Northern Sweden (SE1) | 400 kV AC lines | 87 | Positive = Finland exports | Day-ahead 26, 24 ended 29.10.2024; intraday 44, 38 active |
-| Finland – Central Sweden (SE3) | HVDC cables (Fenno-Skan 1 and 2) | 89 | Positive = Finland exports | Day-ahead 27, 25 ended 29.10.2024; intraday 45, 39 active |
-| Finland – Estonia | HVDC cables (EstLink 1 and 2) | 180 | Positive = Finland exports | Day-ahead 115, 112 ended 29.9.2026; intraday real-time 114, 111 active |
+| Finland – Northern Sweden (SE1) | 400 kV AC lines | 87 | Positive = Finland exports | 44, 38 (intraday) |
+| Finland – Central Sweden (SE3) | HVDC cables (Fenno-Skan 1 and 2) | 89 | Positive = Finland exports | 45, 39 (intraday) |
+| Finland – Estonia | HVDC cables (EstLink 1 and 2) | 180 | Positive = Finland exports | 114, 111 (intraday, real time) |
 | Finland – Norway | 220 kV AC line | 187 | Positive = Finland exports | None found |
 | Åland – Sweden | Cable from Åland to SE3 | 90 | Positive = Åland to Sweden | None found |
 | Finland – Russia | Not in use | 195 | Positive = Finland exports | Not used |
@@ -75,7 +75,7 @@ All six flows update every 3 minutes. Fingrid publishes one summed series per bo
 
 The registry stores a sign multiplier per border, so every flow reaches the app as positive = export from Finland. All six published series already use that convention, so every multiplier is currently +1 (for Åland, "export" means Åland to Sweden).
 
-**Capacities:** Fingrid stopped publishing official day-ahead capacities when the Nordic flow-based market started on 29 October 2024 (Sweden), and for Estonia after 29 September 2026. The only active Fingrid capacity series are the intraday ones: 44 and 38 (SE1) and 45 and 39 (SE3) are published once a day as 15-minute values and give the capacity left after the day-ahead market; 114 and 111 (EE) are updated after each intraday trade. They are not the same thing as the day-ahead capacity the Transfers bar and Market screen assumed, so that design needs a decision (see Open questions).
+**Capacities:** Fingrid stopped publishing official day-ahead capacities when the Nordic flow-based market started on 29 October 2024 (Sweden), and for Estonia after 29 September 2026. The only active Fingrid capacity series are the intraday ones: 44 and 38 (SE1) and 45 and 39 (SE3) are published once a day as 15-minute values and give the capacity left after the day-ahead market; 114 and 111 (EE) are updated after each intraday trade. Decided 5 December 2026: the app uses these intraday capacities wherever it shows border capacity. The ended day-ahead series (26/24, 27/25, 115/112) are not polled.
 
 ### Production
 
@@ -171,7 +171,7 @@ Five screens sit behind a bottom navigation bar, and Transfers is the default ta
 ### Transfers
 
 - **Map:** a schematic of Finland and its neighbours, with one arrow per link: the AC lines to Northern Sweden, the Fenno-Skan DC cables to Central Sweden, the EstLink DC cables to Estonia, the AC line to Norway, and the Åland cable to Sweden. DC and AC links use different line styles. Arrow width follows MW and direction follows the sign.
-- **Border cards:** current MW, direction in words ("import from SE1"), and a bar showing flow against day-ahead capacity where a capacity series exists.
+- **Border cards:** current MW, direction in words ("import from SE1"), and a bar showing flow against intraday capacity where a capacity series exists (SE1, SE3 and EE).
 - **History chart:** all borders on one chart with a shared zero line, as in the reference app. Ranges are 6 h, 24 h and 7 d; tapping a legend entry isolates a border.
 - **Net position:** total import or export, and its share of consumption.
 - **Quiet borders:** a border that has read zero for 24 hours collapses into a single "no flow" row.
@@ -202,7 +202,7 @@ Five screens sit behind a bottom navigation bar, and Transfers is the default ta
 - Day-ahead price for today and tomorrow as a bar chart, with the current period highlighted and the daily low, high and average.
 - A toggle between €/MWh and c/kWh, with or without VAT.
 - The 15-minute imbalance price for the past 24 hours.
-- Day-ahead capacities per border for the coming day.
+- Intraday capacity per border (SE1, SE3, EE) for the current and coming periods.
 
 ### Widget
 
@@ -217,7 +217,7 @@ Polling every series every 3 minutes would need about 11,000 calls a day, so the
 | 1 | 6 border flows, total production, consumption, net import (9) | 3 min | 4,320 |
 | 2 | Other real-time series: production types, state, frequency, emissions, boilers, batteries, surplus (14) | 6 min | 3,360 |
 | 3 | 15-minute series: forecasts, imbalance prices, kinetic energy (5) | 15 min | 480 |
-| 4 | Hourly series: capacities and similar (10) | 60 min | 240 |
+| 4 | Hourly series: intraday capacities and similar (10) | 60 min | 240 |
 
 These figures assume one dataset per call. If the API's multi-dataset query returns the latest values for several series at once, every real-time series moves to 3 minutes and the daily total falls to about 2,000 calls.
 
@@ -244,7 +244,7 @@ Open questions:
 - [ ] Is there a measured real-time solar series, or only the forecast?
 - [ ] Which of 420 and 421 is the purchase price and which the sales price, or are they up and down directions?
 - [x] What are the capacity series for Estonia to Finland, Norway and Åland? Estonia to Finland day-ahead was 112, ended 29.9.2026 like 115; Norway and Åland have none on Fingrid.
-- [ ] With Fingrid's day-ahead capacities ended, should the border bars use the intraday capacities (44/38, 45/39, 114/111), flow-based results from elsewhere (for example JAO), or be dropped?
+- [x] With Fingrid's day-ahead capacities ended, what do the border bars show? The intraday capacities 44/38, 45/39 and 114/111 (decided 5 December 2026).
 - [x] What sign convention does the Russia flow use? Positive = Finland to Russia (dataset 195).
 - [ ] Is the Åland–Sweden cable AC or DC? Dataset 90 does not say.
 - [x] Is the condensing power series (189) still published? No: Fingrid returns "Could not find dataset '189'" and the list has no condensing series, so it is removed from the registry.
