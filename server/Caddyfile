@@ -1,0 +1,29 @@
+# Caddy terminates TLS for the cache server. Certificates come from Let's Encrypt
+# automatically and are kept in the caddy-data volume, so restarts do not re-issue them.
+# DOMAIN can be set in server/.env; it defaults to api.voimakiikari.net.
+
+{$DOMAIN:api.voimakiikari.net} {
+	# Compresses JSON from /snapshot and /history (and other text responses) when the
+	# app has not already done so.
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Content-Security-Policy "default-src 'none'; frame-ancestors 'none'"
+		-Server
+	}
+
+	# The API is read-only.
+	@notRead not method GET HEAD
+	respond @notRead 405
+
+	reverse_proxy server:8080
+
+	log {
+		output stdout
+		format console
+	}
+}

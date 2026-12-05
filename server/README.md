@@ -90,9 +90,10 @@ Fingrid calls in the last 24 h, and per dataset the last success, next poll and 
 ## Deploy (Hetzner)
 
 ```sh
-# from the repository root
-docker build -f server/Dockerfile -t voimakiikari-server .
-docker run -d --restart unless-stopped --env-file server/.env -v voimakiikari-data:/data -p 127.0.0.1:8080:8080 voimakiikari-server
+cd ~/voimakiikari/server
+docker compose up -d --build
 ```
 
-or `docker compose up -d` in `server/` (see `docker-compose.yml`). Put a TLS proxy such as Caddy in front (`voimakiikari.net { reverse_proxy 127.0.0.1:8080 }`). Keep the `.env` file on the host only.
+`docker-compose.yml` runs two services: the app, reachable only inside the compose network, and Caddy (`Caddyfile`), which is the only public entry point on ports 80 and 443. Caddy gets and renews a Let's Encrypt certificate for `api.voimakiikari.net` by itself (set `DOMAIN` in `.env` to use another name), redirects HTTP to HTTPS, adds security headers, compresses JSON with gzip or zstd and answers 405 to anything but GET and HEAD. Certificates live in the `caddy-data` volume. DNS for the domain must point at the host and ports 80 and 443 must be open before the first start.
+
+Check it with `curl -sS https://api.voimakiikari.net/health`. Logs: `docker compose logs -f caddy` or `docker compose logs -f server`. Keep the `.env` file on the host only.
