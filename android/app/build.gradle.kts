@@ -14,7 +14,12 @@ val baseUrl: String = ((findProperty("voimakiikari.baseUrl") as String?)
 
 android {
     namespace = "fi.voimakiikari.app"
-    compileSdk = 37
+    // Compose 1.13 (BOM 2026.11.01) needs to be compiled against API 37.1 or later.
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "fi.voimakiikari"
