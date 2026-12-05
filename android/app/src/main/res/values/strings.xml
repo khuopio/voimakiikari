@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Voimakiikari</string>
+
+    <string name="tab_status">Status</string>
+    <string name="tab_transfers">Transfers</string>
+    <string name="tab_production">Production</string>
+    <string name="tab_system">System</string>
+    <string name="tab_market">Market</string>
+
+    <string name="source_fingrid">Source: Fingrid (CC BY 4.0)</string>
+    <string name="coming_soon">This screen is coming in a later version.</string>
+
+    <string name="transfers_title">Cross-border transfers</string>
+    <string name="data_time">Data from %1$s</string>
+    <string name="offline_showing">Could not reach the server. Showing data fetched at %1$s.</string>
+    <string name="loading">Loading…</string>
+    <string name="error_no_data">Could not load data from the server.</string>
+    <string name="retry">Retry</string>
+    <string name="stale_hint">Grey values are out of date.</string>
+
+    <string name="finland">Finland</string>
+    <string name="aland">Åland</string>
+    <string name="map_legend">Solid line: AC link. Dashed line: DC cable.</string>
+
+    <string name="export_to">Export to %1$s</string>
+    <string name="import_from">Import from %1$s</string>
+    <string name="no_flow">No flow</string>
+    <string name="no_data">No data</string>
+    <string name="mw_value">%1$s MW</string>
+    <string name="capacity_line">Intraday capacity: export %1$s MW, import %2$s MW</string>
+    <string name="link_ac">AC</string>
+    <string name="link_dc">DC</string>
+    <string name="link_none">Not in use</string>
+    <string name="updated_at">Updated %1$s</string>
+
+    <string name="net_export">Net export</string>
+    <string name="net_import">Net import</string>
+    <string name="net_balanced">Balanced</string>
+    <string name="share_of_consumption">%1$s %% of consumption</string>
+    <string name="quiet_borders">No flow in the last 24 h: %1$s</string>
+
+    <string name="history_title">Transfer history</string>
+    <string name="range_6h">6 h</string>
+    <string name="range_24h">24 h</string>
+    <string name="range_7d">7 d</string>
+    <string name="history_hint">Positive is export from Finland. Tap a border to show it alone.</string>
+    <string name="history_empty">No history yet.</string>
+</resources>

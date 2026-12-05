@@ -1,5 +1,47 @@
 # android
 
-The Android app: Kotlin, Jetpack Compose, Retrofit, Room and WorkManager, minimum API 26. UI strings in Finnish and English. The app talks only to the cache server, unless the user enters their own Fingrid key.
+The Android app: Kotlin, Jetpack Compose, Retrofit and Room, minimum API 26. UI strings in Finnish and English. The app talks only to the cache server (`/snapshot` and `/history`), never to Fingrid with a shared key.
 
-Not written yet. See `claude/voimakiikari-spec.md`, sections Architecture and Screens.
+## Status
+
+Milestone 1: app skeleton and the Transfers screen.
+
+- Bottom navigation with the five screens from the spec. Transfers is the default tab; Status, Production, System and Market are placeholders.
+- Transfers: schematic map (arrow width follows MW, AC solid, DC dashed), net position, a card per border with direction and a bar against the intraday capacity (SE1, SE3, EE), a "no flow in 24 h" row for quiet borders, and a 6 h / 24 h / 7 d history chart with a shared zero line where tapping a border shows it alone.
+- The snapshot refreshes every 60 s while the screen is visible. Values older than three polling intervals of their series are greyed out.
+- The last snapshot and history are kept in Room, so the screen works offline and says how old the data is.
+- "Source: Fingrid (CC BY 4.0)" on every screen.
+
+Not yet: WorkManager (arrives with the widget), the own-key fallback, and market prices (no ENTSO-E key yet).
+
+## Build
+
+```sh
+cd android
+./gradlew :app:assembleDebug          # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:testDebugUnitTest
+```
+
+Needs JDK 21 (the shared registry module uses a Java 21 toolchain; Android Studio's bundled JDK works) and the Android SDK. CI builds the debug APK on every pull request that touches `android/` or `shared/registry/`; download it from the run's artifacts.
+
+### Server address
+
+The default is `https://api.voimakiikari.net/`. Override it at build time:
+
+```sh
+./gradlew :app:assembleDebug -Pvoimakiikari.baseUrl=http://10.0.2.2:8080/
+# or
+VOIMAKIIKARI_BASE_URL=http://10.0.2.2:8080/ ./gradlew :app:assembleDebug
+```
+
+Debug builds allow plain HTTP so they can talk to a local server; release builds are HTTPS only. The app holds no API keys.
+
+## Layout
+
+| Package | Contents |
+| --- | --- |
+| `data` | Retrofit API, server JSON models, Room cache, `PowerRepository` |
+| `domain` | Pure Kotlin: staleness, flow direction, net position, quiet borders (unit tested) |
+| `ui` | Compose screens, navigation, theme |
+
+The dataset registry is the same `shared/registry` module the server uses (`implementation(project(":registry"))`).

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tab_status">Tila</string>
+    <string name="tab_transfers">Siirrot</string>
+    <string name="tab_production">Tuotanto</string>
+    <string name="tab_system">Järjestelmä</string>
+    <string name="tab_market">Markkina</string>
+
+    <string name="source_fingrid">Lähde: Fingrid (CC BY 4.0)</string>
+    <string name="coming_soon">Tämä näkymä tulee myöhemmässä versiossa.</string>
+
+    <string name="transfers_title">Rajasiirrot</string>
+    <string name="data_time">Tiedot ajalta %1$s</string>
+    <string name="offline_showing">Palvelimeen ei saatu yhteyttä. Näytetään klo %1$s haetut tiedot.</string>
+    <string name="loading">Ladataan…</string>
+    <string name="error_no_data">Tietoja ei voitu hakea palvelimelta.</string>
+    <string name="retry">Yritä uudelleen</string>
+    <string name="stale_hint">Harmaat arvot ovat vanhentuneita.</string>
+
+    <string name="finland">Suomi</string>
+    <string name="aland">Ahvenanmaa</string>
+    <string name="map_legend">Yhtenäinen viiva: vaihtosähköyhteys. Katkoviiva: tasasähkökaapeli.</string>
+
+    <string name="export_to">Vienti: %1$s</string>
+    <string name="import_from">Tuonti: %1$s</string>
+    <string name="no_flow">Ei siirtoa</string>
+    <string name="no_data">Ei tietoa</string>
+    <string name="mw_value">%1$s MW</string>
+    <string name="capacity_line">Päivänsisäinen kapasiteetti: vienti %1$s MW, tuonti %2$s MW</string>
+    <string name="link_ac">AC</string>
+    <string name="link_dc">DC</string>
+    <string name="link_none">Ei käytössä</string>
+    <string name="updated_at">Päivitetty %1$s</string>
+
+    <string name="net_export">Nettovienti</string>
+    <string name="net_import">Nettotuonti</string>
+    <string name="net_balanced">Tasapainossa</string>
+    <string name="share_of_consumption">%1$s %% kulutuksesta</string>
+    <string name="quiet_borders">Ei siirtoa viimeisen 24 h aikana: %1$s</string>
+
+    <string name="history_title">Siirtohistoria</string>
+    <string name="range_6h">6 h</string>
+    <string name="range_24h">24 h</string>
+    <string name="range_7d">7 vrk</string>
+    <string name="history_hint">Positiivinen arvo on vientiä Suomesta. Napauta rajaa näyttääksesi vain sen.</string>
+    <string name="history_empty">Historiaa ei vielä ole.</string>
+</resources>
