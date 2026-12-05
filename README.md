@@ -8,6 +8,7 @@ Voimakiikari ("power binoculars") shows the live state of the Finnish power syst
 | --- | --- |
 | `claude/voimakiikari-spec.md` | The product and technical spec, including the Fingrid dataset registry. Start here. |
 | `server/` | The cache server under voimakiikari.net: polls Fingrid and ENTSO-E, serves `/snapshot` and `/history`, holds the API keys. |
+| `shared/registry/` | The Fingrid dataset registry as a dependency-free Kotlin module, shared by the server and the Android app. |
 | `android/` | The Android app (Kotlin, Jetpack Compose, minimum API 26). |
 | `ios/` | The iOS app, after Android version 1. |
 

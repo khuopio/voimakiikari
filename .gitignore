@@ -39,3 +39,6 @@ google-services.json
 *.env
 .env.*
 !.env.example
+
+# Cache server local database
+server/data/

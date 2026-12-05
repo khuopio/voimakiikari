@@ -1,0 +1,19 @@
+# Build from the repository root, because the server uses shared/registry:
+#   docker build -f server/Dockerfile -t voimakiikari-server .
+FROM eclipse-temurin:21-jdk AS build
+WORKDIR /src
+COPY shared/registry shared/registry
+COPY server server
+WORKDIR /src/server
+RUN ./gradlew --no-daemon -q installDist
+
+FROM eclipse-temurin:21-jre
+RUN useradd --system --uid 10001 --home /app voimakiikari && mkdir -p /data && chown voimakiikari /data
+COPY --from=build /src/server/build/install/voimakiikari-server /app
+USER voimakiikari
+ENV PORT=8080 DB_PATH=/data/voimakiikari.db
+VOLUME /data
+EXPOSE 8080
+HEALTHCHECK --interval=60s --timeout=5s CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
+# FINGRID_API_KEY and ENTSOE_API_KEY come from the environment at run time, never from the image.
+ENTRYPOINT ["/app/bin/voimakiikari-server"]
