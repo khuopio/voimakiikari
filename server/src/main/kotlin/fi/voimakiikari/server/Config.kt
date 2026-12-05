@@ -1,0 +1,49 @@
+package fi.voimakiikari.server
+
+import java.time.Duration
+
+/**
+ * Server settings, read from environment variables only. API keys are never
+ * read from files in the repository and never logged.
+ */
+data class Config(
+    val fingridApiKey: String?,
+    val entsoeApiKey: String?,
+    val port: Int = 8080,
+    val dbPath: String = "data/voimakiikari.db",
+    val fingridBaseUrl: String = "https://data.fingrid.fi/api",
+    val entsoeBaseUrl: String = "https://web-api.tp.entsoe.eu/api",
+    /** Minimum time between two Fingrid calls. Fingrid allows one call per 2 s. */
+    val fingridSpacing: Duration = Duration.ofMillis(2_100),
+    /** Fingrid calls allowed in any rolling 24 h. Fingrid allows 10,000. */
+    val fingridDailyBudget: Int = 9_500,
+    /** `entsoe`, `none`, or `auto` (ENTSO-E when its key is set). */
+    val priceSource: String = "auto",
+    val pollingEnabled: Boolean = true,
+) {
+    override fun toString(): String =
+        "Config(fingridApiKey=${mask(fingridApiKey)}, entsoeApiKey=${mask(entsoeApiKey)}, port=$port, dbPath=$dbPath, " +
+            "fingridBaseUrl=$fingridBaseUrl, fingridSpacing=$fingridSpacing, fingridDailyBudget=$fingridDailyBudget, " +
+            "priceSource=$priceSource, pollingEnabled=$pollingEnabled)"
+
+    companion object {
+        private fun mask(key: String?) = if (key.isNullOrBlank()) "unset" else "set"
+
+        fun fromEnv(env: Map<String, String> = System.getenv()): Config {
+            fun str(name: String) = env[name]?.trim()?.takeIf { it.isNotEmpty() }
+            val defaults = Config(null, null)
+            return Config(
+                fingridApiKey = str("FINGRID_API_KEY"),
+                entsoeApiKey = str("ENTSOE_API_KEY"),
+                port = str("PORT")?.toInt() ?: defaults.port,
+                dbPath = str("DB_PATH") ?: defaults.dbPath,
+                fingridBaseUrl = str("FINGRID_BASE_URL") ?: defaults.fingridBaseUrl,
+                entsoeBaseUrl = str("ENTSOE_BASE_URL") ?: defaults.entsoeBaseUrl,
+                fingridSpacing = str("FINGRID_SPACING_MS")?.let { Duration.ofMillis(it.toLong()) } ?: defaults.fingridSpacing,
+                fingridDailyBudget = str("FINGRID_DAILY_BUDGET")?.toInt() ?: defaults.fingridDailyBudget,
+                priceSource = str("PRICE_SOURCE")?.lowercase() ?: defaults.priceSource,
+                pollingEnabled = str("POLLING_ENABLED")?.toBooleanStrictOrNull() ?: defaults.pollingEnabled,
+            )
+        }
+    }
+}

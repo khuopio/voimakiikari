@@ -52,7 +52,7 @@ Diagram (in the original doc), described in text:
 
 Details:
 
-- **Cache server:** a single small service, hosted under voimakiikari.net, with a scheduler, a time-series store and two read endpoints, `/snapshot` and `/history`.
+- **Cache server:** a single small service, hosted under voimakiikari.net, with a scheduler, a time-series store and two read endpoints, `/snapshot` and `/history`. Built in Kotlin with Ktor and SQLite; the endpoint formats are documented in `server/README.md`. The dataset registry is a shared Kotlin module in `shared/registry`, used by the server and later the app.
 - **App:** Kotlin, Jetpack Compose, Retrofit, Room and WorkManager. Data flows one way, from the repository to ViewModels as `StateFlow`.
 - **Own-key fallback:** a setting where the user pastes a Fingrid key. The app then polls a reduced set of series directly and hides the Market price chart.
 
@@ -88,7 +88,7 @@ The registry stores a sign multiplier per border, so every flow reaches the app 
 | Industrial CHP | 202 | 3 min |
 | Reserve plants and small-scale | 205 | 3 min; small-scale part is estimated |
 | Peak load power | 183 | 3 min |
-| Solar | 247 | Forecast only; shown as an estimate |
+| Solar | 248 | Forecast only, updated every 15 min; shown as an estimate |
 | Total production | 192 | 3 min |
 
 ### System
@@ -113,7 +113,7 @@ The registry stores a sign multiplier per border, so every flow reaches the app 
 | Series | Source and ID | Interval |
 | --- | --- | --- |
 | Wind forecast | Fingrid 245 | 15 min |
-| Solar forecast | Fingrid 247 | 15 min, updated daily |
+| Solar forecast | Fingrid 248 | 15 min, updated every 15 min (replaces 247, updated daily) |
 | Consumption forecast | Fingrid 165 | 15 min, updated daily |
 | Production prediction | Fingrid 241 | 15 min |
 | Imbalance price | Fingrid 420 and 421 | 15 min, €/MWh |
@@ -210,14 +210,14 @@ Five screens sit behind a bottom navigation bar, and Transfers is the default ta
 
 ## Polling and caching
 
-Polling every series every 3 minutes would need about 11,000 calls a day, so the server polls in tiers and stays near 8,400.
+Polling every series every 3 minutes would need about 11,000 calls a day, so the server polls in tiers and stays near 8,600.
 
 | Tier | Series | Interval | Calls per day |
 | --- | --- | --- | --- |
 | 1 | 6 border flows, total production, consumption, net import (9) | 3 min | 4,320 |
 | 2 | Other real-time series: production types, state, frequency, emissions, boilers, batteries, surplus (14) | 6 min | 3,360 |
-| 3 | 15-minute series: forecasts, imbalance prices, kinetic energy (5) | 15 min | 480 |
-| 4 | Hourly series: intraday capacities and similar (10) | 60 min | 240 |
+| 3 | 15-minute series: wind, solar and production forecasts, imbalance prices, kinetic energy, and the two temperatures (8) | 15 min | 768 |
+| 4 | Hourly series: the six intraday capacities and the consumption forecast (7) | 60 min | 168 |
 
 These figures assume one dataset per call. If the API's multi-dataset query returns the latest values for several series at once, every real-time series moves to 3 minutes and the daily total falls to about 2,000 calls.
 

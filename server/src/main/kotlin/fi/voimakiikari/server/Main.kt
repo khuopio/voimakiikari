@@ -1,0 +1,58 @@
+package fi.voimakiikari.server
+
+import fi.voimakiikari.registry.Registry
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.server.engine.embeddedServer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.slf4j.LoggerFactory
+import java.time.Clock
+import java.time.Duration
+import io.ktor.server.cio.CIO as ServerCIO
+
+fun main() {
+    val log = LoggerFactory.getLogger("voimakiikari")
+    val config = Config.fromEnv()
+    log.info("Starting with {}", config)
+
+    val clock = Clock.systemUTC()
+    val store = Store(config.dbPath)
+    val http = HttpClient(CIO) {
+        install(HttpTimeout) {
+            requestTimeoutMillis = 60_000
+            connectTimeoutMillis = 15_000
+        }
+        expectSuccess = false
+    }
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    var poller: Poller? = null
+    var limiter: RateLimiter? = null
+    if (config.pollingEnabled) {
+        val key = config.fingridApiKey
+            ?: error("FINGRID_API_KEY is not set. Set it in the environment, or POLLING_ENABLED=false to serve stored data only.")
+        limiter = RateLimiter(config.fingridSpacing, config.fingridDailyBudget, clock)
+        val client = FingridClient(http, config.fingridBaseUrl, key, limiter)
+        poller = Poller(Registry.datasets, client, store, clock)
+        log.info("Polling {} Fingrid datasets, about {} calls a day", Registry.datasets.size, Registry.callsPerDay())
+        scope.launch { poller.run() }
+    }
+
+    val priceSource = priceSourceFor(config, http)
+    scope.launch { PricePoller(priceSource, store, clock).run() }
+
+    scope.launch {
+        while (true) {
+            runCatching { store.maintain(clock.instant()) }.onFailure { log.warn("Maintenance failed: {}", it.message) }
+            delay(Duration.ofMinutes(15).toMillis())
+        }
+    }
+
+    val state = ServerState(store, clock, poller, limiter, priceSource.name)
+    embeddedServer(ServerCIO, port = config.port, host = "0.0.0.0") { module(state) }.start(wait = true)
+}

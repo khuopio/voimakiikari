@@ -1,0 +1,7 @@
+{
+  "data": [
+    {"datasetId": 87, "startTime": "2026-12-05T10:00:00.000Z", "endTime": "2026-12-05T10:03:00.000Z", "value": -812.4},
+    {"datasetId": 87, "startTime": "2026-12-05T10:03:00.000Z", "endTime": "2026-12-05T10:06:00.000Z", "value": -799.1}
+  ],
+  "pagination": {"total": 3, "lastPage": 2, "prevPage": null, "nextPage": 2, "perPage": 2, "currentPage": 1, "from": 1, "to": 2}
+}
