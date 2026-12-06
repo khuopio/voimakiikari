@@ -127,4 +127,14 @@ class ApplicationTest {
         assertFalse(c.toString().contains("abc123") || c.toString().contains("xyz"))
         assertEquals(Duration.ofMillis(2_100), c.fingridSpacing)
     }
+
+    @Test
+    fun snapshotCarriesTheFeedStatus() = testApplication {
+        application { module(ServerState(seededStore(), clock, null, null, "none")) }
+        val status = obj(client.get("/snapshot").bodyAsText())["serverStatus"]!!.jsonObject
+        // No poller here (as with POLLING_ENABLED=false) and no ENTSO-E key.
+        assertEquals("degraded", status["status"]!!.jsonPrimitive.content)
+        assertEquals("off", status["fingrid"]!!.jsonObject["state"]!!.jsonPrimitive.content)
+        assertEquals("not_configured", status["entsoe"]!!.jsonObject["state"]!!.jsonPrimitive.content)
+    }
 }

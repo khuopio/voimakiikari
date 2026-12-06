@@ -135,6 +135,18 @@ class PricePoller(
 ) {
     private val log = LoggerFactory.getLogger(PricePoller::class.java)
 
+    /** Last fetch that worked, and the error of the last one that did not (cleared on success). */
+    @Volatile var lastSuccess: Instant? = null
+        private set
+    @Volatile var lastError: String? = null
+        private set
+    val startedAt: Instant = clock.instant()
+    val configured: Boolean get() = source !== NoPriceSource
+
+    /** True when no fetch has worked for three intervals (counted from start-up before the first). */
+    fun failing(now: Instant = clock.instant()): Boolean =
+        configured && Duration.between(lastSuccess ?: startedAt, now) > interval.multipliedBy(3)
+
     suspend fun run() {
         if (source === NoPriceSource) {
             log.info("No price source configured; day-ahead prices stay empty until ENTSOE_API_KEY is set")
@@ -152,9 +164,12 @@ class PricePoller(
         val to = today.plusDays(2).atStartOfDay(HELSINKI).toInstant()
         try {
             store.upsertPrices(source.dayAhead(from, to))
+            lastSuccess = clock.instant()
+            lastError = null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            lastError = e.message ?: e::class.simpleName
             log.warn("Price fetch from {} failed: {}", source.name, e.message)
         }
     }

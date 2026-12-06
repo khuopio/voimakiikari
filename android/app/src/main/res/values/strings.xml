@@ -96,4 +96,13 @@
     <string name="battery_discharging">Discharging</string>
     <string name="battery_capacity">Installed capacity %1$s MW</string>
     <string name="consumption_note">Electric boilers and battery charging are included in consumption.</string>
+
+    <string name="feed_fingrid_paused">Fingrid data is paused on the server for now. Values may be out of date.</string>
+    <string name="feed_fingrid_paused_until">Fingrid data is paused on the server until %1$s. Values may be out of date.</string>
+    <plurals name="feed_fingrid_degraded">
+        <item quantity="one">%1$d Fingrid series is not updating on the server. Its values are greyed out.</item>
+        <item quantity="other">%1$d Fingrid series are not updating on the server. Their values are greyed out.</item>
+    </plurals>
+    <string name="feed_fingrid_off">The server is not fetching new Fingrid data. Values may be out of date.</string>
+    <string name="feed_prices_failing">Day-ahead prices from ENTSO-E are not updating.</string>
 </resources>

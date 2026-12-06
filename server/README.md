@@ -64,9 +64,12 @@ The spec's snapshot, plus the fields the screens need. Missing values are `null`
     "NO": {"link": "AC", "mw": 12.0, "t": "..."}
   },
   "prices": {"dayAheadEurMwh": 48.2, "dayAheadT": "...", "imbalance420": {"eurMwh": ..., "t": "..."}, "imbalance421": {...}},
-  "source": "Fingrid (CC BY 4.0), ENTSO-E"
+  "source": "Fingrid (CC BY 4.0), ENTSO-E",
+  "serverStatus": {"status": "ok", "fingrid": {"state": "ok", "staleDatasets": 0, "pausedUntil": null}, "entsoe": {"state": "not_configured", "lastSuccess": null}}
 }
 ```
+
+`serverStatus` is the short public view of the data feeds that the app shows as a note: `fingrid.state` is `ok`, `degraded` (some series have not updated for three of their intervals), `paused` (after a 429 or 403, until `pausedUntil`) or `off` (polling disabled); `entsoe.state` is `ok`, `failing` (no successful fetch for 90 minutes) or `not_configured`. `/health` has the details.
 
 Border flows are positive = export from Finland (the registry's sign is applied). Capacities are the intraday series for the 15-minute period containing now. `gridState` is `normal`, `endangered`, `disturbance`, `blackout` or `restoring` (dataset 209 codes 1–5). Cached for 10 s and sent with `Cache-Control: max-age=15`.
 

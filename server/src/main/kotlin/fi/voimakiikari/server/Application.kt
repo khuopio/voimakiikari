@@ -37,6 +37,7 @@ class ServerState(
     val priceSourceName: String,
     val startedAt: Instant = clock.instant(),
     val historyPerMinute: Int = 120,
+    val prices: PricePoller? = null,
 ) {
     val snapshots = SnapshotBuilder(store, clock)
     val history = HistoryBuilder(store, clock)
@@ -47,9 +48,42 @@ class ServerState(
     fun snapshotJson(): String {
         val now = clock.instant()
         cached?.let { (at, body) -> if (Duration.between(at, now) < SNAPSHOT_TTL) return body }
-        val body = snapshots.build().toString()
+        val body = JsonObject(snapshots.build() + ("serverStatus" to feedStatus(now))).toString()
         cached = now to body
         return body
+    }
+
+    /**
+     * The short, public view of the data feeds that the app shows as a status note:
+     * `fingrid.state` is ok, degraded (some series not updating), paused (after a 429/403)
+     * or off (polling disabled); `entsoe.state` is ok, failing or not_configured.
+     */
+    fun feedStatus(now: Instant = clock.instant()): JsonObject {
+        val stale = poller?.staleDatasets(now) ?: emptyList()
+        val paused = poller?.pausedUntil?.takeIf { it.isAfter(now) }
+        val fingrid = when {
+            poller == null -> "off"
+            paused != null -> "paused"
+            stale.isNotEmpty() -> "degraded"
+            else -> "ok"
+        }
+        val entsoe = when {
+            prices == null || !prices.configured -> "not_configured"
+            prices.failing(now) -> "failing"
+            else -> "ok"
+        }
+        return buildJsonObject {
+            put("status", if (fingrid == "ok" && entsoe != "failing") "ok" else "degraded")
+            putJsonObject("fingrid") {
+                put("state", fingrid)
+                put("staleDatasets", stale.size)
+                put("pausedUntil", paused?.toString())
+            }
+            putJsonObject("entsoe") {
+                put("state", entsoe)
+                put("lastSuccess", prices?.lastSuccess?.toString())
+            }
+        }
     }
 
     companion object {
@@ -116,6 +150,11 @@ internal suspend fun ServerState.healthJson(): JsonObject {
         put("uptimeSeconds", Duration.between(startedAt, now).seconds)
         put("dbSizeBytes", store.sizeBytes())
         put("priceSource", priceSourceName)
+        put("feeds", feedStatus(now))
+        putJsonObject("entsoe") {
+            put("lastSuccess", prices?.lastSuccess?.toString())
+            put("lastError", prices?.lastError)
+        }
         putJsonObject("fingrid") {
             put("callsLast24h", limiter?.callsInLast24h())
             put("plannedCallsPerDay", Registry.callsPerDay())

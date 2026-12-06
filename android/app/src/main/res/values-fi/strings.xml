@@ -94,4 +94,13 @@
     <string name="battery_discharging">Purku</string>
     <string name="battery_capacity">Asennettu kapasiteetti %1$s MW</string>
     <string name="consumption_note">Sähkökattilat ja akkujen lataus sisältyvät kulutukseen.</string>
+
+    <string name="feed_fingrid_paused">Fingridin tiedonhaku on palvelimella tauolla. Arvot voivat olla vanhentuneita.</string>
+    <string name="feed_fingrid_paused_until">Fingridin tiedonhaku on palvelimella tauolla klo %1$s asti. Arvot voivat olla vanhentuneita.</string>
+    <plurals name="feed_fingrid_degraded">
+        <item quantity="one">%1$d Fingridin aikasarja ei päivity palvelimella. Sen arvot näkyvät harmaina.</item>
+        <item quantity="other">%1$d Fingridin aikasarjaa ei päivity palvelimella. Niiden arvot näkyvät harmaina.</item>
+    </plurals>
+    <string name="feed_fingrid_off">Palvelin ei hae uusia tietoja Fingridiltä. Arvot voivat olla vanhentuneita.</string>
+    <string name="feed_prices_failing">ENTSO-E:n vuorokausimarkkinahinnat eivät päivity.</string>
 </resources>

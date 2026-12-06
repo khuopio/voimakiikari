@@ -1,6 +1,7 @@
 package fi.voimakiikari.app.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -14,7 +15,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fi.voimakiikari.app.VoimakiikariApp
+import fi.voimakiikari.app.domain.feedNotices
+import fi.voimakiikari.app.ui.common.FeedStatusNote
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -46,6 +52,9 @@ fun AppNavigation() {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination
+    val repository = (LocalContext.current.applicationContext as VoimakiikariApp).repository
+    val snapshot by repository.snapshot.collectAsStateWithLifecycle(initialValue = null)
+    val notices = feedNotices(snapshot?.value?.serverStatus)
     val navigateToTab: (Tab) -> Unit = { tab ->
         navController.navigate(tab.route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
@@ -76,17 +85,20 @@ fun AppNavigation() {
             }
         },
     ) { padding ->
-        NavHost(
-            navController = navController,
-            startDestination = Tab.Transfers.route,
-            modifier = Modifier.padding(padding),
-        ) {
-            composable(Tab.Status.route) { StatusScreen(onOpenProduction = { navigateToTab(Tab.Production) }) }
-            composable(Tab.Transfers.route) { TransfersScreen() }
-            composable(Tab.Production.route) { ProductionScreen() }
-            composable(Tab.Consumption.route) { ConsumptionScreen() }
-            composable(Tab.System.route) { SystemScreen() }
-            composable(Tab.Market.route) { PlaceholderScreen(Tab.Market.label) }
+        Column(Modifier.padding(padding)) {
+            FeedStatusNote(notices)
+            NavHost(
+                navController = navController,
+                startDestination = Tab.Transfers.route,
+                modifier = Modifier.weight(1f),
+            ) {
+                composable(Tab.Status.route) { StatusScreen(onOpenProduction = { navigateToTab(Tab.Production) }) }
+                composable(Tab.Transfers.route) { TransfersScreen() }
+                composable(Tab.Production.route) { ProductionScreen() }
+                composable(Tab.Consumption.route) { ConsumptionScreen() }
+                composable(Tab.System.route) { SystemScreen() }
+                composable(Tab.Market.route) { PlaceholderScreen(Tab.Market.label) }
+            }
         }
     }
 }
