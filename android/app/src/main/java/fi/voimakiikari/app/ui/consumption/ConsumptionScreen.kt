@@ -5,12 +5,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +42,7 @@ import fi.voimakiikari.app.domain.isStale
 import fi.voimakiikari.app.domain.parseInstant
 import fi.voimakiikari.app.domain.points
 import fi.voimakiikari.app.ui.common.ChartLine
+import fi.voimakiikari.app.ui.common.TitleWithTip
 import fi.voimakiikari.app.ui.common.DataHeader
 import fi.voimakiikari.app.ui.common.LiveData
 import fi.voimakiikari.app.ui.common.LiveViewModel
@@ -143,6 +148,70 @@ fun ConsumptionScreen(
     }
     val from = state.now.minus(Duration.ofHours(24))
     val to = state.now.plus(Duration.ofHours(6))
+    val compact by (LocalContext.current.applicationContext as VoimakiikariApp).settings.compactLayout
+        .collectAsStateWithLifecycle()
+    if (compact) {
+        // Compact layout (Options): all readings in one card, two short charts, no scrolling.
+        Column(
+            modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DataHeader(
+                title = stringResource(R.string.consumption_title),
+                dataTime = state.dataTime,
+                fetchedAt = state.fetchedAt,
+                offline = state.offline,
+                refreshing = state.refreshing,
+                anyStale = listOfNotNull(state.consumption, state.boilers, state.charging, state.discharging).any { it.stale },
+                onRetry = viewModel::retry,
+            )
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                    ReadingRow(stringResource(R.string.consumption_now), state.consumption, ConsumptionColor, compact = true)
+                    ReadingRow(stringResource(R.string.boiler_load), state.boilers, BoilerColor, compact = true)
+                    ReadingRow(stringResource(R.string.battery_charging), state.charging, ChargingColor, compact = true)
+                    ReadingRow(stringResource(R.string.battery_discharging), state.discharging, DischargingColor, compact = true)
+                }
+            }
+            Section(stringResource(R.string.consumption)) {
+                ValueChart(
+                    lines = listOf(
+                        ChartLine(state.consumption24h, ConsumptionColor),
+                        ChartLine(state.forecast, ConsumptionColor.copy(alpha = 0.6f), dashed = true),
+                    ),
+                    from = from,
+                    to = to,
+                    format = formatMwText,
+                    height = 120.dp,
+                    minRange = 500.0,
+                )
+            }
+            Section(
+                stringResource(R.string.boilers_and_batteries),
+                stringResource(R.string.tip_boilers) + "\n\n" + stringResource(R.string.tip_batteries),
+            ) {
+                ValueChart(
+                    lines = listOf(
+                        ChartLine(state.boilers24h, BoilerColor),
+                        ChartLine(state.charging24h, ChargingColor),
+                        ChartLine(state.discharging24h, DischargingColor),
+                    ),
+                    from = from,
+                    to = state.now,
+                    format = formatMwText,
+                    height = 120.dp,
+                    minRange = 50.0,
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Legend(stringResource(R.string.electric_boilers), BoilerColor)
+                    Legend(stringResource(R.string.battery_charging), ChargingColor)
+                    Legend(stringResource(R.string.battery_discharging), DischargingColor)
+                }
+            }
+            SourceFooter()
+        }
+        return
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -179,7 +248,7 @@ fun ConsumptionScreen(
             }
         }
         item {
-            Section(stringResource(R.string.electric_boilers)) {
+            Section(stringResource(R.string.electric_boilers), stringResource(R.string.tip_boilers)) {
                 ReadingRow(stringResource(R.string.boiler_load), state.boilers, BoilerColor)
                 ValueChart(
                     lines = listOf(ChartLine(state.boilers24h, BoilerColor)),
@@ -192,7 +261,7 @@ fun ConsumptionScreen(
             }
         }
         item {
-            Section(stringResource(R.string.battery_storage)) {
+            Section(stringResource(R.string.battery_storage), stringResource(R.string.tip_batteries)) {
                 ReadingRow(stringResource(R.string.battery_charging), state.charging, ChargingColor)
                 ReadingRow(stringResource(R.string.battery_discharging), state.discharging, DischargingColor)
                 state.batteryCapacityMw?.let {
@@ -229,28 +298,28 @@ fun ConsumptionScreen(
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+private fun Section(title: String, tip: String? = null, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            TitleWithTip(title, tip, MaterialTheme.typography.titleMedium)
             content()
         }
     }
 }
 
 @Composable
-private fun ReadingRow(label: String, reading: Reading?, color: Color) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun ReadingRow(label: String, reading: Reading?, color: Color, compact: Boolean = false) {
+    Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 2.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 8.dp).weight(1f))
         Column(horizontalAlignment = Alignment.End) {
             Text(
                 reading?.mw?.let { stringResource(R.string.mw_value, formatMw(it)) } ?: stringResource(R.string.no_data),
-                style = MaterialTheme.typography.titleLarge,
+                style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = staleAware(reading?.stale ?: false),
             )
-            changeText(reading?.changeMw)?.let {
+            if (!compact) changeText(reading?.changeMw)?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }

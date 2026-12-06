@@ -28,6 +28,7 @@ fun StackedAreaChart(
     from: Instant,
     to: Instant,
     modifier: Modifier = Modifier,
+    height: androidx.compose.ui.unit.Dp = 240.dp,
 ) {
     val measurer = rememberTextMeasurer()
     val axisColor = MaterialTheme.colorScheme.outline
@@ -37,7 +38,7 @@ fun StackedAreaChart(
     val fromLabel = from.helsinkiClock()
     val toLabel = to.helsinkiClock()
 
-    Canvas(modifier.fillMaxWidth().height(240.dp)) {
+    Canvas(modifier.fillMaxWidth().height(height)) {
         val labelStyle = TextStyle(color = labelColor, fontSize = 10.sp)
         val chartHeight = size.height - 16.dp.toPx()
         val t0 = from.epochSecond.toDouble()

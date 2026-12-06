@@ -38,6 +38,7 @@ import fi.voimakiikari.app.VoimakiikariApp
 import fi.voimakiikari.app.domain.Metric
 import fi.voimakiikari.app.domain.ProductionSummary
 import fi.voimakiikari.app.ui.common.DataHeader
+import fi.voimakiikari.app.ui.common.InfoTip
 import fi.voimakiikari.app.ui.common.LoadingOrError
 import fi.voimakiikari.app.ui.common.SourceFooter
 import fi.voimakiikari.app.ui.common.changeText
@@ -87,6 +88,7 @@ fun StatusScreen(
                 refreshing = state.refreshing,
                 anyStale = summary.consumption.stale || summary.production.stale || summary.netImport.stale,
                 onRetry = viewModel::retry,
+                tip = stringResource(R.string.tip_status),
             )
         }
         item { GridStateBanner(summary.gridState, summary.gridStateStale) }
@@ -150,12 +152,20 @@ private fun GridStateBanner(state: String?, stale: Boolean) {
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = background, contentColor = Color.White),
     ) {
-        Text(
-            stringResource(R.string.grid_state_label, stringResource(label)),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(16.dp),
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.grid_state_label, stringResource(label)),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 16.dp).weight(1f),
+            )
+            InfoTip(
+                stringResource(R.string.grid_state_tip_title),
+                stringResource(R.string.tip_grid_state),
+                Modifier.padding(end = 6.dp),
+                color = Color.White,
+            )
+        }
     }
 }
 
