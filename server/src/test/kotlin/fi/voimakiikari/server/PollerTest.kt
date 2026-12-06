@@ -84,6 +84,28 @@ class PollerTest {
     }
 
     @Test
+    fun quotaRefusalPausesAllPollingAndIsCounted() = runTest {
+        fake.failWith = HttpStatusCode.Forbidden
+        val before = clock.now
+        poller.pollOnce(Registry.dataset(87)!!)
+        assertEquals(before.plus(Poller.QUOTA_PAUSE), poller.pausedUntil)
+        assertTrue(Duration.between(before, clock.now) >= Poller.QUOTA_PAUSE)
+        assertEquals(1, poller.counters.quota.get())
+        assertEquals("403", poller.status().getValue(87).lastError)
+        assertNotNull(poller.lastQuotaAt)
+    }
+
+    @Test
+    fun datasetsGoStaleAfterThreeMissedIntervals() = runTest {
+        runUntil(start.plus(Duration.ofMinutes(5)))
+        assertTrue(poller.staleDatasets().isEmpty())
+        fake.failWith = HttpStatusCode.InternalServerError
+        runUntil(start.plus(Duration.ofMinutes(15)))
+        assertTrue(87 in poller.staleDatasets(), "a 3-minute series with no success for 10 min is stale")
+        assertTrue(poller.counters.failed.get() > 0)
+    }
+
+    @Test
     fun advanceSkipsMissedSlots() {
         val due = Instant.parse("2026-12-05T10:00:00Z")
         assertEquals(Instant.parse("2026-12-05T10:09:00Z"), Poller.advance(due, Duration.ofMinutes(3), Instant.parse("2026-12-05T10:07:30Z")))

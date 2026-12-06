@@ -25,6 +25,9 @@ class RateLimitedException(val retryAfter: Duration?) : Exception("Fingrid answe
 
 class FingridHttpException(val status: Int, message: String) : Exception(message)
 
+/** Fingrid answers 403 once the key's daily quota is spent (or the key is wrong). */
+class QuotaExceededException(message: String) : Exception(message)
+
 /**
  * Reads time series from Fingrid's open data API
  * (`GET {base}/datasets/{id}/data`, key in the `x-api-key` header).
@@ -73,6 +76,10 @@ class FingridClient(
             response.status == HttpStatusCode.TooManyRequests -> {
                 val retry = response.headers["Retry-After"]?.trim()?.toLongOrNull()?.let { Duration.ofSeconds(it) }
                 throw RateLimitedException(retry)
+            }
+            response.status == HttpStatusCode.Forbidden -> {
+                val excerpt = response.bodyAsText().take(200)
+                throw QuotaExceededException("Fingrid dataset $datasetId: HTTP 403 $excerpt")
             }
             response.status.value !in 200..299 -> {
                 // The body may echo request details; keep only a short excerpt and never the key.

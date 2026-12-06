@@ -10,6 +10,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -19,6 +20,9 @@ import kotlin.coroutines.coroutineContext
  * Every dataset starts due, so the first round is the backfill: a measured series
  * with nothing stored asks for the last 48 h, and one with stored data asks from its
  * newest stored sample, which also fills any gap left by a restart.
+ *
+ * Logging: failures are logged when they happen, a dataset that recovers is logged
+ * once, and an hourly summary line gives the counts, so a quiet log means all is well.
  */
 class Poller(
     private val datasets: List<Dataset>,
@@ -32,14 +36,29 @@ class Poller(
     private val lastSuccess = ConcurrentHashMap<Int, Instant>()
     private val lastError = ConcurrentHashMap<Int, String>()
     private var backoff: Duration = INITIAL_BACKOFF
+    private val startedAt: Instant = clock.instant()
+
+    /** Counts since start; the hourly summary logs the difference. */
+    val counters = Counters()
+    private var lastSummaryAt: Instant = startedAt
+    private var lastSummary = counters.snapshot()
+
+    @Volatile var pausedUntil: Instant? = null
+        private set
+
+    @Volatile var lastRateLimitAt: Instant? = null
+        private set
+
+    @Volatile var lastQuotaAt: Instant? = null
+        private set
 
     init {
-        val now = clock.instant()
-        datasets.forEach { nextDue[it.id] = now }
+        datasets.forEach { nextDue[it.id] = startedAt }
     }
 
     suspend fun run() {
         while (coroutineContext.isActive) {
+            maybeLogSummary()
             val next = nextDataset()
             val wait = Duration.between(clock.instant(), nextDue.getValue(next.id))
             if (wait > Duration.ZERO) {
@@ -64,28 +83,46 @@ class Poller(
                 Kind.MEASURED -> store.upsertSamples(ds.id, points)
                 Kind.FORECAST -> store.upsertForecasts(ds.id, points, now)
             }
+            counters.ok.incrementAndGet()
             lastSuccess[ds.id] = clock.instant()
-            lastError.remove(ds.id)
+            lastError.remove(ds.id)?.let { log.info("Dataset {} recovered (last error: {})", ds.id, it) }
             backoff = INITIAL_BACKOFF
+            pausedUntil = null
             nextDue[ds.id] = advance(nextDue.getValue(ds.id), interval, clock.instant())
         } catch (e: CancellationException) {
             throw e
         } catch (e: RateLimitedException) {
             val wait = e.retryAfter ?: backoff
             backoff = minOf(backoff.multipliedBy(2), MAX_BACKOFF)
-            log.warn("Fingrid rate limit hit on dataset {}; pausing {}", ds.id, wait)
+            counters.rateLimited.incrementAndGet()
+            lastRateLimitAt = clock.instant()
+            log.warn("Fingrid 429 on dataset {}; pausing {} (Retry-After {})", ds.id, wait, e.retryAfter ?: "none")
             lastError[ds.id] = "429"
-            sleep(wait)
+            pause(wait)
+        } catch (e: QuotaExceededException) {
+            // Every further call would also be refused and may count against the key, so stop for a while.
+            counters.quota.incrementAndGet()
+            lastQuotaAt = clock.instant()
+            log.error("{}. Daily quota spent or key refused; pausing all Fingrid polling for {}", e.message, QUOTA_PAUSE)
+            lastError[ds.id] = "403"
+            pause(QUOTA_PAUSE)
         } catch (e: BudgetExhaustedException) {
-            log.warn("Daily Fingrid budget used up; pausing until {}", e.retryAt)
+            counters.budget.incrementAndGet()
+            log.warn("Own daily Fingrid budget used up; pausing until {}", e.retryAt)
             lastError[ds.id] = "budget"
-            sleep(maxOf(Duration.between(clock.instant(), e.retryAt), Duration.ofSeconds(1)))
+            pause(maxOf(Duration.between(clock.instant(), e.retryAt), Duration.ofSeconds(1)))
         } catch (e: Exception) {
+            counters.failed.incrementAndGet()
             log.warn("Polling dataset {} failed: {}", ds.id, e.message)
             lastError[ds.id] = e.message?.take(200) ?: e.javaClass.simpleName
             // Try again after one interval; do not hammer a failing dataset.
             nextDue[ds.id] = now.plus(interval)
         }
+    }
+
+    private suspend fun pause(wait: Duration) {
+        pausedUntil = clock.instant().plus(wait)
+        sleep(wait)
     }
 
     internal fun window(ds: Dataset, now: Instant): Pair<Instant, Instant> {
@@ -106,13 +143,53 @@ class Poller(
         it.id to DatasetStatus(lastSuccess[it.id], nextDue[it.id], lastError[it.id])
     }
 
+    /**
+     * Datasets with no success for three of their intervals (counted from start-up
+     * for one that has never succeeded). These are what /health reports as degraded.
+     */
+    fun staleDatasets(now: Instant = clock.instant()): List<Int> = datasets.filter { ds ->
+        val limit = Duration.ofMinutes(ds.tier.intervalMinutes.toLong() * STALE_INTERVALS)
+        val since = lastSuccess[ds.id] ?: startedAt
+        Duration.between(since, now) > limit
+    }.map { it.id }
+
+    internal fun maybeLogSummary(now: Instant = clock.instant()) {
+        if (Duration.between(lastSummaryAt, now) < SUMMARY_EVERY) return
+        val c = counters.snapshot()
+        val d = c - lastSummary
+        val stale = staleDatasets(now)
+        val line = "Fingrid last hour: ${d.ok} ok, ${d.failed} failed, ${d.rateLimited} x 429, ${d.quota} x 403, " +
+            "${d.budget} budget stops; stale datasets: ${if (stale.isEmpty()) "none" else stale.joinToString(",")}"
+        if (d.failed + d.rateLimited + d.quota + d.budget == 0L && stale.isEmpty()) log.info(line) else log.warn(line)
+        lastSummary = c
+        lastSummaryAt = now
+    }
+
     data class DatasetStatus(val lastSuccess: Instant?, val nextDue: Instant?, val lastError: String?)
+
+    class Counters {
+        val ok = AtomicLong()
+        val failed = AtomicLong()
+        val rateLimited = AtomicLong()
+        val quota = AtomicLong()
+        val budget = AtomicLong()
+
+        fun snapshot() = Snapshot(ok.get(), failed.get(), rateLimited.get(), quota.get(), budget.get())
+
+        data class Snapshot(val ok: Long, val failed: Long, val rateLimited: Long, val quota: Long, val budget: Long) {
+            operator fun minus(o: Snapshot) =
+                Snapshot(ok - o.ok, failed - o.failed, rateLimited - o.rateLimited, quota - o.quota, budget - o.budget)
+        }
+    }
 
     companion object {
         val RETENTION: Duration = Duration.ofHours(48)
         val FORECAST_HORIZON: Duration = Duration.ofHours(48)
         private val INITIAL_BACKOFF: Duration = Duration.ofSeconds(30)
         private val MAX_BACKOFF: Duration = Duration.ofMinutes(10)
+        val QUOTA_PAUSE: Duration = Duration.ofMinutes(30)
+        private val SUMMARY_EVERY: Duration = Duration.ofHours(1)
+        private const val STALE_INTERVALS = 3
 
         /** Next slot on the dataset's own grid, skipping slots that were missed. */
         fun advance(due: Instant, interval: Duration, now: Instant): Instant {

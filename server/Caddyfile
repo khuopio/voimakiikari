@@ -1,6 +1,18 @@
 # Caddy terminates TLS for the cache server. Certificates come from Let's Encrypt
 # automatically and are kept in the caddy-data volume, so restarts do not re-issue them.
 # DOMAIN can be set in server/.env; it defaults to api.voimakiikari.net.
+# Per-client rate limiting is done in the server (/history), because stock Caddy has no rate-limit module.
+
+{
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 10s
+			write 30s
+			idle 2m
+		}
+	}
+}
 
 {$DOMAIN:api.voimakiikari.net} {
 	# Compresses JSON from /snapshot and /history (and other text responses) when the
@@ -20,10 +32,16 @@
 	@notRead not method GET HEAD
 	respond @notRead 405
 
+	# The API takes no request bodies.
+	request_body {
+		max_size 1KB
+	}
+
 	reverse_proxy server:8080
 
+	# One JSON line per request on stdout; Docker rotates it (see docker-compose.yml).
 	log {
 		output stdout
-		format console
+		format json
 	}
 }

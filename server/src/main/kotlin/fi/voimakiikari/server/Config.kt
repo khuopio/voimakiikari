@@ -20,11 +20,23 @@ data class Config(
     /** `entsoe`, `none`, or `auto` (ENTSO-E when its key is set). */
     val priceSource: String = "auto",
     val pollingEnabled: Boolean = true,
+    /** Where daily database snapshots go; empty turns them off. Defaults to `backup/` next to the database. */
+    val backupDir: String? = null,
+    val backupKeep: Int = 2,
+    /** /history requests allowed per client IP per minute. */
+    val historyPerMinute: Int = 120,
 ) {
     override fun toString(): String =
         "Config(fingridApiKey=${mask(fingridApiKey)}, entsoeApiKey=${mask(entsoeApiKey)}, port=$port, dbPath=$dbPath, " +
             "fingridBaseUrl=$fingridBaseUrl, fingridSpacing=$fingridSpacing, fingridDailyBudget=$fingridDailyBudget, " +
-            "priceSource=$priceSource, pollingEnabled=$pollingEnabled)"
+            "priceSource=$priceSource, pollingEnabled=$pollingEnabled, backupDir=${resolvedBackupDir() ?: "off"}, " +
+            "backupKeep=$backupKeep, historyPerMinute=$historyPerMinute)"
+
+    fun resolvedBackupDir(): String? = when {
+        backupDir == null -> java.io.File(dbPath).absoluteFile.parentFile?.resolve("backup")?.path
+        backupDir.isBlank() || backupDir == "off" -> null
+        else -> backupDir
+    }
 
     companion object {
         private fun mask(key: String?) = if (key.isNullOrBlank()) "unset" else "set"
@@ -43,6 +55,9 @@ data class Config(
                 fingridDailyBudget = str("FINGRID_DAILY_BUDGET")?.toInt() ?: defaults.fingridDailyBudget,
                 priceSource = str("PRICE_SOURCE")?.lowercase() ?: defaults.priceSource,
                 pollingEnabled = str("POLLING_ENABLED")?.toBooleanStrictOrNull() ?: defaults.pollingEnabled,
+                backupDir = env["BACKUP_DIR"]?.trim(),
+                backupKeep = str("BACKUP_KEEP")?.toInt() ?: defaults.backupKeep,
+                historyPerMinute = str("HISTORY_PER_MINUTE")?.toInt() ?: defaults.historyPerMinute,
             )
         }
     }

@@ -1,6 +1,14 @@
 # Hetzner host setup. Keys come from a git-ignored .env file next to this one.
 # Caddy serves HTTPS on 80/443 and is the only public entry point; the app port
 # stays inside the compose network.
+
+# Container logs are rotated (5 x 10 MB each, compressed) so they cannot fill the disk.
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   server:
     build:
@@ -12,6 +20,20 @@ services:
       - "8080"
     volumes:
       - voimakiikari-data:/data
+    logging: *logging
+    # Everything but /data and /tmp is read-only. sqlite-jdbc unpacks its native
+    # library into /tmp and loads it from there, so /tmp needs exec.
+    read_only: true
+    tmpfs:
+      - /tmp:rw,exec,nosuid,nodev,size=64m
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    # The JVM heap is sized from this limit (MaxRAMPercentage in the Dockerfile).
+    mem_limit: 768m
+    cpus: 1.5
+    pids_limit: 256
+    stop_grace_period: 20s
 
   caddy:
     image: caddy:2
@@ -28,6 +50,17 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+    logging: *logging
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=16m
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
 
 volumes:
   voimakiikari-data:
