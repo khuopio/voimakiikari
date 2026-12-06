@@ -30,6 +30,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import fi.voimakiikari.app.R
 import fi.voimakiikari.app.ui.common.AppIcons
+import fi.voimakiikari.app.ui.common.LocalOpenOptions
+import fi.voimakiikari.app.ui.options.OptionsScreen
+import androidx.compose.runtime.CompositionLocalProvider
 import fi.voimakiikari.app.ui.common.PlaceholderScreen
 import fi.voimakiikari.app.ui.consumption.ConsumptionScreen
 import fi.voimakiikari.app.ui.production.ProductionScreen
@@ -46,6 +49,8 @@ enum class Tab(val route: String, @StringRes val label: Int, val icon: ImageVect
     System("system", R.string.tab_system, AppIcons.System),
     Market("market", R.string.tab_market, AppIcons.Market),
 }
+
+private const val OPTIONS_ROUTE = "options"
 
 @Composable
 fun AppNavigation() {
@@ -86,18 +91,21 @@ fun AppNavigation() {
         },
     ) { padding ->
         Column(Modifier.padding(padding)) {
-            FeedStatusNote(notices)
-            NavHost(
-                navController = navController,
-                startDestination = Tab.Transfers.route,
-                modifier = Modifier.weight(1f),
-            ) {
-                composable(Tab.Status.route) { StatusScreen(onOpenProduction = { navigateToTab(Tab.Production) }) }
-                composable(Tab.Transfers.route) { TransfersScreen() }
-                composable(Tab.Production.route) { ProductionScreen() }
-                composable(Tab.Consumption.route) { ConsumptionScreen() }
-                composable(Tab.System.route) { SystemScreen() }
-                composable(Tab.Market.route) { PlaceholderScreen(Tab.Market.label) }
+            CompositionLocalProvider(LocalOpenOptions provides { navController.navigate(OPTIONS_ROUTE) { launchSingleTop = true } }) {
+                FeedStatusNote(notices)
+                NavHost(
+                    navController = navController,
+                    startDestination = Tab.Transfers.route,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    composable(Tab.Status.route) { StatusScreen(onOpenProduction = { navigateToTab(Tab.Production) }) }
+                    composable(Tab.Transfers.route) { TransfersScreen() }
+                    composable(Tab.Production.route) { ProductionScreen() }
+                    composable(Tab.Consumption.route) { ConsumptionScreen() }
+                    composable(Tab.System.route) { SystemScreen() }
+                    composable(Tab.Market.route) { PlaceholderScreen(Tab.Market.label) }
+                    composable(OPTIONS_ROUTE) { OptionsScreen(onBack = { navController.popBackStack() }) }
+                }
             }
         }
     }

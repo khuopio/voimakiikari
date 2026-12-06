@@ -44,9 +44,19 @@ Debug builds allow plain HTTP so they can talk to a local server; release builds
 | --- | --- |
 | `data` | Retrofit API, server JSON models, Room cache, `PowerRepository` |
 | `domain` | Pure Kotlin: staleness, flow direction, net position, quiet borders (unit tested) |
+| `alerts` | Phone notifications: `GridAlerts` and the WorkManager `AlertWorker` |
 | `ui` | Compose screens, navigation, theme |
 
 The dataset registry is the same `shared/registry` module the server uses (`implementation(project(":registry"))`).
+
+## Alerts
+
+The app notifies when the power system state (dataset 209) leaves normal, changes, or returns to normal, and when frequency (dataset 177) goes outside 49.9–50.1 Hz. Both are on by default and switch off on the Options page (gear at the top of each screen), which also has the compact layout for Production, Consumption and System.
+
+- No push service: a WorkManager job fetches `/snapshot` about every 15 minutes (the Android minimum) while any alert is on, so alerts also work when the app is closed. Android may defer it in Doze. While the app is open, every refreshed snapshot is checked too.
+- The rules are pure functions in `domain/Alerts.kt`. Stale or missing values never alert, so a server outage does not look like a change.
+- A frequency alert fires once per deviation. It re-arms only after a value inside 49.92–50.08 Hz, and at least 30 minutes pass between two alerts.
+- Android 13+ asks for the notification permission at first launch.
 
 ## Map base
 

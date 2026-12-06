@@ -39,6 +39,7 @@ fun StackedAreaChart(
     to: Instant,
     modifier: Modifier = Modifier,
     labels: Map<String, String> = emptyMap(),
+    height: androidx.compose.ui.unit.Dp = 240.dp,
 ) {
     val measurer = rememberTextMeasurer()
     val axisColor = MaterialTheme.colorScheme.outline
@@ -62,7 +63,7 @@ fun StackedAreaChart(
         }
         stacked.times[i] to rows
     }
-    Box(modifier.fillMaxWidth().height(240.dp).scrubbable(scrub)) {
+    Box(modifier.fillMaxWidth().height(height).scrubbable(scrub)) {
     Canvas(Modifier.matchParentSize()) {
         val labelStyle = TextStyle(color = labelColor, fontSize = 10.sp)
         val chartHeight = size.height - 16.dp.toPx()

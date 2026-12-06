@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
@@ -38,6 +41,7 @@ import fi.voimakiikari.app.data.HistoryRange
 import fi.voimakiikari.app.domain.ProductionRow
 import fi.voimakiikari.app.domain.seriesKey
 import fi.voimakiikari.app.ui.common.DataHeader
+import fi.voimakiikari.app.ui.common.TitleWithTip
 import fi.voimakiikari.app.ui.common.LoadingOrError
 import fi.voimakiikari.app.ui.common.RangeChips
 import fi.voimakiikari.app.ui.common.SourceFooter
@@ -68,6 +72,29 @@ fun ProductionScreen(
         return
     }
     val colors = Registry.productionTypes.associate { it.seriesKey() to parseBorderColor(it.color) }
+    val compact by (LocalContext.current.applicationContext as VoimakiikariApp).settings.compactLayout
+        .collectAsStateWithLifecycle()
+    if (compact) {
+        // Compact layout (Options): everything on one screen, the chart legend lists each type.
+        Column(
+            modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            DataHeader(
+                title = stringResource(R.string.production_title),
+                dataTime = state.dataTime,
+                fetchedAt = state.fetchedAt,
+                offline = state.offline,
+                refreshing = state.refreshing,
+                anyStale = state.summary.rows.any { it.stale },
+                onRetry = viewModel::retry,
+            )
+            SummaryCard(state, compact = true)
+            MixCard(state, colors, viewModel::selectRange, compact = true)
+            SourceFooter(Modifier.padding(top = 0.dp))
+        }
+        return
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -99,9 +126,9 @@ fun ProductionScreen(
 }
 
 @Composable
-private fun SummaryCard(state: ProductionUiState) {
+private fun SummaryCard(state: ProductionUiState, compact: Boolean = false) {
     Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(16.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.sum_of_types), style = MaterialTheme.typography.labelLarge)
                 Text(
@@ -110,7 +137,7 @@ private fun SummaryCard(state: ProductionUiState) {
                 )
             }
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.fossil_free), style = MaterialTheme.typography.labelLarge)
+                TitleWithTip(stringResource(R.string.fossil_free), stringResource(R.string.tip_fossil_free), MaterialTheme.typography.labelLarge)
                 Text(
                     state.summary.fossilFreePct?.let { stringResource(R.string.percent_value, formatMw(it)) } ?: "–",
                     style = MaterialTheme.typography.headlineSmall,
@@ -179,9 +206,14 @@ private fun ProductionRowCard(row: ProductionRow) {
 }
 
 @Composable
-private fun MixCard(state: ProductionUiState, colors: Map<String, Color>, onRange: (HistoryRange) -> Unit) {
+private fun MixCard(
+    state: ProductionUiState,
+    colors: Map<String, Color>,
+    onRange: (HistoryRange) -> Unit,
+    compact: Boolean = false,
+) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp)) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp)) {
             Text(stringResource(R.string.production_mix_title), style = MaterialTheme.typography.titleMedium)
             RangeChips(state.range, onRange)
             if (state.stacked.times.isEmpty()) {
@@ -193,25 +225,61 @@ private fun MixCard(state: ProductionUiState, colors: Map<String, Color>, onRang
                     state.chartFrom,
                     state.now,
                     labels = Registry.productionTypes.associate { it.seriesKey() to it.localName() },
+                    height = if (compact) 180.dp else 240.dp,
                 )
-                // One line per type, top of the stack first, with its current output.
-                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    val byKey = state.summary.rows.associateBy { it.type.key }
-                    for (type in Registry.productionTypes.reversed()) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(10.dp).clip(CircleShape).background(colors[type.seriesKey()] ?: Color.Gray))
-                            Text(
-                                type.localName(),
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(start = 8.dp).weight(1f),
-                            )
-                            Text(
-                                byKey[type.key]?.mw?.let { stringResource(R.string.mw_value, formatMw(it)) } ?: "–",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                if (compact) {
+                    CompactLegend(state, colors)
+                } else {
+                    // One line per type, top of the stack first, with its current output.
+                    Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        val byKey = state.summary.rows.associateBy { it.type.key }
+                        for (type in Registry.productionTypes.reversed()) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(10.dp).clip(CircleShape).background(colors[type.seriesKey()] ?: Color.Gray))
+                                Text(
+                                    type.localName(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(start = 8.dp).weight(1f),
+                                )
+                                Text(
+                                    byKey[type.key]?.mw?.let { stringResource(R.string.mw_value, formatMw(it)) } ?: "–",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Two columns of types with their current output, for the compact layout. */
+@Composable
+private fun CompactLegend(state: ProductionUiState, colors: Map<String, Color>) {
+    val byKey = state.summary.rows.associateBy { it.type.key }
+    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        for (pair in Registry.productionTypes.reversed().chunked(2)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (type in pair) {
+                    val row = byKey[type.key]
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(colors[type.seriesKey()] ?: Color.Gray))
+                        Text(
+                            type.localName(),
+                            style = MaterialTheme.typography.labelSmall,
+                            maxLines = 1,
+                            modifier = Modifier.padding(start = 4.dp).weight(1f),
+                        )
+                        Text(
+                            row?.mw?.let { stringResource(R.string.mw_value, formatMw(it)) } ?: "–",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = staleAware(row?.stale ?: false),
+                        )
+                    }
+                }
+                if (pair.size == 1) Box(Modifier.weight(1f))
             }
         }
     }
