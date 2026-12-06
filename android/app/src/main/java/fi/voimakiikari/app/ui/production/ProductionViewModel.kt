@@ -1,0 +1,114 @@
+package fi.voimakiikari.app.ui.production
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import fi.voimakiikari.app.data.Cached
+import fi.voimakiikari.app.data.History
+import fi.voimakiikari.app.data.HistoryRange
+import fi.voimakiikari.app.data.PowerRepository
+import fi.voimakiikari.app.domain.PRODUCTION_HISTORY_KEYS
+import fi.voimakiikari.app.domain.ProductionSummary
+import fi.voimakiikari.app.domain.Stacked
+import fi.voimakiikari.app.domain.parseInstant
+import fi.voimakiikari.app.domain.productionSummary
+import fi.voimakiikari.app.domain.stack
+import fi.voimakiikari.app.ui.common.SnapshotPoller
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+
+data class ProductionUiState(
+    val now: Instant,
+    val hasData: Boolean = false,
+    val dataTime: Instant? = null,
+    val fetchedAt: Instant? = null,
+    val offline: Boolean = false,
+    val refreshing: Boolean = false,
+    val summary: ProductionSummary = ProductionSummary(emptyList(), null, null),
+    val range: HistoryRange = HistoryRange.H24,
+    val stacked: Stacked = Stacked(LongArray(0), emptyList(), emptyList()),
+) {
+    val chartFrom: Instant get() = now.minus(Duration.ofHours(range.hours))
+}
+
+/**
+ * The Production screen. The 24 h history of every type is refreshed every 3 minutes while the
+ * screen is visible: it gives the 3-minute change, the sparklines and today's minimum and maximum.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ProductionViewModel(
+    private val repository: PowerRepository,
+    private val clock: Clock = Clock.systemUTC(),
+) : ViewModel() {
+
+    private val keys = PRODUCTION_HISTORY_KEYS
+    private val poller = SnapshotPoller(repository, clock)
+    private val range = MutableStateFlow(HistoryRange.H24)
+
+    private val history24h: Flow<Cached<History>?> = channelFlow {
+        launch {
+            while (true) {
+                repository.refreshHistory(keys, HistoryRange.H24)
+                delay(HISTORY_REFRESH_MILLIS)
+            }
+        }
+        repository.history(keys, HistoryRange.H24).collect { send(it) }
+    }
+
+    private val chartHistory: Flow<Cached<History>?> = range.flatMapLatest { r ->
+        channelFlow {
+            if (r != HistoryRange.H24) launch { repository.refreshHistory(keys, r) }
+            repository.history(keys, r).collect { send(it) }
+        }
+    }
+
+    private val status = combine(poller.offline, poller.refreshing, range) { off, busy, r -> Triple(off, busy, r) }
+
+    val uiState: StateFlow<ProductionUiState> = combine(
+        repository.snapshot,
+        poller.ticker,
+        history24h,
+        chartHistory,
+        status,
+    ) { snapshot, now, h24, chart, (offline, refreshing, r) ->
+        val chartData = if (r == HistoryRange.H24) h24?.value else chart?.value
+        ProductionUiState(
+            now = now,
+            hasData = snapshot != null,
+            dataTime = parseInstant(snapshot?.value?.time),
+            fetchedAt = snapshot?.fetchedAt,
+            offline = offline,
+            refreshing = refreshing,
+            summary = productionSummary(snapshot?.value, h24?.value, now),
+            range = r,
+            // Largest steady sources at the bottom, in registry order.
+            stacked = stack(chartData, keys, now.epochSecond - r.hours * 3600),
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProductionUiState(now = clock.instant()))
+
+    fun selectRange(newRange: HistoryRange) {
+        range.value = newRange
+    }
+
+    fun retry() {
+        viewModelScope.launch {
+            poller.refresh()
+            repository.refreshHistory(keys, HistoryRange.H24)
+        }
+    }
+
+    private companion object {
+        const val HISTORY_REFRESH_MILLIS = 3 * 60_000L
+    }
+}
