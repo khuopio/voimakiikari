@@ -27,6 +27,9 @@ Tests use hand-written responses in the real formats (`src/test/resources`) and 
 | `FINGRID_SPACING_MS` | `2100` | Minimum gap between Fingrid calls (Fingrid allows one per 2 s) |
 | `FINGRID_DAILY_BUDGET` | `9500` | Fingrid calls allowed in any rolling 24 h (Fingrid allows 10,000) |
 | `POLLING_ENABLED` | `true` | `false` serves stored data without polling |
+| `BACKUP_DIR` | `backup/` next to the database | Daily database snapshots; `off` turns them off |
+| `BACKUP_KEEP` | `2` | Snapshots to keep |
+| `HISTORY_PER_MINUTE` | `120` | `/history` requests allowed per client IP per minute (then 429) |
 | `FINGRID_BASE_URL`, `ENTSOE_BASE_URL` | the public APIs | For tests against a fake |
 
 ## Polling
@@ -85,7 +88,16 @@ Border flows are positive = export from Finland (the registry's sign is applied)
 
 ### `GET /health`
 
-Fingrid calls in the last 24 h, and per dataset the last success, next poll and last error. Never contains keys.
+Always HTTP 200 while the server runs. `status` is `ok`, or `degraded` when Fingrid polling is paused (429, 403 or own budget) or a dataset has had no success for three of its intervals; an outside monitor should alert on `degraded`. Also: `startedAt`, `uptimeSeconds`, `dbSizeBytes`, and under `fingrid` the calls in the last 24 h, success and failure counts since start (429s and 403s separately), the last 429 and 403, `pausedUntil` and `staleDatasets`. Per dataset: last success, next poll and last error. Never contains keys.
+
+## Logging
+
+Logs go to stdout; Docker keeps them with the `local` driver, rotated at 5 × 10 MB per container. The server logs failures as they happen, a dataset's recovery once, and one summary line an hour (`Fingrid last hour: … ok, … failed, … x 429, … x 403 …; stale datasets: …`), at WARN when anything went wrong. A Fingrid 403 means the daily quota is spent or the key was refused: it is logged at ERROR and all Fingrid polling pauses for 30 minutes instead of retrying every dataset. Caddy writes one JSON line per request.
+
+```sh
+docker compose logs --since 2h server | grep -E "WARN|ERROR"
+docker compose logs server | grep "last hour"
+```
 
 ## Deploy (Hetzner)
 
@@ -97,3 +109,46 @@ docker compose up -d --build
 `docker-compose.yml` runs two services: the app, reachable only inside the compose network, and Caddy (`Caddyfile`), which is the only public entry point on ports 80 and 443. Caddy gets and renews a Let's Encrypt certificate for `api.voimakiikari.net` by itself (set `DOMAIN` in `.env` to use another name), redirects HTTP to HTTPS, adds security headers, compresses JSON with gzip or zstd and answers 405 to anything but GET and HEAD. Certificates live in the `caddy-data` volume. DNS for the domain must point at the host and ports 80 and 443 must be open before the first start.
 
 Check it with `curl -sS https://api.voimakiikari.net/health`. Logs: `docker compose logs -f caddy` or `docker compose logs -f server`. Keep the `.env` file on the host only.
+
+### Container hardening (in `docker-compose.yml`)
+
+Both containers run with a read-only root filesystem (writable: the volumes and a small `/tmp`), all Linux capabilities dropped (Caddy keeps only `NET_BIND_SERVICE`), `no-new-privileges`, and memory, CPU and process limits (server 768 MB, Caddy 256 MB). The server runs as a non-root user and its JVM heap is 70 % of the memory limit; an out-of-memory error exits and Docker restarts it. Caddy limits request headers and bodies and times out slow clients. `/history` is rate limited per client IP inside the server, because stock Caddy has no rate-limit module.
+
+The server writes a `VACUUM INTO` snapshot of the database to `/data/backup` once a day and keeps two. They protect against a corrupted file, not against losing the disk. To copy one off the host: `docker compose cp server:/data/backup ./db-backup`.
+
+After `docker compose up -d --build`, check memory with `docker stats --no-stream`. Update the base images about once a month: `docker compose pull && docker compose build --pull && docker compose up -d`.
+
+### Host hardening (run once on the server)
+
+1. SSH keys only, no root login. First check that you can log in as `kauto` with your key in a second terminal, and keep it open until the reload works.
+
+   ```sh
+   sudo tee /etc/ssh/sshd_config.d/10-hardening.conf >/dev/null <<'EOF'
+   PermitRootLogin no
+   PasswordAuthentication no
+   KbdInteractiveAuthentication no
+   EOF
+   sudo sshd -t && sudo systemctl reload ssh
+   ```
+
+2. Firewall. Use a Hetzner Cloud Firewall (Cloud Console, Firewalls) attached to the server with inbound TCP 22, 80, 443 and UDP 443. It sits outside the host, so Docker cannot bypass it the way it bypasses ufw for published ports. ufw on the host is optional on top:
+
+   ```sh
+   sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw allow 443/udp && sudo ufw enable
+   ```
+
+3. Automatic security updates, with a reboot at 04:30 when one is needed (the containers come back by themselves):
+
+   ```sh
+   sudo apt install -y unattended-upgrades
+   sudo dpkg-reconfigure -plow unattended-upgrades
+   printf 'Unattended-Upgrade::Automatic-Reboot "true";\nUnattended-Upgrade::Automatic-Reboot-Time "04:30";\n' | sudo tee /etc/apt/apt.conf.d/52voimakiikari
+   ```
+
+4. Keys readable only by you: `chmod 600 ~/voimakiikari/server/.env`.
+
+5. Backups of the whole disk: enable Backups for the server in the Hetzner Cloud Console.
+
+6. Optional: `sudo apt install -y fail2ban` (its `sshd` jail is on by default; check with `sudo fail2ban-client status sshd`). With key-only SSH it mostly cuts log noise.
+
+7. Optional: an outside uptime monitor that fetches `/health` and alerts when the body does not contain `"status":"ok"`.

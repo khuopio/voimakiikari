@@ -8,17 +8,25 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.compression.Compression
 import io.ktor.server.plugins.compression.gzip
+import io.ktor.server.plugins.forwardedheaders.XForwardedHeaders
+import io.ktor.server.plugins.origin
+import io.ktor.server.plugins.ratelimit.RateLimit
+import io.ktor.server.plugins.ratelimit.RateLimitName
+import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.response.cacheControl
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import kotlin.time.Duration.Companion.minutes
 
 /** Everything the HTTP layer reads. */
 class ServerState(
@@ -27,6 +35,8 @@ class ServerState(
     val poller: Poller?,
     val limiter: RateLimiter?,
     val priceSourceName: String,
+    val startedAt: Instant = clock.instant(),
+    val historyPerMinute: Int = 120,
 ) {
     val snapshots = SnapshotBuilder(store, clock)
     val history = HistoryBuilder(store, clock)
@@ -50,13 +60,21 @@ class ServerState(
 
 fun Application.module(state: ServerState) {
     install(Compression) { gzip() }
+    // Caddy sets X-Forwarded-For to the real client address; the app port is only reachable through Caddy.
+    install(XForwardedHeaders) { useLastProxy() }
+    install(RateLimit) {
+        register(HISTORY_LIMIT) {
+            rateLimiter(limit = state.historyPerMinute, refillPeriod = 1.minutes)
+            requestKey { call -> call.request.origin.remoteHost }
+        }
+    }
 
     routing {
         get("/snapshot") {
             call.response.cacheControl(CacheControl.MaxAge(maxAgeSeconds = 15, visibility = CacheControl.Visibility.Public))
             call.respondText(state.snapshotJson(), ContentType.Application.Json)
         }
-        get("/history") {
+        rateLimit(HISTORY_LIMIT) { get("/history") {
             val params = call.request.queryParameters.names().associateWith { call.request.queryParameters[it] }
             try {
                 val body = state.history.build(params)
@@ -65,31 +83,62 @@ fun Application.module(state: ServerState) {
             } catch (e: BadRequestException) {
                 call.respondText(error(e.message ?: "bad request").toString(), ContentType.Application.Json, HttpStatusCode.BadRequest)
             }
-        }
+        } }
         get("/health") {
-            val body = buildJsonObject {
-                put("status", "ok")
-                put("time", state.clock.instant().toString())
-                put("priceSource", state.priceSourceName)
-                put("fingridCallsLast24h", state.limiter?.callsInLast24h())
-                put("plannedCallsPerDay", Registry.callsPerDay())
-                putJsonObject("datasets") {
-                    state.poller?.status()?.forEach { (id, s) ->
-                        putJsonObject(id.toString()) {
-                            put("lastSuccess", s.lastSuccess?.toString())
-                            put("nextDue", s.nextDue?.toString())
-                            put("lastError", s.lastError)
-                        }
-                    }
-                }
-            }
-            call.respondText(body.toString(), ContentType.Application.Json)
+            call.response.cacheControl(CacheControl.NoCache(null))
+            call.respondText(state.healthJson().toString(), ContentType.Application.Json)
         }
         get("/") {
             call.respondText(
                 "Voimakiikari cache server. Endpoints: /snapshot, /history?series=flow.SE1&range=24h, /health. " +
                     "Data: Fingrid open data (CC BY 4.0) and ENTSO-E Transparency Platform.",
             )
+        }
+    }
+}
+
+private val HISTORY_LIMIT = RateLimitName("history")
+
+/**
+ * Always answered with 200 so the container healthcheck only reflects whether the
+ * server is up; `status` is `degraded` when Fingrid polling is paused or a dataset
+ * has gone stale, which is what an outside monitor should alert on.
+ */
+internal suspend fun ServerState.healthJson(): JsonObject {
+    val now = clock.instant()
+    val stale = poller?.staleDatasets(now) ?: emptyList()
+    val paused = poller?.pausedUntil?.takeIf { it.isAfter(now) }
+    val counts = poller?.counters?.snapshot()
+    return buildJsonObject {
+        put("status", if (stale.isEmpty() && paused == null) "ok" else "degraded")
+        put("time", now.toString())
+        put("startedAt", startedAt.toString())
+        put("uptimeSeconds", Duration.between(startedAt, now).seconds)
+        put("dbSizeBytes", store.sizeBytes())
+        put("priceSource", priceSourceName)
+        putJsonObject("fingrid") {
+            put("callsLast24h", limiter?.callsInLast24h())
+            put("plannedCallsPerDay", Registry.callsPerDay())
+            put("pausedUntil", paused?.toString())
+            put("okSinceStart", counts?.ok)
+            put("failedSinceStart", counts?.failed)
+            put("rateLimited429SinceStart", counts?.rateLimited)
+            put("quota403SinceStart", counts?.quota)
+            put("last429", poller?.lastRateLimitAt?.toString())
+            put("last403", poller?.lastQuotaAt?.toString())
+            putJsonArray("staleDatasets") { stale.forEach { add(it) } }
+        }
+        // Kept at the top level for anything that already reads it.
+        put("fingridCallsLast24h", limiter?.callsInLast24h())
+        put("plannedCallsPerDay", Registry.callsPerDay())
+        putJsonObject("datasets") {
+            poller?.status()?.forEach { (id, s) ->
+                putJsonObject(id.toString()) {
+                    put("lastSuccess", s.lastSuccess?.toString())
+                    put("nextDue", s.nextDue?.toString())
+                    put("lastError", s.lastError)
+                }
+            }
         }
     }
 }

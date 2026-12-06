@@ -17,7 +17,7 @@ import java.time.Instant
  *
  * One connection guarded by a lock is plenty for one poller and a few reads a second.
  */
-class Store(path: String) : AutoCloseable {
+class Store(private val path: String) : AutoCloseable {
     private val conn: Connection
     private val lock = Any()
 
@@ -173,6 +173,18 @@ class Store(path: String) : AutoCloseable {
                 conn.autoCommit = true
             }
         }
+
+    /** Database file plus its WAL, in bytes; null for an in-memory store. */
+    fun sizeBytes(): Long? =
+        if (path == ":memory:") null else listOf("", "-wal", "-shm").sumOf { File(path + it).takeIf(File::isFile)?.length() ?: 0L }
+
+    /** Writes a consistent, compacted copy of the database to [target], which must not exist. */
+    fun backupTo(target: File) = synchronized(lock) {
+        conn.prepareStatement("VACUUM INTO ?").use { ps ->
+            ps.setString(1, target.path)
+            ps.execute()
+        }
+    }
 
     override fun close() = synchronized(lock) { conn.close() }
 

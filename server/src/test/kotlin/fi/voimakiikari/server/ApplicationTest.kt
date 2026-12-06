@@ -1,6 +1,7 @@
 package fi.voimakiikari.server
 
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.testApplication
@@ -105,6 +106,18 @@ class ApplicationTest {
         application { module(ServerState(seededStore(), clock, null, null, "none")) }
         val body = client.get("/health").bodyAsText()
         assertTrue(body.contains("\"status\":\"ok\""))
+        val h = obj(body)
+        assertTrue(h["dbSizeBytes"]!!.jsonPrimitive.content.toLong() > 0)
+        assertTrue("fingrid" in h)
+    }
+
+    @Test
+    fun historyIsRateLimitedPerClient() = testApplication {
+        application { module(ServerState(seededStore(), clock, null, null, "none", historyPerMinute = 3)) }
+        repeat(3) { assertEquals(HttpStatusCode.OK, client.get("/history?series=87") { header("X-Forwarded-For", "192.0.2.1") }.status) }
+        assertEquals(HttpStatusCode.TooManyRequests, client.get("/history?series=87") { header("X-Forwarded-For", "192.0.2.1") }.status)
+        assertEquals(HttpStatusCode.OK, client.get("/history?series=87") { header("X-Forwarded-For", "192.0.2.2") }.status)
+        assertEquals(HttpStatusCode.OK, client.get("/snapshot") { header("X-Forwarded-For", "192.0.2.1") }.status)
     }
 
     @Test

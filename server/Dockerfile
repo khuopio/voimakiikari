@@ -12,6 +12,8 @@ RUN useradd --system --uid 10001 --home /app voimakiikari && mkdir -p /data && c
 COPY --from=build /src/server/build/install/voimakiikari-server /app
 USER voimakiikari
 ENV PORT=8080 DB_PATH=/data/voimakiikari.db
+# Heap follows the container's memory limit; an out-of-memory error exits so Docker restarts the container.
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
 VOLUME /data
 EXPOSE 8080
 HEALTHCHECK --interval=60s --timeout=5s CMD ["bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q '200 OK' <&3"]
