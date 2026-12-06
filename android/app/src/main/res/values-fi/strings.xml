@@ -46,4 +46,52 @@
     <string name="range_7d">7 vrk</string>
     <string name="history_hint">Positiivinen arvo on vientiä Suomesta. Napauta rajaa näyttääksesi vain sen.</string>
     <string name="history_empty">Historiaa ei vielä ole.</string>
+
+    <string name="change_per_period">%1$s MW / 3 min</string>
+    <string name="percent_value">%1$s %%</string>
+
+    <string name="status_title">Sähköjärjestelmä nyt</string>
+    <string name="grid_state_label">Sähköjärjestelmän tila: %1$s</string>
+    <string name="grid_normal">normaali</string>
+    <string name="grid_endangered">uhattu</string>
+    <string name="grid_disturbance">häiriö</string>
+    <string name="grid_blackout">suurhäiriö</string>
+    <string name="grid_restoring">palautus</string>
+    <string name="grid_unknown">ei tiedossa</string>
+    <string name="consumption">Kulutus</string>
+    <string name="production">Tuotanto</string>
+    <string name="production_by_type">Tuotanto lajeittain</string>
+    <string name="show_all_production">Tuotannon tarkemmat tiedot</string>
+    <string name="last_6_hours">Viimeiset 6 tuntia</string>
+
+    <string name="production_title">Sähköntuotanto</string>
+    <string name="sum_of_types">Kaikki yhteensä</string>
+    <string name="fossil_free">Fossiiliton</string>
+    <string name="day_range">Tänään %1$s–%2$s MW</string>
+    <string name="production_mix_title">Tuotantorakenne</string>
+    <string name="solar_estimate_note">Aurinkovoima on Fingridin ennuste, ei mittaus. Fossiilittomaan lasketaan ydin-, tuuli-, vesi- ja aurinkovoima; yhteistuotantoa ei lasketa, vaikka osa siitä käyttää biomassaa.</string>
+
+    <string name="tab_consumption">Kulutus</string>
+    <string name="chart_consumption_production">Kulutus ja tuotanto, 6 h</string>
+    <string name="chart_production_by_type">Tuotanto lajeittain, 6 h</string>
+    <string name="wind_of_capacity">Tuuli kapasiteetista</string>
+    <string name="last_24_hours">Viimeiset 24 tuntia</string>
+
+    <string name="system_title">Sähköjärjestelmä</string>
+    <string name="frequency">Taajuus</string>
+    <string name="frequency_note">Varjostettu alue on normaali taajuusalue 49,9–50,1 Hz.</string>
+    <string name="kinetic_energy">Inertia (liike-energia)</string>
+    <string name="kinetic_energy_note">Pohjoismaisen sähköjärjestelmän pyörivien koneiden liike-energia. Mitä pienempi inertia, sitä nopeammin taajuus muuttuu häiriön jälkeen.</string>
+
+    <string name="consumption_title">Sähkönkulutus</string>
+    <string name="consumption_now">Suomi nyt</string>
+    <string name="measured">Mitattu</string>
+    <string name="forecast_dashed">Fingridin ennuste (katkoviiva)</string>
+    <string name="electric_boilers">Sähkökattilat</string>
+    <string name="boiler_load">Kuorma</string>
+    <string name="battery_storage">Akkuvarastot</string>
+    <string name="battery_charging">Lataus</string>
+    <string name="battery_discharging">Purku</string>
+    <string name="battery_capacity">Asennettu kapasiteetti %1$s MW</string>
+    <string name="consumption_note">Sähkökattilat ja akkujen lataus sisältyvät kulutukseen.</string>
 </resources>

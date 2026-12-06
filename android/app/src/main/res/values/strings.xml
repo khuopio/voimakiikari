@@ -48,4 +48,52 @@
     <string name="range_7d">7 d</string>
     <string name="history_hint">Positive is export from Finland. Tap a border to show it alone.</string>
     <string name="history_empty">No history yet.</string>
+
+    <string name="change_per_period">%1$s MW / 3 min</string>
+    <string name="percent_value">%1$s %%</string>
+
+    <string name="status_title">Power system now</string>
+    <string name="grid_state_label">Power system state: %1$s</string>
+    <string name="grid_normal">normal</string>
+    <string name="grid_endangered">endangered</string>
+    <string name="grid_disturbance">disturbance</string>
+    <string name="grid_blackout">blackout</string>
+    <string name="grid_restoring">restoring</string>
+    <string name="grid_unknown">unknown</string>
+    <string name="consumption">Consumption</string>
+    <string name="production">Production</string>
+    <string name="production_by_type">Production by type</string>
+    <string name="show_all_production">All production details</string>
+    <string name="last_6_hours">Last 6 hours</string>
+
+    <string name="production_title">Electricity production</string>
+    <string name="sum_of_types">All types together</string>
+    <string name="fossil_free">Fossil-free</string>
+    <string name="day_range">Today %1$s–%2$s MW</string>
+    <string name="production_mix_title">Production mix</string>
+    <string name="solar_estimate_note">Solar is Fingrid\'s forecast, not a measurement. Fossil-free counts nuclear, wind, hydro and solar; combined heat and power is not counted, although part of it burns biomass.</string>
+
+    <string name="tab_consumption">Consumption</string>
+    <string name="chart_consumption_production">Consumption and production, 6 h</string>
+    <string name="chart_production_by_type">Production by type, 6 h</string>
+    <string name="wind_of_capacity">Wind of capacity</string>
+    <string name="last_24_hours">Last 24 hours</string>
+
+    <string name="system_title">Power system</string>
+    <string name="frequency">Frequency</string>
+    <string name="frequency_note">The shaded band is the normal range, 49.9–50.1 Hz.</string>
+    <string name="kinetic_energy">Inertia (kinetic energy)</string>
+    <string name="kinetic_energy_note">Kinetic energy of the rotating machines in the Nordic power system. Low inertia makes the frequency swing faster after a disturbance.</string>
+
+    <string name="consumption_title">Electricity consumption</string>
+    <string name="consumption_now">Finland now</string>
+    <string name="measured">Measured</string>
+    <string name="forecast_dashed">Fingrid forecast (dashed)</string>
+    <string name="electric_boilers">Electric boilers</string>
+    <string name="boiler_load">Load</string>
+    <string name="battery_storage">Battery storage</string>
+    <string name="battery_charging">Charging</string>
+    <string name="battery_discharging">Discharging</string>
+    <string name="battery_capacity">Installed capacity %1$s MW</string>
+    <string name="consumption_note">Electric boilers and battery charging are included in consumption.</string>
 </resources>

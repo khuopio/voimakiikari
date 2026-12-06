@@ -89,7 +89,9 @@ object Registry {
         Dataset(265, "sys.co2Consumed", "gCO2/kWh", 3, Category.SYSTEM, Tier.T2),
         Dataset(266, "sys.co2Produced", "gCO2/kWh", 3, Category.SYSTEM, Tier.T2),
         Dataset(371, "sys.boilers", "MW", 1, Category.SYSTEM, Tier.T2),
+        // Battery storage: 399 is charging power, 398 discharging power; both always positive.
         Dataset(399, "sys.battery", "MW", 3, Category.SYSTEM, Tier.T2),
+        Dataset(398, "sys.batteryDischarge", "MW", 3, Category.SYSTEM, Tier.T2),
         Dataset(198, "sys.surplus", "MW", 3, Category.SYSTEM, Tier.T2),
 
         // Tier 3, every 15 minutes: 15-minute series, plus the two temperatures.
@@ -111,6 +113,9 @@ object Registry {
         Dataset(114, "cap.EE.export", "MW", 15, Category.BORDER_CAPACITY, Tier.T4, Kind.FORECAST),
         Dataset(111, "cap.EE.import", "MW", 15, Category.BORDER_CAPACITY, Tier.T4, Kind.FORECAST),
         Dataset(165, "fc.consumption", "MW", 15, Category.FORECAST, Tier.T4, Kind.FORECAST),
+        // Installed capacities, for "share of capacity" figures in the app.
+        Dataset(424, "cap.battery", "MW", 60, Category.SYSTEM, Tier.T4),
+        Dataset(268, "cap.wind", "MW", 60, Category.SYSTEM, Tier.T4),
     )
 
     val borders: List<Border> = listOf(

@@ -1,0 +1,212 @@
+package fi.voimakiikari.app.ui.system
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import fi.voimakiikari.app.R
+import fi.voimakiikari.app.VoimakiikariApp
+import fi.voimakiikari.app.data.HistoryRange
+import fi.voimakiikari.app.data.PowerRepository
+import fi.voimakiikari.app.domain.Points
+import fi.voimakiikari.app.domain.isStale
+import fi.voimakiikari.app.domain.parseInstant
+import fi.voimakiikari.app.domain.points
+import fi.voimakiikari.app.ui.common.ChartLine
+import fi.voimakiikari.app.ui.common.DataHeader
+import fi.voimakiikari.app.ui.common.LiveData
+import fi.voimakiikari.app.ui.common.LiveViewModel
+import fi.voimakiikari.app.ui.common.LoadingOrError
+import fi.voimakiikari.app.ui.common.SourceFooter
+import fi.voimakiikari.app.ui.common.ValueChart
+import fi.voimakiikari.app.ui.common.currentLocale
+import fi.voimakiikari.app.ui.common.helsinkiClock
+import fi.voimakiikari.app.ui.common.staleAware
+import fi.voimakiikari.registry.Registry
+import java.time.Duration
+import java.time.Instant
+
+/** The normal Nordic frequency band. */
+val NormalFrequency = 49.9..50.1
+
+data class SystemUiState(
+    val now: Instant,
+    val hasData: Boolean = false,
+    val dataTime: Instant? = null,
+    val fetchedAt: Instant? = null,
+    val offline: Boolean = false,
+    val refreshing: Boolean = false,
+    val frequencyHz: Double? = null,
+    val frequencyTime: Instant? = null,
+    val frequencyStale: Boolean = false,
+    val frequency: Points = Points.EMPTY,
+    val kineticGws: Double? = null,
+    val kineticTime: Instant? = null,
+    val kineticStale: Boolean = false,
+    val kinetic: Points = Points.EMPTY,
+)
+
+class SystemViewModel(repository: PowerRepository) : LiveViewModel<SystemUiState>(
+    repository,
+    historyKeys = listOf("sys.frequency", "sys.kineticEnergy"),
+    historyRange = HistoryRange.H24,
+    initial = SystemUiState(now = Instant.now()),
+) {
+    override fun build(data: LiveData): SystemUiState {
+        val s = data.snapshot?.value
+        val fTime = parseInstant(s?.timestamps?.get("frequencyHz"))
+        val kTime = parseInstant(s?.timestamps?.get("kineticEnergyGws"))
+        return SystemUiState(
+            now = data.now,
+            hasData = s != null,
+            dataTime = parseInstant(s?.time),
+            fetchedAt = data.snapshot?.fetchedAt,
+            offline = data.offline,
+            refreshing = data.refreshing,
+            frequencyHz = s?.frequencyHz,
+            frequencyTime = fTime,
+            frequencyStale = isStale(Registry.dataset("sys.frequency")!!.id, fTime, data.now),
+            frequency = data.history.points("sys.frequency"),
+            kineticGws = s?.kineticEnergyGws,
+            kineticTime = kTime,
+            kineticStale = isStale(Registry.dataset("sys.kineticEnergy")!!.id, kTime, data.now),
+            kinetic = data.history.points("sys.kineticEnergy"),
+        )
+    }
+}
+
+val SystemViewModelFactory = viewModelFactory {
+    initializer { SystemViewModel((this[APPLICATION_KEY] as VoimakiikariApp).repository) }
+}
+
+private val FrequencyColor = Color(0xFF00838F)
+private val KineticColor = Color(0xFF5E35B1)
+
+@Composable
+fun SystemScreen(
+    modifier: Modifier = Modifier,
+    viewModel: SystemViewModel = viewModel(factory = SystemViewModelFactory),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    if (!state.hasData) {
+        LoadingOrError(state.offline, state.refreshing, viewModel::retry, modifier)
+        return
+    }
+    val locale = currentLocale()
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            DataHeader(
+                title = stringResource(R.string.system_title),
+                dataTime = state.dataTime,
+                fetchedAt = state.fetchedAt,
+                offline = state.offline,
+                refreshing = state.refreshing,
+                anyStale = state.frequencyStale || state.kineticStale,
+                onRetry = viewModel::retry,
+            )
+        }
+        item {
+            val hz = state.frequencyHz
+            val outside = hz != null && hz !in NormalFrequency
+            ValueCard(
+                title = stringResource(R.string.frequency),
+                value = hz?.let { String.format(locale, "%.3f Hz", it) },
+                valueColor = if (outside && !state.frequencyStale) MaterialTheme.colorScheme.error else staleAware(state.frequencyStale),
+                time = state.frequencyTime,
+                note = stringResource(R.string.frequency_note),
+                chartTitle = stringResource(R.string.last_6_hours),
+            ) {
+                ValueChart(
+                    lines = listOf(ChartLine(state.frequency, FrequencyColor)),
+                    from = state.now.minus(Duration.ofHours(6)),
+                    to = state.now,
+                    format = { String.format(locale, "%.2f Hz", it) },
+                    minRange = 0.2,
+                    band = NormalFrequency,
+                )
+            }
+        }
+        item {
+            ValueCard(
+                title = stringResource(R.string.kinetic_energy),
+                value = state.kineticGws?.let { String.format(locale, "%,.0f GWs", it) },
+                valueColor = staleAware(state.kineticStale),
+                time = state.kineticTime,
+                note = stringResource(R.string.kinetic_energy_note),
+                chartTitle = stringResource(R.string.last_24_hours),
+            ) {
+                ValueChart(
+                    lines = listOf(ChartLine(state.kinetic, KineticColor)),
+                    from = state.now.minus(Duration.ofHours(24)),
+                    to = state.now,
+                    format = { String.format(locale, "%,.0f GWs", it) },
+                    minRange = 20.0,
+                )
+            }
+        }
+        item { SourceFooter() }
+    }
+}
+
+@Composable
+fun ValueCard(
+    title: String,
+    value: String?,
+    valueColor: Color,
+    time: Instant?,
+    note: String?,
+    chartTitle: String,
+    chart: @Composable () -> Unit,
+) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                value ?: stringResource(R.string.no_data),
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = valueColor,
+            )
+            time?.let {
+                Text(
+                    stringResource(R.string.updated_at, it.helsinkiClock()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            note?.let {
+                Text(
+                    it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            Text(chartTitle, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+            chart()
+        }
+    }
+}
+

@@ -104,6 +104,9 @@ The registry stores a sign multiplier per border, so every flow reaches the app 
 | Emission factor, produced electricity | 266 | 3 min |
 | Electric boiler consumption | 371 | 1 min |
 | Battery storage charging power | 399 | 3 min |
+| Battery storage discharging power | 398 | 3 min |
+| Installed battery storage capacity | 424 | 1 h |
+| Wind capacity used in Fingrid's wind forecast | 268 | 1 h |
 | Nordic kinetic energy | 260 | 15 min |
 | Temperature, Oulu | 196 | 3 min |
 | Temperature, Rovaniemi | 185 | 3 min |
