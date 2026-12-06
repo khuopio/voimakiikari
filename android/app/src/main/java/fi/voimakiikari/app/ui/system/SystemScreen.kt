@@ -36,6 +36,7 @@ import fi.voimakiikari.app.ui.common.LiveData
 import fi.voimakiikari.app.ui.common.LiveViewModel
 import fi.voimakiikari.app.ui.common.LoadingOrError
 import fi.voimakiikari.app.ui.common.SourceFooter
+import fi.voimakiikari.app.ui.common.TitleWithTip
 import fi.voimakiikari.app.ui.common.ValueChart
 import fi.voimakiikari.app.ui.common.currentLocale
 import fi.voimakiikari.app.ui.common.helsinkiClock
@@ -45,7 +46,7 @@ import java.time.Duration
 import java.time.Instant
 
 /** The normal Nordic frequency band. */
-val NormalFrequency = 49.9..50.1
+val NormalFrequency = fi.voimakiikari.app.domain.NormalFrequencyHz
 
 data class SystemUiState(
     val now: Instant,
@@ -136,6 +137,7 @@ fun SystemScreen(
                 valueColor = if (outside && !state.frequencyStale) MaterialTheme.colorScheme.error else staleAware(state.frequencyStale),
                 time = state.frequencyTime,
                 note = stringResource(R.string.frequency_note),
+                tip = stringResource(R.string.tip_frequency),
                 chartTitle = stringResource(R.string.last_6_hours),
             ) {
                 ValueChart(
@@ -155,6 +157,7 @@ fun SystemScreen(
                 valueColor = staleAware(state.kineticStale),
                 time = state.kineticTime,
                 note = stringResource(R.string.kinetic_energy_note),
+                tip = stringResource(R.string.tip_kinetic_energy),
                 chartTitle = stringResource(R.string.last_24_hours),
             ) {
                 ValueChart(
@@ -178,11 +181,12 @@ fun ValueCard(
     time: Instant?,
     note: String?,
     chartTitle: String,
+    tip: String? = null,
     chart: @Composable () -> Unit,
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            TitleWithTip(title, tip, MaterialTheme.typography.titleMedium)
             Text(
                 value ?: stringResource(R.string.no_data),
                 style = MaterialTheme.typography.headlineMedium,

@@ -38,6 +38,7 @@ import fi.voimakiikari.app.data.HistoryRange
 import fi.voimakiikari.app.domain.ProductionRow
 import fi.voimakiikari.app.domain.seriesKey
 import fi.voimakiikari.app.ui.common.DataHeader
+import fi.voimakiikari.app.ui.common.TitleWithTip
 import fi.voimakiikari.app.ui.common.LoadingOrError
 import fi.voimakiikari.app.ui.common.RangeChips
 import fi.voimakiikari.app.ui.common.SourceFooter
@@ -110,7 +111,7 @@ private fun SummaryCard(state: ProductionUiState) {
                 )
             }
             Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.fossil_free), style = MaterialTheme.typography.labelLarge)
+                TitleWithTip(stringResource(R.string.fossil_free), stringResource(R.string.tip_fossil_free), MaterialTheme.typography.labelLarge)
                 Text(
                     state.summary.fossilFreePct?.let { stringResource(R.string.percent_value, formatMw(it)) } ?: "–",
                     style = MaterialTheme.typography.headlineSmall,

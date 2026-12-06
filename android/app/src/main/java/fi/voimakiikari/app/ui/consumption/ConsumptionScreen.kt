@@ -38,6 +38,7 @@ import fi.voimakiikari.app.domain.isStale
 import fi.voimakiikari.app.domain.parseInstant
 import fi.voimakiikari.app.domain.points
 import fi.voimakiikari.app.ui.common.ChartLine
+import fi.voimakiikari.app.ui.common.TitleWithTip
 import fi.voimakiikari.app.ui.common.DataHeader
 import fi.voimakiikari.app.ui.common.LiveData
 import fi.voimakiikari.app.ui.common.LiveViewModel
@@ -179,7 +180,7 @@ fun ConsumptionScreen(
             }
         }
         item {
-            Section(stringResource(R.string.electric_boilers)) {
+            Section(stringResource(R.string.electric_boilers), stringResource(R.string.tip_boilers)) {
                 ReadingRow(stringResource(R.string.boiler_load), state.boilers, BoilerColor)
                 ValueChart(
                     lines = listOf(ChartLine(state.boilers24h, BoilerColor)),
@@ -192,7 +193,7 @@ fun ConsumptionScreen(
             }
         }
         item {
-            Section(stringResource(R.string.battery_storage)) {
+            Section(stringResource(R.string.battery_storage), stringResource(R.string.tip_batteries)) {
                 ReadingRow(stringResource(R.string.battery_charging), state.charging, ChargingColor)
                 ReadingRow(stringResource(R.string.battery_discharging), state.discharging, DischargingColor)
                 state.batteryCapacityMw?.let {
@@ -229,10 +230,10 @@ fun ConsumptionScreen(
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+private fun Section(title: String, tip: String? = null, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            TitleWithTip(title, tip, MaterialTheme.typography.titleMedium)
             content()
         }
     }

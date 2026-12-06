@@ -103,4 +103,34 @@
     </plurals>
     <string name="feed_fingrid_off">Palvelin ei hae uusia tietoja Fingridiltä. Arvot voivat olla vanhentuneita.</string>
     <string name="feed_prices_failing">ENTSO-E:n vuorokausimarkkinahinnat eivät päivity.</string>
+
+    <!-- Alerts and explanation tips -->
+    <string name="tip_open">Selitys: %1$s</string>
+    <string name="tip_close">OK</string>
+    <string name="alerts_title">Hälytykset</string>
+    <string name="alert_grid_switch">Sähköjärjestelmän tila ei ole normaali</string>
+    <string name="alert_frequency_switch">Taajuus 49,9–50,1 Hz:n ulkopuolella</string>
+    <string name="alerts_blocked">Voimakiikarin ilmoitukset on estetty Androidin asetuksissa, joten hälytyksiä ei voi näyttää.</string>
+    <string name="alerts_open_settings">Avaa asetukset</string>
+    <string name="alert_channel_name">Sähköjärjestelmän hälytykset</string>
+    <string name="alert_channel_description">Sähköjärjestelmän tilan muutokset ja taajuuspoikkeamat</string>
+    <string name="alert_not_normal_title">Sähköjärjestelmän tila: %1$s</string>
+    <string name="alert_not_normal_text">Fingridin mukaan Suomen sähköjärjestelmän tila on %1$s.</string>
+    <string name="alert_not_normal_text_since">Fingridin mukaan Suomen sähköjärjestelmän tila on %1$s kello %2$s alkaen.</string>
+    <string name="alert_normal_title">Sähköjärjestelmä palasi normaaliksi</string>
+    <string name="alert_normal_text">Fingridin mukaan Suomen sähköjärjestelmän tila on taas normaali.</string>
+    <string name="alert_normal_text_since">Fingridin mukaan Suomen sähköjärjestelmän tila on taas normaali kello %1$s alkaen.</string>
+    <string name="alert_frequency_title">Taajuus %1$s Hz</string>
+    <string name="alert_frequency_text">Verkon taajuus on %1$s Hz, normaalin 49,9–50,1 Hz:n alueen ulkopuolella.</string>
+    <string name="alert_frequency_text_at">Verkon taajuus oli %1$s Hz kello %2$s, normaalin 49,9–50,1 Hz:n alueen ulkopuolella.</string>
+    <string name="grid_state_tip_title">Sähköjärjestelmän tila</string>
+    <string name="tip_grid_state">Fingridin ilmoittama Suomen sähköjärjestelmän tila.\n\nNormaali: kaikki kunnossa.\nUhattu: tilanne on kireä, esimerkiksi tuotanto riittää niukasti tai merkittävä johto tai voimalaitos on poissa käytöstä.\nHäiriö: häiriö on käynnissä ja kulutusta voidaan joutua kytkemään irti.\nSuurhäiriö: laaja sähkökatko.\nPalautus: sähköjä palautetaan suurhäiriön jälkeen.\n\nPalkki muuttuu harmaaksi, kun tila on vanhentunut.</string>
+    <string name="tip_status">Arvot päivittyvät minuutin välein, kun sovellus on auki. Arvo muuttuu harmaaksi, kun se on vanhempi kuin kolme palvelimen hakuväliä, mikä yleensä tarkoittaa, ettei Fingrid ole julkaissut uutta dataa.</string>
+    <string name="tip_alerts">Sovellus tarkistaa sähköjärjestelmän taustalla noin 15 minuutin välein myös silloin, kun se on suljettu, ja heti aina kun se päivittyy auki ollessaan. Android voi viivästää taustatarkistuksia, kun puhelin on lepotilassa, joten hälytys voi tulla muutosta myöhemmin.\n\nTaajuushälytys tulee kerran poikkeamaa kohden. Seuraava voi tulla vasta, kun taajuus on palannut lähelle 50 Hz:ä ja vähintään 30 minuuttia on kulunut.\n\nFingrid julkaisee taajuuden kolmen minuutin arvona, joten hyvin lyhyet heilahdukset eivät näy.</string>
+    <string name="tip_frequency">Taajuus kertoo tuotannon ja kulutuksen tasapainosta koko pohjoismaisella synkronialueella. Kun kulutus on tuotantoa suurempi, taajuus laskee alle 50 Hz:n; kun tuotanto on suurempi, se nousee.\n\nNormaali alue on 49,9–50,1 Hz. Sen ulkopuolella reservit alkavat toimia, ja suuret poikkeamat voivat johtaa automaattiseen kulutuksen irtikytkentään.</string>
+    <string name="tip_kinetic_energy">Inertia on verkkoon kytkettyjen generaattorien ja moottorien pyörivien massojen liike-energiaa. Se vastustaa äkillisiä taajuuden muutoksia.\n\nYdin-, vesi- ja lämpövoimalaitokset tuovat inertiaa; vaihtosuuntaajilla liitetty tuuli- ja aurinkovoima tuo sitä tuskin lainkaan. Fingrid rajoittaa suurinta yksittäistä vikaa, kuten Olkiluoto 3:a, kun inertia on matala.</string>
+    <string name="tip_transfers">Rajajohtojen siirrot. Nuolet osoittavat siirron suunnan; vienti tarkoittaa sähköä, joka lähtee Suomesta.\n\nPalkit vertaavat siirtoa Fingridin kullekin rajalle julkaisemaan päivänsisäiseen siirtokapasiteettiin.</string>
+    <string name="tip_fossil_free">Ydin-, tuuli-, vesi- ja aurinkovoiman osuus tuotannosta. Yhteistuotantoa ei lasketa mukaan, vaikka osa siitä polttaa biomassaa.</string>
+    <string name="tip_boilers">Suuret sähkökattilat lämmittävät kaukolämpövettä. Ne käyvät lähinnä halvan sähkön aikaan, esimerkiksi tuulisina öinä, ja voivat sammua nopeasti, kun sähköstä on pulaa.</string>
+    <string name="tip_batteries">Suomen verkkoon liitetyt suuret akkuvarastot. Ne tuottavat pääasiassa taajuusreservejä: ne lataavat tai purkavat sekunneissa pitääkseen taajuuden lähellä 50 Hz:ä.</string>
 </resources>

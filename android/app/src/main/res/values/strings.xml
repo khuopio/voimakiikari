@@ -105,4 +105,34 @@
     </plurals>
     <string name="feed_fingrid_off">The server is not fetching new Fingrid data. Values may be out of date.</string>
     <string name="feed_prices_failing">Day-ahead prices from ENTSO-E are not updating.</string>
+
+    <!-- Alerts and explanation tips -->
+    <string name="tip_open">Explain: %1$s</string>
+    <string name="tip_close">OK</string>
+    <string name="alerts_title">Alerts</string>
+    <string name="alert_grid_switch">Power system state is not normal</string>
+    <string name="alert_frequency_switch">Frequency outside 49.9–50.1 Hz</string>
+    <string name="alerts_blocked">Notifications are turned off for Voimakiikari in Android settings, so no alerts can be shown.</string>
+    <string name="alerts_open_settings">Open settings</string>
+    <string name="alert_channel_name">Power system alerts</string>
+    <string name="alert_channel_description">Changes in the power system state and frequency deviations</string>
+    <string name="alert_not_normal_title">Power system state: %1$s</string>
+    <string name="alert_not_normal_text">Fingrid reports the Finnish power system state as %1$s.</string>
+    <string name="alert_not_normal_text_since">Fingrid reports the Finnish power system state as %1$s since %2$s.</string>
+    <string name="alert_normal_title">Power system back to normal</string>
+    <string name="alert_normal_text">Fingrid reports the Finnish power system state as normal again.</string>
+    <string name="alert_normal_text_since">Fingrid reports the Finnish power system state as normal again since %1$s.</string>
+    <string name="alert_frequency_title">Frequency %1$s Hz</string>
+    <string name="alert_frequency_text">Grid frequency is %1$s Hz, outside the normal 49.9–50.1 Hz range.</string>
+    <string name="alert_frequency_text_at">Grid frequency was %1$s Hz at %2$s, outside the normal 49.9–50.1 Hz range.</string>
+    <string name="grid_state_tip_title">Power system state</string>
+    <string name="tip_grid_state">The state of the Finnish power system as Fingrid reports it.\n\nNormal: everything is fine.\nEndangered: the system is tight, for example production is barely enough or a major line or plant is out.\nDisturbance: a disturbance is going on and consumers may be disconnected.\nBlackout: a wide blackout.\nRestoring: power is being brought back after a blackout.\n\nThe banner turns grey when the state is out of date.</string>
+    <string name="tip_status">Values update every minute while the app is open. A value turns grey when it is older than three of the server\'s fetch intervals, which usually means Fingrid has not published new data.</string>
+    <string name="tip_alerts">The app checks the power system in the background about every 15 minutes, also when it is closed, and right away whenever it refreshes while open. Android may delay background checks when the phone is idle, so an alert can come later than the change.\n\nA frequency alert comes once per deviation. The next one can come only after the frequency has returned close to 50 Hz and at least 30 minutes have passed.\n\nFingrid publishes frequency as a three-minute value, so very short swings are not seen.</string>
+    <string name="tip_frequency">Frequency shows the balance of production and consumption across the Nordic synchronous area. When consumption exceeds production the frequency drops below 50 Hz; when production exceeds consumption it rises.\n\nThe normal range is 49.9–50.1 Hz. Reserves start to act outside it, and large deviations can lead to automatic load shedding.</string>
+    <string name="tip_kinetic_energy">Inertia is the kinetic energy stored in the rotating masses of generators and motors connected to the grid. It resists sudden frequency changes.\n\nNuclear, hydro and thermal plants add inertia; wind and solar connected through inverters add almost none. Fingrid limits the largest single loss, such as Olkiluoto 3, when inertia is low.</string>
+    <string name="tip_transfers">Flows on the cross-border lines. Arrows point in the direction of the flow; export means power leaving Finland.\n\nThe bars compare each flow with the intraday transfer capacity Fingrid publishes for that border.</string>
+    <string name="tip_fossil_free">Share of production from nuclear, wind, hydro and solar. Combined heat and power is not counted, although part of it burns biomass.</string>
+    <string name="tip_boilers">Large electric boilers heat district heating water. They run mostly when electricity is cheap, for example on windy nights, and can switch off quickly when power is short.</string>
+    <string name="tip_batteries">Grid-scale batteries connected to the Finnish grid. They mainly provide frequency reserves: they charge or discharge within seconds to keep frequency near 50 Hz.</string>
 </resources>
