@@ -21,7 +21,7 @@ git tag v0.1.0-beta.1
 git push origin v0.1.0-beta.1
 ```
 
-Create releases only by pushing a tag. A release made in the GitHub web page first would make the workflow's own `gh release create` fail.
+To check the signing secrets without releasing, run the **Android release** workflow by hand (Actions → Android release → Run workflow). It prints the keystore's size and SHA-256, which you can compare with `Get-FileHash voimakiikari-release.jks` (PowerShell) or `sha256sum`, and says whether the password opens it. Spaces, CR and LF around the secrets are trimmed, since Windows terminals tend to add them. If a release run fails, fix the cause and re-run the failed job from the Actions page; the tag stays the same. Create releases only by pushing a tag. A release made in the GitHub web page first would make the workflow's own `gh release create` fail.
 
 ## The release key (one-time setup)
 
@@ -48,6 +48,17 @@ Android only installs an update if it is signed with the same key as the install
 
    gh secret set VOIMAKIIKARI_KEYSTORE_PASSWORD --repo khuopio/voimakiikari
    gh secret set VOIMAKIIKARI_KEY_PASSWORD --repo khuopio/voimakiikari   # the same password
+   gh secret set VOIMAKIIKARI_KEY_ALIAS --repo khuopio/voimakiikari --body voimakiikari
+   ```
+
+   On Windows PowerShell there is no `base64` command, and piping a binary file through PowerShell corrupts it. Use this instead, in the folder with the keystore:
+
+   ```powershell
+   keytool -list -keystore voimakiikari-release.jks   # checks the password; should list "voimakiikari"
+   $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PWD\voimakiikari-release.jks"))
+   gh secret set VOIMAKIIKARI_KEYSTORE_BASE64 --repo khuopio/voimakiikari --body $b64
+   gh secret set VOIMAKIIKARI_KEYSTORE_PASSWORD --repo khuopio/voimakiikari   # type the password at the prompt
+   gh secret set VOIMAKIIKARI_KEY_PASSWORD --repo khuopio/voimakiikari        # the same password
    gh secret set VOIMAKIIKARI_KEY_ALIAS --repo khuopio/voimakiikari --body voimakiikari
    ```
 
