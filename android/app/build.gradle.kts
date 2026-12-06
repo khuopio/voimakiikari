@@ -12,6 +12,14 @@ val baseUrl: String = ((findProperty("voimakiikari.baseUrl") as String?)
     ?: "https://api.voimakiikari.net/")
     .let { if (it.endsWith("/")) it else "$it/" }
 
+// Version: the release workflow passes -Pvoimakiikari.versionName from the git tag
+// (v0.2.0-beta.1 -> 0.2.0-beta.1) and the matching versionCode, see android/RELEASING.md.
+val appVersionName: String = (findProperty("voimakiikari.versionName") as String?) ?: "0.1.0-dev"
+val appVersionCode: Int = (findProperty("voimakiikari.versionCode") as String?)?.toInt() ?: 1
+
+// Release signing comes only from the environment (GitHub secrets in CI); the key is never in the repo.
+val releaseKeystore: String? = System.getenv("VOIMAKIIKARI_KEYSTORE")?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "fi.voimakiikari.app"
     // Compose 1.13 (BOM 2026.11.01) needs to be compiled against API 37.1 or later.
@@ -25,9 +33,20 @@ android {
         applicationId = "fi.voimakiikari"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
         buildConfigField("String", "BASE_URL", "\"$baseUrl\"")
+    }
+
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("VOIMAKIIKARI_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("VOIMAKIIKARI_KEY_ALIAS")
+                keyPassword = System.getenv("VOIMAKIIKARI_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -36,6 +55,8 @@ android {
         }
         release {
             isMinifyEnabled = false
+            // Without the keystore variables the release APK is left unsigned (local builds).
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 
