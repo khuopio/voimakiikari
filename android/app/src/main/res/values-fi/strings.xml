@@ -142,4 +142,6 @@
     <string name="option_compact">Tiiviit sivut</string>
     <string name="option_compact_description">Tuotanto-, Kulutus- ja Järjestelmä-sivut mahtuvat yhdelle näytölle: vähemmän kortteja ja matalammat kuvaajat.</string>
     <string name="boilers_and_batteries">Sähkökattilat ja akut</string>
+    <string name="option_start_page">Aloitussivu</string>
+    <string name="option_start_page_description">Sivu, jolle sovellus avautuu. Muutos näkyy, kun avaat sovelluksen seuraavan kerran.</string>
 </resources>

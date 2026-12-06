@@ -13,6 +13,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -55,6 +56,9 @@ private const val OPTIONS_ROUTE = "options"
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
+    val settings = (LocalContext.current.applicationContext as VoimakiikariApp).settings
+    // Read once: changing the option takes effect the next time the app starts.
+    val startRoute = remember { Tab.entries.firstOrNull { it.route == settings.startPage.value }?.route ?: Tab.Transfers.route }
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination
     val repository = (LocalContext.current.applicationContext as VoimakiikariApp).repository
@@ -95,7 +99,7 @@ fun AppNavigation() {
                 FeedStatusNote(notices)
                 NavHost(
                     navController = navController,
-                    startDestination = Tab.Transfers.route,
+                    startDestination = startRoute,
                     modifier = Modifier.weight(1f),
                 ) {
                     composable(Tab.Status.route) { StatusScreen(onOpenProduction = { navigateToTab(Tab.Production) }) }

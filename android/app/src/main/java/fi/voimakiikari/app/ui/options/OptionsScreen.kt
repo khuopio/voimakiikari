@@ -12,7 +12,12 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import fi.voimakiikari.app.ui.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +56,7 @@ fun OptionsScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 )
             }
         }
+        StartPageCard(settings)
         AlertsCard()
         SourceFooter()
     }
@@ -66,5 +72,37 @@ fun OptionSwitch(label: String, checked: Boolean, description: String? = null, o
             }
         }
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun StartPageCard(settings: fi.voimakiikari.app.AppSettings) {
+    val start by settings.startPage.collectAsStateWithLifecycle()
+    val selected = start ?: Tab.Transfers.route
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).selectableGroup()) {
+            Text(stringResource(R.string.option_start_page), style = MaterialTheme.typography.titleMedium)
+            Text(
+                stringResource(R.string.option_start_page_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            for (tab in Tab.entries) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = tab.route == selected,
+                            onClick = { settings.setStartPage(tab.route) },
+                            role = Role.RadioButton,
+                        )
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = tab.route == selected, onClick = null)
+                    Text(stringResource(tab.label), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 8.dp))
+                }
+            }
+        }
     }
 }

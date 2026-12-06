@@ -9,7 +9,9 @@ import fi.voimakiikari.app.data.PowerRepository
 import fi.voimakiikari.app.domain.PRODUCTION_HISTORY_KEYS
 import fi.voimakiikari.app.domain.ProductionSummary
 import fi.voimakiikari.app.domain.Stacked
+import fi.voimakiikari.app.domain.Points
 import fi.voimakiikari.app.domain.parseInstant
+import fi.voimakiikari.app.domain.points
 import fi.voimakiikari.app.domain.productionSummary
 import fi.voimakiikari.app.domain.stack
 import fi.voimakiikari.app.ui.common.SnapshotPoller
@@ -38,6 +40,8 @@ data class ProductionUiState(
     val summary: ProductionSummary = ProductionSummary(emptyList(), null, null),
     val range: HistoryRange = HistoryRange.H24,
     val stacked: Stacked = Stacked(LongArray(0), emptyList(), emptyList()),
+    /** Each type's own series over [range], by series key, for the enlarged graph. */
+    val series: Map<String, Points> = emptyMap(),
 ) {
     val chartFrom: Instant get() = now.minus(Duration.ofHours(range.hours))
 }
@@ -94,6 +98,7 @@ class ProductionViewModel(
             range = r,
             // Largest steady sources at the bottom, in registry order.
             stacked = stack(chartData, keys, now.epochSecond - r.hours * 3600),
+            series = keys.associateWith { chartData.points(it).since(now.epochSecond - r.hours * 3600) },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProductionUiState(now = clock.instant()))
 
