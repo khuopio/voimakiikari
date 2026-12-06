@@ -1,7 +1,6 @@
 package fi.voimakiikari.app.ui.production
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
@@ -118,6 +116,12 @@ private fun SummaryCard(state: ProductionUiState) {
                     style = MaterialTheme.typography.headlineSmall,
                 )
             }
+            state.summary.windOfCapacityPct?.let { pct ->
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.wind_of_capacity), style = MaterialTheme.typography.labelLarge)
+                    Text(stringResource(R.string.percent_value, formatMw(pct)), style = MaterialTheme.typography.headlineSmall)
+                }
+            }
         }
     }
 }
@@ -184,17 +188,20 @@ private fun MixCard(state: ProductionUiState, colors: Map<String, Color>, onRang
                 Text(stringResource(R.string.history_empty), Modifier.padding(vertical = 24.dp))
             } else {
                 StackedAreaChart(state.stacked, colors, state.chartFrom, state.now)
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
+                // One line per type, top of the stack first, with its current output.
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val byKey = state.summary.rows.associateBy { it.type.key }
                     for (type in Registry.productionTypes.reversed()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(10.dp).clip(CircleShape).background(colors[type.seriesKey()] ?: Color.Gray))
                             Text(
                                 type.localName(),
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(start = 4.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(start = 8.dp).weight(1f),
+                            )
+                            Text(
+                                byKey[type.key]?.mw?.let { stringResource(R.string.mw_value, formatMw(it)) } ?: "–",
+                                style = MaterialTheme.typography.bodySmall,
                             )
                         }
                     }

@@ -44,7 +44,12 @@ import fi.voimakiikari.app.ui.common.changeText
 import fi.voimakiikari.app.ui.common.formatMw
 import fi.voimakiikari.app.ui.common.staleAware
 import fi.voimakiikari.app.ui.production.localName
-import fi.voimakiikari.app.ui.transfers.HistoryChart
+import fi.voimakiikari.app.domain.Points
+import fi.voimakiikari.app.domain.seriesKey
+import fi.voimakiikari.app.ui.common.ChartLine
+import fi.voimakiikari.app.ui.common.ValueChart
+import fi.voimakiikari.app.ui.common.currentLocale
+import fi.voimakiikari.registry.Registry
 import fi.voimakiikari.app.ui.transfers.parseBorderColor
 import java.time.Duration
 import kotlin.math.abs
@@ -55,7 +60,6 @@ val StatusViewModelFactory = viewModelFactory {
 
 private val ConsumptionColor = Color(0xFFE65100)
 private val ProductionColor = Color(0xFF1565C0)
-private val NetImportColor = Color(0xFF6A1B9A)
 
 @Composable
 fun StatusScreen(
@@ -98,13 +102,35 @@ fun StatusScreen(
                     MetricRow(
                         stringResource(netLabel),
                         net.copy(mw = net.mw?.let { abs(it) }),
-                        NetImportColor,
+                        Color(0xFF6A1B9A),
                     )
                 }
             }
         }
         state.production?.let { production -> item { ProductionList(production, onOpenProduction) } }
-        item { ChartCard(state) }
+        item {
+            ChartCard(
+                title = stringResource(R.string.chart_consumption_production),
+                lines = listOf(
+                    ChartLine(state.consumption6h, ConsumptionColor),
+                    ChartLine(state.production6h, ProductionColor),
+                ),
+                legend = listOf(
+                    stringResource(R.string.consumption) to ConsumptionColor,
+                    stringResource(R.string.production) to ProductionColor,
+                ),
+                now = state.now,
+            )
+        }
+        item {
+            val types = Registry.productionTypes
+            ChartCard(
+                title = stringResource(R.string.chart_production_by_type),
+                lines = types.map { ChartLine(state.byType6h[it.seriesKey()] ?: Points.EMPTY, parseBorderColor(it.color)) },
+                legend = types.map { it.localName() to parseBorderColor(it.color) },
+                now = state.now,
+            )
+        }
         item { SourceFooter() }
     }
 }
@@ -190,29 +216,25 @@ private fun ProductionList(production: ProductionSummary, onOpenProduction: () -
 }
 
 @Composable
-private fun ChartCard(state: StatusUiState) {
-    val colors = mapOf(
-        "sys.consumption" to ConsumptionColor,
-        "sys.production" to ProductionColor,
-        NET_IMPORT_KEY to NetImportColor,
-    )
+private fun ChartCard(title: String, lines: List<ChartLine>, legend: List<Pair<String, Color>>, now: java.time.Instant) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
-            Text(stringResource(R.string.last_6_hours), style = MaterialTheme.typography.titleMedium)
-            if (state.chart.isEmpty()) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            if (lines.all { it.points.size == 0 }) {
                 Text(stringResource(R.string.history_empty), Modifier.padding(vertical = 24.dp))
             } else {
-                HistoryChart(
-                    series = state.chart,
-                    colors = colors,
-                    isolated = null,
-                    from = state.now.minus(Duration.ofHours(6)),
-                    to = state.now,
+                val mw = stringResource(R.string.mw_value, "%s")
+                val locale = currentLocale()
+                ValueChart(
+                    lines = lines,
+                    from = now.minus(Duration.ofHours(6)),
+                    to = now,
+                    format = { mw.replace("%s", java.text.NumberFormat.getIntegerInstance(locale).format(Math.round(it))) },
+                    height = 200.dp,
+                    minRange = 200.0,
                 )
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Legend(stringResource(R.string.consumption), ConsumptionColor)
-                    Legend(stringResource(R.string.production), ProductionColor)
-                    Legend(stringResource(R.string.net_import), NetImportColor)
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for ((label, color) in legend) Legend(label, color)
                 }
             }
         }

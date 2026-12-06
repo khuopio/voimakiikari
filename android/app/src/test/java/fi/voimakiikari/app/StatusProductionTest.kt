@@ -34,6 +34,19 @@ class StatusProductionTest {
     }
 
     @Test
+    fun changeOverThreeMinutesForOneMinuteSeries() {
+        val p = series(0L to 100.0, 60L to 110.0, 120L to 130.0, 180L to 160.0).points()
+        assertEquals(60.0, p.changeOver(180)!!, 0.0)
+        assertEquals(30.0, p.lastChange!!, 0.0)
+    }
+
+    @Test
+    fun windShareOfCapacity() {
+        val snapshot = Snapshot(windCapacityMw = 10000.0, production = mapOf("wind" to ProductionValue(2500.0, null)))
+        assertEquals(25.0, productionSummary(snapshot, null, now).windOfCapacityPct!!, 0.001)
+    }
+
+    @Test
     fun netImportIsMinusTheSumOfMainlandFlows() {
         val history = History(
             series = mapOf(

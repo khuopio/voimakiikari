@@ -72,4 +72,28 @@
     <string name="day_range">Today %1$s–%2$s MW</string>
     <string name="production_mix_title">Production mix</string>
     <string name="solar_estimate_note">Solar is Fingrid\'s forecast, not a measurement. Fossil-free counts nuclear, wind, hydro and solar; combined heat and power is not counted, although part of it burns biomass.</string>
+
+    <string name="tab_consumption">Consumption</string>
+    <string name="chart_consumption_production">Consumption and production, 6 h</string>
+    <string name="chart_production_by_type">Production by type, 6 h</string>
+    <string name="wind_of_capacity">Wind of capacity</string>
+    <string name="last_24_hours">Last 24 hours</string>
+
+    <string name="system_title">Power system</string>
+    <string name="frequency">Frequency</string>
+    <string name="frequency_note">The shaded band is the normal range, 49.9–50.1 Hz.</string>
+    <string name="kinetic_energy">Inertia (kinetic energy)</string>
+    <string name="kinetic_energy_note">Kinetic energy of the rotating machines in the Nordic power system. Low inertia makes the frequency swing faster after a disturbance.</string>
+
+    <string name="consumption_title">Electricity consumption</string>
+    <string name="consumption_now">Finland now</string>
+    <string name="measured">Measured</string>
+    <string name="forecast_dashed">Fingrid forecast (dashed)</string>
+    <string name="electric_boilers">Electric boilers</string>
+    <string name="boiler_load">Load</string>
+    <string name="battery_storage">Battery storage</string>
+    <string name="battery_charging">Charging</string>
+    <string name="battery_discharging">Discharging</string>
+    <string name="battery_capacity">Installed capacity %1$s MW</string>
+    <string name="consumption_note">Electric boilers and battery charging are included in consumption.</string>
 </resources>

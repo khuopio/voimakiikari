@@ -19,8 +19,8 @@ data class StatusSummary(
 )
 
 /** Registry keys the Status screen asks `/history` for. */
-val STATUS_HISTORY_KEYS: List<String> =
-    listOf("sys.consumption", "sys.production") + MAINLAND_FLOW_KEYS
+val STATUS_HISTORY_KEYS: List<String>
+    get() = listOf("sys.consumption", "sys.production") + MAINLAND_FLOW_KEYS + PRODUCTION_HISTORY_KEYS
 
 /** Border flows that cross Finland's own border (the Åland cable does not). */
 val MAINLAND_FLOW_KEYS: List<String>

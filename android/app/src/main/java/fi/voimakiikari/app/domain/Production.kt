@@ -29,6 +29,8 @@ data class ProductionSummary(
     val rows: List<ProductionRow>,
     val totalMw: Double?,
     val fossilFreePct: Double?,
+    /** Wind output as a share of the wind capacity Fingrid uses in its forecast (dataset 268). */
+    val windOfCapacityPct: Double? = null,
 )
 
 /**
@@ -70,6 +72,9 @@ fun productionSummary(
         rows = rows,
         totalMw = total,
         fossilFreePct = total?.takeIf { it > 0 }?.let { fossilFree / it * 100 },
+        windOfCapacityPct = snapshot?.production?.get("wind")?.mw?.let { wind ->
+            snapshot.windCapacityMw?.takeIf { it > 0 }?.let { wind / it * 100 }
+        },
     )
 }
 

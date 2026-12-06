@@ -4,12 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import fi.voimakiikari.app.data.HistoryRange
 import fi.voimakiikari.app.data.PowerRepository
-import fi.voimakiikari.app.domain.ChartSeries
 import fi.voimakiikari.app.domain.Points
 import fi.voimakiikari.app.domain.ProductionSummary
 import fi.voimakiikari.app.domain.STATUS_HISTORY_KEYS
 import fi.voimakiikari.app.domain.StatusSummary
-import fi.voimakiikari.app.domain.netImportSeries
+import fi.voimakiikari.app.domain.PRODUCTION_HISTORY_KEYS
 import fi.voimakiikari.app.domain.parseInstant
 import fi.voimakiikari.app.domain.points
 import fi.voimakiikari.app.domain.productionSummary
@@ -34,12 +33,11 @@ data class StatusUiState(
     val refreshing: Boolean = false,
     val summary: StatusSummary? = null,
     val production: ProductionSummary? = null,
-    /** Consumption, production and net import for the last 6 hours. */
-    val chart: List<ChartSeries> = emptyList(),
+    val consumption6h: Points = Points.EMPTY,
+    val production6h: Points = Points.EMPTY,
+    /** Each production type for the last 6 hours, keyed by registry key. */
+    val byType6h: Map<String, Points> = emptyMap(),
 )
-
-/** Chart keys on the Status screen; net import is derived from the border flows. */
-const val NET_IMPORT_KEY = "net.import"
 
 /**
  * The Status screen: grid state, consumption, production and net import with their
@@ -80,11 +78,9 @@ class StatusViewModel(
             refreshing = refreshing,
             summary = statusSummary(snapshot?.value, h, now),
             production = productionSummary(snapshot?.value, null, now),
-            chart = listOf(
-                "sys.consumption" to h.points("sys.consumption"),
-                "sys.production" to h.points("sys.production"),
-                NET_IMPORT_KEY to netImportSeries(h),
-            ).filter { it.second.size > 0 }.map { (key, p) -> p.toChartSeries(key) },
+            consumption6h = h.points("sys.consumption"),
+            production6h = h.points("sys.production"),
+            byType6h = PRODUCTION_HISTORY_KEYS.associateWith { h.points(it) },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatusUiState(now = clock.instant()))
 
@@ -99,5 +95,3 @@ class StatusViewModel(
         const val HISTORY_REFRESH_MILLIS = 3 * 60_000L
     }
 }
-
-private fun Points.toChartSeries(key: String) = ChartSeries(key, t, v.toList())

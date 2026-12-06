@@ -25,15 +25,18 @@ import androidx.navigation.compose.rememberNavController
 import fi.voimakiikari.app.R
 import fi.voimakiikari.app.ui.common.AppIcons
 import fi.voimakiikari.app.ui.common.PlaceholderScreen
+import fi.voimakiikari.app.ui.consumption.ConsumptionScreen
 import fi.voimakiikari.app.ui.production.ProductionScreen
+import fi.voimakiikari.app.ui.system.SystemScreen
 import fi.voimakiikari.app.ui.status.StatusScreen
 import fi.voimakiikari.app.ui.transfers.TransfersScreen
 
-/** The five screens from the spec, in bottom-bar order. Transfers is the default tab. */
+/** The spec's five screens plus Consumption, in bottom-bar order. Transfers is the default tab. */
 enum class Tab(val route: String, @StringRes val label: Int, val icon: ImageVector) {
     Status("status", R.string.tab_status, AppIcons.Status),
     Transfers("transfers", R.string.tab_transfers, AppIcons.Transfers),
     Production("production", R.string.tab_production, AppIcons.Production),
+    Consumption("consumption", R.string.tab_consumption, AppIcons.Consumption),
     System("system", R.string.tab_system, AppIcons.System),
     Market("market", R.string.tab_market, AppIcons.Market),
 }
@@ -81,7 +84,8 @@ fun AppNavigation() {
             composable(Tab.Status.route) { StatusScreen(onOpenProduction = { navigateToTab(Tab.Production) }) }
             composable(Tab.Transfers.route) { TransfersScreen() }
             composable(Tab.Production.route) { ProductionScreen() }
-            composable(Tab.System.route) { PlaceholderScreen(Tab.System.label) }
+            composable(Tab.Consumption.route) { ConsumptionScreen() }
+            composable(Tab.System.route) { SystemScreen() }
             composable(Tab.Market.route) { PlaceholderScreen(Tab.Market.label) }
         }
     }

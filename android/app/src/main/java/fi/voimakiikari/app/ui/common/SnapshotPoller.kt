@@ -1,11 +1,16 @@
 package fi.voimakiikari.app.ui.common
 
+import fi.voimakiikari.app.data.Cached
+import fi.voimakiikari.app.data.History
+import fi.voimakiikari.app.data.HistoryRange
 import fi.voimakiikari.app.data.PowerRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.flow
 import java.time.Clock
 import java.time.Instant
@@ -42,3 +47,22 @@ class SnapshotPoller(
         _refreshing.value = false
     }
 }
+
+/**
+ * Cached history for [keys] over [range], refreshed now and every [periodMillis] for as long
+ * as the flow is collected.
+ */
+fun PowerRepository.liveHistory(
+    keys: List<String>,
+    range: HistoryRange,
+    periodMillis: Long = 3 * 60_000L,
+): Flow<Cached<History>?> =
+    channelFlow {
+        launch {
+            while (true) {
+                refreshHistory(keys, range)
+                delay(periodMillis)
+            }
+        }
+        history(keys, range).collect { send(it) }
+    }

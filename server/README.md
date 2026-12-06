@@ -34,11 +34,11 @@ Tests use hand-written responses in the real formats (`src/test/resources`) and 
 | Tier | Interval | Datasets | Calls a day |
 | --- | --- | --- | --- |
 | 1 | 3 min | 6 border flows, total production, consumption, net import (9) | 4,320 |
-| 2 | 6 min | 7 production types, grid state, frequency, 2 emission factors, boilers, battery, surplus (14) | 3,360 |
+| 2 | 6 min | 7 production types, grid state, frequency, 2 emission factors, boilers, battery charging (399) and discharging (398), surplus (15) | 3,600 |
 | 3 | 15 min | wind, solar (248) and production forecasts, imbalance prices 420/421, kinetic energy, 2 temperatures (8) | 768 |
-| 4 | 60 min | intraday capacities 44/38, 45/39, 114/111, consumption forecast (7) | 168 |
+| 4 | 60 min | intraday capacities 44/38, 45/39, 114/111, consumption forecast, installed battery (424) and wind (268) capacity (9) | 216 |
 
-About 8,600 calls a day. Calls are strictly sequential, and each starts at least 2.1 s after the previous response arrived, so a slow request cannot land closer than that to the next one on Fingrid's side; every page of a paginated answer counts. A 429 pauses polling (Retry-After, else 30 s doubling to 10 min), and the rolling-24 h budget stops polling before Fingrid's quota. On start every dataset is due at once: measured series ask from their newest stored sample (or 48 h back on an empty database), so a restart fills its own gap; forecasts and capacities ask 48 h ahead.
+About 8,900 calls a day. Calls are strictly sequential, and each starts at least 2.1 s after the previous response arrived, so a slow request cannot land closer than that to the next one on Fingrid's side; every page of a paginated answer counts. A 429 pauses polling (Retry-After, else 30 s doubling to 10 min), and the rolling-24 h budget stops polling before Fingrid's quota. On start every dataset is due at once: measured series ask from their newest stored sample (or 48 h back on an empty database), so a restart fills its own gap; forecasts and capacities ask 48 h ahead.
 
 ## API
 
@@ -53,7 +53,7 @@ The spec's snapshot, plus the fields the screens need. Missing values are `null`
   "gridState": "normal",
   "consumptionMw": 11084.0, "productionMw": 10311.0, "netImportMw": -768.0,
   "frequencyHz": 50.01, "surplusMw": ..., "co2Consumed": ..., "co2Produced": ...,
-  "boilersMw": ..., "batteryMw": ..., "kineticEnergyGws": ..., "temperatureOulu": ..., "temperatureRovaniemi": ...,
+  "boilersMw": ..., "batteryMw": ..., "batteryDischargeMw": ..., "batteryCapacityMw": ..., "windCapacityMw": ..., "kineticEnergyGws": ..., "temperatureOulu": ..., "temperatureRovaniemi": ...,
   "timestamps": {"gridState": "...", "consumptionMw": "...", ...},
   "production": {"nuclear": {"mw": 2591.0, "t": "..."}, ..., "solar": {"mw": 35.0, "t": "...", "estimate": true}},
   "borders": {

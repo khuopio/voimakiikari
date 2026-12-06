@@ -16,6 +16,15 @@ data class Snapshot(
     val consumptionMw: Double? = null,
     val productionMw: Double? = null,
     val netImportMw: Double? = null,
+    val frequencyHz: Double? = null,
+    val kineticEnergyGws: Double? = null,
+    val boilersMw: Double? = null,
+    /** Battery charging power (dataset 399), always positive. */
+    val batteryMw: Double? = null,
+    /** Battery discharging power (dataset 398), always positive. */
+    val batteryDischargeMw: Double? = null,
+    val batteryCapacityMw: Double? = null,
+    val windCapacityMw: Double? = null,
     val timestamps: Map<String, String?> = emptyMap(),
     val production: Map<String, ProductionValue> = emptyMap(),
     val borders: Map<String, BorderValue> = emptyMap(),

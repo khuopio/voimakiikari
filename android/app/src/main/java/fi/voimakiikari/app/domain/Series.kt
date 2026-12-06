@@ -11,6 +11,13 @@ class Points(val t: LongArray, val v: DoubleArray) {
     /** Latest value minus the one before it: the change over one period (3 minutes for real-time series). */
     val lastChange: Double? get() = if (size >= 2) v[size - 1] - v[size - 2] else null
 
+    /** Latest value minus the value [seconds] before it, for series published more often than every 3 minutes. */
+    fun changeOver(seconds: Long): Double? {
+        if (size < 2) return null
+        val before = valueAt(t[size - 1] - seconds, maxAgeSeconds = seconds) ?: return null
+        return v[size - 1] - before
+    }
+
     fun since(epochSecond: Long): Points {
         val from = t.indexOfFirst { it >= epochSecond }.let { if (it < 0) size else it }
         return Points(t.copyOfRange(from, size), v.copyOfRange(from, size))
