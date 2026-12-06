@@ -234,8 +234,8 @@ fun ConsumptionScreen(
                 ReadingRow(stringResource(R.string.consumption_now), state.consumption, ConsumptionColor)
                 ValueChart(
                     lines = listOf(
-                        ChartLine(state.consumption24h, ConsumptionColor),
-                        ChartLine(state.forecast, ConsumptionColor.copy(alpha = 0.6f), dashed = true),
+                        ChartLine(state.consumption24h, ConsumptionColor, label = stringResource(R.string.measured)),
+                        ChartLine(state.forecast, ConsumptionColor.copy(alpha = 0.6f), dashed = true, label = stringResource(R.string.forecast)),
                     ),
                     from = from,
                     to = to,
@@ -273,8 +273,8 @@ fun ConsumptionScreen(
                 }
                 ValueChart(
                     lines = listOf(
-                        ChartLine(state.charging24h, ChargingColor),
-                        ChartLine(state.discharging24h, DischargingColor),
+                        ChartLine(state.charging24h, ChargingColor, label = stringResource(R.string.battery_charging)),
+                        ChartLine(state.discharging24h, DischargingColor, label = stringResource(R.string.battery_discharging)),
                     ),
                     from = from,
                     to = state.now,

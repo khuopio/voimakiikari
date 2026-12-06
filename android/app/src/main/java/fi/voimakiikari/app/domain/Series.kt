@@ -18,6 +18,20 @@ class Points(val t: LongArray, val v: DoubleArray) {
         return v[size - 1] - before
     }
 
+    /** Index of the point closest in time to [epochSecond], or -1 if none is within [maxDistanceSeconds]. */
+    fun nearestIndex(epochSecond: Long, maxDistanceSeconds: Long = Long.MAX_VALUE): Int {
+        if (size == 0) return -1
+        var lo = 0
+        var hi = size - 1
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (t[mid] < epochSecond) lo = mid + 1 else hi = mid
+        }
+        // lo is the first point at or after epochSecond (or the last point); compare with the one before.
+        val best = if (lo > 0 && epochSecond - t[lo - 1] <= kotlin.math.abs(t[lo] - epochSecond)) lo - 1 else lo
+        return if (kotlin.math.abs(t[best] - epochSecond) <= maxDistanceSeconds) best else -1
+    }
+
     fun since(epochSecond: Long): Points {
         val from = t.indexOfFirst { it >= epochSecond }.let { if (it < 0) size else it }
         return Points(t.copyOfRange(from, size), v.copyOfRange(from, size))

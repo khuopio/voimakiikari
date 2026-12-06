@@ -34,6 +34,17 @@ class StatusProductionTest {
     }
 
     @Test
+    fun nearestIndexPicksTheClosestPointInTime() {
+        val p = series(0L to 1.0, 180L to 2.0, 360L to 3.0).points()
+        assertEquals(0, p.nearestIndex(80))
+        assertEquals(1, p.nearestIndex(100))
+        assertEquals(2, p.nearestIndex(10_000))
+        assertEquals(0, p.nearestIndex(-50))
+        assertEquals(-1, p.nearestIndex(10_000, maxDistanceSeconds = 600))
+        assertEquals(-1, series().points().nearestIndex(0))
+    }
+
+    @Test
     fun changeOverThreeMinutesForOneMinuteSeries() {
         val p = series(0L to 100.0, 60L to 110.0, 120L to 130.0, 180L to 160.0).points()
         assertEquals(60.0, p.changeOver(180)!!, 0.0)

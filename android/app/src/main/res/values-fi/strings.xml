@@ -103,6 +103,7 @@
     </plurals>
     <string name="feed_fingrid_off">Palvelin ei hae uusia tietoja Fingridiltä. Arvot voivat olla vanhentuneita.</string>
     <string name="feed_prices_failing">ENTSO-E:n vuorokausimarkkinahinnat eivät päivity.</string>
+    <string name="forecast">Ennuste</string>
 
     <!-- Alerts and explanation tips -->
     <string name="tip_open">Selitys: %1$s</string>

@@ -370,6 +370,7 @@ private fun HistoryCard(
                     isolated = state.isolated,
                     from = state.now.minus(Duration.ofHours(state.range.hours)),
                     to = state.now,
+                    labels = state.borders.associate { it.border.code to it.border.localName() },
                 )
                 Spacer(Modifier.height(8.dp))
                 Row(

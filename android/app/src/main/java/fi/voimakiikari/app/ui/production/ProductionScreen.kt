@@ -219,7 +219,14 @@ private fun MixCard(
             if (state.stacked.times.isEmpty()) {
                 Text(stringResource(R.string.history_empty), Modifier.padding(vertical = 24.dp))
             } else {
-                StackedAreaChart(state.stacked, colors, state.chartFrom, state.now, height = if (compact) 180.dp else 240.dp)
+                StackedAreaChart(
+                    state.stacked,
+                    colors,
+                    state.chartFrom,
+                    state.now,
+                    labels = Registry.productionTypes.associate { it.seriesKey() to it.localName() },
+                    height = if (compact) 180.dp else 240.dp,
+                )
                 if (compact) {
                     CompactLegend(state, colors)
                 } else {
