@@ -41,7 +41,10 @@ fun DataHeader(
     tip: String? = null,
 ) {
     Column {
-        TitleWithTip(title, tip, MaterialTheme.typography.headlineSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TitleWithTip(title, tip, MaterialTheme.typography.headlineSmall, Modifier.weight(1f))
+            OptionsButton()
+        }
         dataTime?.let {
             Text(
                 stringResource(R.string.data_time, it.helsinkiClock()),

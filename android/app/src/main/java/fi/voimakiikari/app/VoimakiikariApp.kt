@@ -21,6 +21,8 @@ class VoimakiikariApp : Application() {
 
     val gridAlerts: GridAlerts by lazy { GridAlerts(this) }
 
+    val settings: AppSettings by lazy { AppSettings(this) }
+
     override fun onCreate() {
         super.onCreate()
         gridAlerts.schedule()

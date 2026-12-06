@@ -133,4 +133,12 @@
     <string name="tip_fossil_free">Ydin-, tuuli-, vesi- ja aurinkovoiman osuus tuotannosta. Yhteistuotantoa ei lasketa mukaan, vaikka osa siitä polttaa biomassaa.</string>
     <string name="tip_boilers">Suuret sähkökattilat lämmittävät kaukolämpövettä. Ne käyvät lähinnä halvan sähkön aikaan, esimerkiksi tuulisina öinä, ja voivat sammua nopeasti, kun sähköstä on pulaa.</string>
     <string name="tip_batteries">Suomen verkkoon liitetyt suuret akkuvarastot. Ne tuottavat pääasiassa taajuusreservejä: ne lataavat tai purkavat sekunneissa pitääkseen taajuuden lähellä 50 Hz:ä.</string>
+
+    <!-- Options -->
+    <string name="options_title">Asetukset</string>
+    <string name="back">Takaisin</string>
+    <string name="options_layout">Näkymä</string>
+    <string name="option_compact">Tiivis Tuotanto ja Kulutus</string>
+    <string name="option_compact_description">Tuotanto- ja Kulutus-sivut mahtuvat yhdelle näytölle: vähemmän kortteja ja matalammat kuvaajat.</string>
+    <string name="boilers_and_batteries">Sähkökattilat ja akut</string>
 </resources>

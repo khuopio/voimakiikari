@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Binoculars watching a power line. Monochrome layer for themed icons; lenses are holes. Source drawing: same paths, 108 x 108 adaptive icon grid. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M0,40 Q20,46 37,33 M71,33 Q88,46 108,40 M0,48 Q22,54 41,41 M67,41 Q86,54 108,48"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M54,23 L45,58 M54,23 L63,58 M37,33 L71,33 M41,41 L67,41 M51,33 L58,41 M57,33 L50,41 M49,41 L59,52 M59,41 L48,52 M47,52 L61,52"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M35,57 h12 v8 h-12z M61,57 h12 v8 h-12z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M47,61 h14 v7 h-14z"
+        android:fillColor="#FFFFFFFF" />
+    <path
+        android:pathData="M30,72 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0z M56,72 a11,11 0 1,0 22,0 a11,11 0 1,0 -22,0z M34,72 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0z M60,72 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0z"
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd" />
+</vector>

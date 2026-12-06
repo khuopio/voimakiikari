@@ -133,7 +133,6 @@ fun StatusScreen(
                 now = state.now,
             )
         }
-        item { AlertsCard() }
         item { SourceFooter() }
     }
 }

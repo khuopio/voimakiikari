@@ -135,4 +135,12 @@
     <string name="tip_fossil_free">Share of production from nuclear, wind, hydro and solar. Combined heat and power is not counted, although part of it burns biomass.</string>
     <string name="tip_boilers">Large electric boilers heat district heating water. They run mostly when electricity is cheap, for example on windy nights, and can switch off quickly when power is short.</string>
     <string name="tip_batteries">Grid-scale batteries connected to the Finnish grid. They mainly provide frequency reserves: they charge or discharge within seconds to keep frequency near 50 Hz.</string>
+
+    <!-- Options -->
+    <string name="options_title">Options</string>
+    <string name="back">Back</string>
+    <string name="options_layout">Layout</string>
+    <string name="option_compact">Compact Production and Consumption</string>
+    <string name="option_compact_description">Fit the Production and Consumption pages on one screen: fewer cards and shorter charts.</string>
+    <string name="boilers_and_batteries">Electric boilers and batteries</string>
 </resources>

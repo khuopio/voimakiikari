@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lightning bolt, white on transparent as Android expects for notification icons. -->
+<!-- Power line pylon, white on transparent as Android expects for notification icons. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M13,2L4,14h7l-1,8 9,-12h-7z" />
+        android:pathData="M12,2 L7,22 M12,2 L17,22 M4,7 L20,7 M6,11.5 L18,11.5 M10.6,7 L13.6,11.5 M13.4,7 L10.4,11.5 M9.8,11.5 L15,17 M14.2,11.5 L9,17 M8.6,17 L15.4,17"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

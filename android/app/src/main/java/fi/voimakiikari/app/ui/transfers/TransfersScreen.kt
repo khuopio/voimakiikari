@@ -48,6 +48,7 @@ import fi.voimakiikari.app.domain.FlowDirection
 import fi.voimakiikari.app.domain.NetPosition
 import fi.voimakiikari.app.ui.common.SourceFooter
 import fi.voimakiikari.app.ui.common.TitleWithTip
+import fi.voimakiikari.app.ui.common.OptionsButton
 import fi.voimakiikari.app.ui.common.formatMw
 import fi.voimakiikari.app.ui.common.helsinkiClock
 import fi.voimakiikari.app.ui.common.localName
@@ -138,7 +139,15 @@ private fun EmptyState(state: TransfersUiState, onRetry: () -> Unit, modifier: M
 @Composable
 private fun Header(state: TransfersUiState, onRetry: () -> Unit) {
     Column {
-        TitleWithTip(stringResource(R.string.transfers_title), stringResource(R.string.tip_transfers), MaterialTheme.typography.headlineSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TitleWithTip(
+                stringResource(R.string.transfers_title),
+                stringResource(R.string.tip_transfers),
+                MaterialTheme.typography.headlineSmall,
+                Modifier.weight(1f),
+            )
+            OptionsButton()
+        }
         state.dataTime?.let {
             Text(
                 stringResource(R.string.data_time, it.helsinkiClock()),

@@ -1,4 +1,4 @@
-package fi.voimakiikari.app.ui.status
+package fi.voimakiikari.app.ui.options
 
 import android.Manifest
 import android.content.Intent
@@ -59,11 +59,11 @@ fun AlertsCard(modifier: Modifier = Modifier) {
                 stringResource(R.string.tip_alerts),
                 MaterialTheme.typography.titleMedium,
             )
-            SwitchRow(stringResource(R.string.alert_grid_switch), gridOn) { on ->
+            OptionSwitch(stringResource(R.string.alert_grid_switch), gridOn) { on ->
                 alerts.setGridEnabled(on)
                 if (on) askIfNeeded()
             }
-            SwitchRow(stringResource(R.string.alert_frequency_switch), frequencyOn) { on ->
+            OptionSwitch(stringResource(R.string.alert_frequency_switch), frequencyOn) { on ->
                 alerts.setFrequencyEnabled(on)
                 if (on) askIfNeeded()
             }
@@ -82,13 +82,5 @@ fun AlertsCard(modifier: Modifier = Modifier) {
                 }) { Text(stringResource(R.string.alerts_open_settings)) }
             }
         }
-    }
-}
-
-@Composable
-private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).padding(end = 8.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
