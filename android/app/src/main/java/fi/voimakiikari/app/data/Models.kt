@@ -29,6 +29,24 @@ data class Snapshot(
     val production: Map<String, ProductionValue> = emptyMap(),
     val borders: Map<String, BorderValue> = emptyMap(),
     val source: String? = null,
+    /** The server's view of its data feeds; absent from servers older than December 2026. */
+    val serverStatus: ServerStatus? = null,
+)
+
+@Serializable
+data class ServerStatus(
+    val status: String? = null,
+    val fingrid: FeedStatus? = null,
+    val entsoe: FeedStatus? = null,
+)
+
+@Serializable
+data class FeedStatus(
+    /** Fingrid: ok, degraded, paused or off. ENTSO-E: ok, failing or not_configured. */
+    val state: String? = null,
+    val staleDatasets: Int? = null,
+    val pausedUntil: String? = null,
+    val lastSuccess: String? = null,
 )
 
 @Serializable

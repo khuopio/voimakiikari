@@ -10,6 +10,7 @@ Milestone 1: app skeleton and the Transfers screen.
 - Transfers: outline map of Finland and its neighbours with each link at its real location (arrow width follows MW, AC solid, DC dashed, a value chip per border), net position, a card per border with direction and a bar against the intraday capacity (SE1, SE3, EE), a "no flow in 24 h" row for quiet borders, and a 6 h / 24 h / 7 d history chart with a shared zero line where tapping a border shows it alone.
 - The snapshot refreshes every 60 s while the screen is visible. Values older than three polling intervals of their series are greyed out.
 - The last snapshot and history are kept in Room, so the screen works offline and says how old the data is.
+- A slim note above every screen when the server reports a problem with the Fingrid or ENTSO-E feed (`serverStatus` in `/snapshot`).
 - "Source: Fingrid (CC BY 4.0)" on every screen.
 
 Not yet: WorkManager (arrives with the widget), the own-key fallback, and market prices (no ENTSO-E key yet).

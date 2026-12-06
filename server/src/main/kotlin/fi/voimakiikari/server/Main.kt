@@ -46,7 +46,8 @@ fun main() {
     }
 
     val priceSource = priceSourceFor(config, http)
-    scope.launch { PricePoller(priceSource, store, clock).run() }
+    val pricePoller = PricePoller(priceSource, store, clock)
+    scope.launch { pricePoller.run() }
 
     val backups = config.resolvedBackupDir()?.let { Backups(store, File(it), clock, config.backupKeep) }
     scope.launch {
@@ -57,7 +58,7 @@ fun main() {
         }
     }
 
-    val state = ServerState(store, clock, poller, limiter, priceSource.name, historyPerMinute = config.historyPerMinute)
+    val state = ServerState(store, clock, poller, limiter, priceSource.name, historyPerMinute = config.historyPerMinute, prices = pricePoller)
     val server = embeddedServer(ServerCIO, port = config.port, host = "0.0.0.0") { module(state) }
     Runtime.getRuntime().addShutdownHook(
         Thread {
