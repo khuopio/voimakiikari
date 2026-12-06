@@ -25,16 +25,27 @@ class PowerRepository(
 ) {
     val snapshot: Flow<Cached<Snapshot>?> = observe(SNAPSHOT_KEY) { json.decodeFromString<Snapshot>(it) }
 
-    fun borderHistory(range: HistoryRange): Flow<Cached<History>?> =
-        observe(historyKey(range)) { json.decodeFromString<History>(it) }
+    fun borderHistory(range: HistoryRange): Flow<Cached<History>?> = history(BORDER_KEYS, range)
+
+    /** Cached `/history` for [keys] (registry keys) over [range]. */
+    fun history(keys: List<String>, range: HistoryRange): Flow<Cached<History>?> =
+        observe(historyKey(keys, range)) { json.decodeFromString<History>(it) }
 
     suspend fun refreshSnapshot(): Result<Unit> = fetch(SNAPSHOT_KEY) {
-        api.snapshot().use { body -> body.string() }.also { json.decodeFromString<Snapshot>(it) }
+        api.snapshot().use { body -> body.string() }.also { validate<Snapshot>(it) }
     }
 
-    suspend fun refreshBorderHistory(range: HistoryRange): Result<Unit> = fetch(historyKey(range)) {
-        api.history(BORDER_SERIES, range.param).use { body -> body.string() }
-            .also { json.decodeFromString<History>(it) }
+    suspend fun refreshBorderHistory(range: HistoryRange): Result<Unit> = refreshHistory(BORDER_KEYS, range)
+
+    suspend fun refreshHistory(keys: List<String>, range: HistoryRange): Result<Unit> =
+        fetch(historyKey(keys, range)) {
+            api.history(keys.joinToString(","), range.param).use { body -> body.string() }
+                .also { validate<History>(it) }
+        }
+
+    /** Throws if [body] is not a valid [T], so a broken response never replaces the cache. */
+    private inline fun <reified T> validate(body: String) {
+        json.decodeFromString<T>(body)
     }
 
     private fun <T> observe(key: String, parse: (String) -> T): Flow<Cached<T>?> =
@@ -60,9 +71,10 @@ class PowerRepository(
 
     companion object {
         private const val SNAPSHOT_KEY = "snapshot"
-        private fun historyKey(range: HistoryRange) = "history.borders.${range.param}"
+        private fun historyKey(keys: List<String>, range: HistoryRange) =
+            "history.${keys.joinToString(",")}.${range.param}"
 
         /** Registry keys of the six border flows, as `/history` expects them. */
-        val BORDER_SERIES: String = Registry.borders.joinToString(",") { "flow.${it.code}" }
+        val BORDER_KEYS: List<String> = Registry.borders.map { "flow.${it.code}" }
     }
 }

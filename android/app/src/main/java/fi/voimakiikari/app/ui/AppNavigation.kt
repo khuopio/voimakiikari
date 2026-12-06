@@ -25,6 +25,8 @@ import androidx.navigation.compose.rememberNavController
 import fi.voimakiikari.app.R
 import fi.voimakiikari.app.ui.common.AppIcons
 import fi.voimakiikari.app.ui.common.PlaceholderScreen
+import fi.voimakiikari.app.ui.production.ProductionScreen
+import fi.voimakiikari.app.ui.status.StatusScreen
 import fi.voimakiikari.app.ui.transfers.TransfersScreen
 
 /** The five screens from the spec, in bottom-bar order. Transfers is the default tab. */
@@ -41,6 +43,13 @@ fun AppNavigation() {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val current = backStack?.destination
+    val navigateToTab: (Tab) -> Unit = { tab ->
+        navController.navigate(tab.route) {
+            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
 
     Scaffold(
         bottomBar = {
@@ -48,13 +57,7 @@ fun AppNavigation() {
                 for (tab in Tab.entries) {
                     NavigationBarItem(
                         selected = current?.hierarchy?.any { it.route == tab.route } == true,
-                        onClick = {
-                            navController.navigate(tab.route) {
-                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                        },
+                        onClick = { navigateToTab(tab) },
                         icon = { Icon(tab.icon, contentDescription = null) },
                         label = {
                             // One line always: long labels such as "Järjestelmä" shrink instead of wrapping.
@@ -75,11 +78,11 @@ fun AppNavigation() {
             startDestination = Tab.Transfers.route,
             modifier = Modifier.padding(padding),
         ) {
+            composable(Tab.Status.route) { StatusScreen(onOpenProduction = { navigateToTab(Tab.Production) }) }
             composable(Tab.Transfers.route) { TransfersScreen() }
-            for (tab in Tab.entries) {
-                if (tab == Tab.Transfers) continue
-                composable(tab.route) { PlaceholderScreen(tab.label) }
-            }
+            composable(Tab.Production.route) { ProductionScreen() }
+            composable(Tab.System.route) { PlaceholderScreen(Tab.System.label) }
+            composable(Tab.Market.route) { PlaceholderScreen(Tab.Market.label) }
         }
     }
 }

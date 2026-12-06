@@ -48,4 +48,28 @@
     <string name="range_7d">7 d</string>
     <string name="history_hint">Positive is export from Finland. Tap a border to show it alone.</string>
     <string name="history_empty">No history yet.</string>
+
+    <string name="change_per_period">%1$s MW / 3 min</string>
+    <string name="percent_value">%1$s %%</string>
+
+    <string name="status_title">Power system now</string>
+    <string name="grid_state_label">Power system state: %1$s</string>
+    <string name="grid_normal">normal</string>
+    <string name="grid_endangered">endangered</string>
+    <string name="grid_disturbance">disturbance</string>
+    <string name="grid_blackout">blackout</string>
+    <string name="grid_restoring">restoring</string>
+    <string name="grid_unknown">unknown</string>
+    <string name="consumption">Consumption</string>
+    <string name="production">Production</string>
+    <string name="production_by_type">Production by type</string>
+    <string name="show_all_production">All production details</string>
+    <string name="last_6_hours">Last 6 hours</string>
+
+    <string name="production_title">Electricity production</string>
+    <string name="sum_of_types">All types together</string>
+    <string name="fossil_free">Fossil-free</string>
+    <string name="day_range">Today %1$s–%2$s MW</string>
+    <string name="production_mix_title">Production mix</string>
+    <string name="solar_estimate_note">Solar is Fingrid\'s forecast, not a measurement. Fossil-free counts nuclear, wind, hydro and solar; combined heat and power is not counted, although part of it burns biomass.</string>
 </resources>

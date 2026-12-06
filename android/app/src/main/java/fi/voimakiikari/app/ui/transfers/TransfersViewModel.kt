@@ -15,8 +15,8 @@ import fi.voimakiikari.app.domain.chartSeries
 import fi.voimakiikari.app.domain.netPosition
 import fi.voimakiikari.app.domain.parseInstant
 import fi.voimakiikari.app.domain.quietBorders
+import fi.voimakiikari.app.ui.common.SnapshotPoller
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,7 +24,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -70,18 +69,7 @@ class TransfersViewModel(
 
     private val range = MutableStateFlow(HistoryRange.H24)
     private val isolated = MutableStateFlow<String?>(null)
-    private val refreshing = MutableStateFlow(false)
-    private val offline = MutableStateFlow(false)
-
-    /** Emits the current time once a minute and refreshes the snapshot each time. */
-    private val ticker: Flow<Instant> = flow {
-        while (true) {
-            emit(clock.instant())
-            refreshSnapshot()
-            emit(clock.instant())
-            delay(POLL_MILLIS)
-        }
-    }
+    private val poller = SnapshotPoller(repository, clock)
 
     /** The 24 h history is always loaded: it decides which borders are quiet. */
     private val history24h: Flow<Cached<History>?> = channelFlow {
@@ -96,13 +84,13 @@ class TransfersViewModel(
         }
     }
 
-    private val controls: Flow<Controls> = combine(range, isolated, refreshing, offline) { r, i, busy, off ->
+    private val controls: Flow<Controls> = combine(range, isolated, poller.refreshing, poller.offline) { r, i, busy, off ->
         Controls(r, i, busy, off)
     }
 
     val uiState: StateFlow<TransfersUiState> = combine(
         repository.snapshot,
-        ticker,
+        poller.ticker,
         history24h,
         chartHistory,
         controls,
@@ -135,20 +123,10 @@ class TransfersViewModel(
 
     fun retry() {
         viewModelScope.launch {
-            refreshSnapshot()
+            poller.refresh()
             repository.refreshBorderHistory(HistoryRange.H24)
             if (range.value != HistoryRange.H24) repository.refreshBorderHistory(range.value)
         }
     }
 
-    private suspend fun refreshSnapshot() {
-        refreshing.value = true
-        val result = repository.refreshSnapshot()
-        offline.value = result.isFailure
-        refreshing.value = false
-    }
-
-    private companion object {
-        const val POLL_MILLIS = 60_000L
-    }
 }
