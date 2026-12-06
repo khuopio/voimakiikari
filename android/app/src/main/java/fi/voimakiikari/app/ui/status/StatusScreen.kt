@@ -112,8 +112,8 @@ fun StatusScreen(
             ChartCard(
                 title = stringResource(R.string.chart_consumption_production),
                 lines = listOf(
-                    ChartLine(state.consumption6h, ConsumptionColor),
-                    ChartLine(state.production6h, ProductionColor),
+                    ChartLine(state.consumption6h, ConsumptionColor, label = stringResource(R.string.consumption)),
+                    ChartLine(state.production6h, ProductionColor, label = stringResource(R.string.production)),
                 ),
                 legend = listOf(
                     stringResource(R.string.consumption) to ConsumptionColor,
@@ -126,7 +126,7 @@ fun StatusScreen(
             val types = Registry.productionTypes
             ChartCard(
                 title = stringResource(R.string.chart_production_by_type),
-                lines = types.map { ChartLine(state.byType6h[it.seriesKey()] ?: Points.EMPTY, parseBorderColor(it.color)) },
+                lines = types.map { ChartLine(state.byType6h[it.seriesKey()] ?: Points.EMPTY, parseBorderColor(it.color), label = it.localName()) },
                 legend = types.map { it.localName() to parseBorderColor(it.color) },
                 now = state.now,
             )

@@ -105,4 +105,5 @@
     </plurals>
     <string name="feed_fingrid_off">The server is not fetching new Fingrid data. Values may be out of date.</string>
     <string name="feed_prices_failing">Day-ahead prices from ENTSO-E are not updating.</string>
+    <string name="forecast">Forecast</string>
 </resources>

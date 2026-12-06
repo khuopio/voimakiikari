@@ -1,10 +1,12 @@
 package fi.voimakiikari.app.ui.transfers
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -16,6 +18,16 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fi.voimakiikari.app.domain.ChartSeries
+import fi.voimakiikari.app.domain.Points
+import fi.voimakiikari.app.ui.common.ChartLine
+import fi.voimakiikari.app.ui.common.ScrubState
+import fi.voimakiikari.app.ui.common.ScrubTooltip
+import fi.voimakiikari.app.ui.common.currentLocale
+import fi.voimakiikari.app.ui.common.drawScrubLine
+import fi.voimakiikari.app.ui.common.scrubRows
+import fi.voimakiikari.app.ui.common.scrubbable
+import java.text.NumberFormat
+import kotlin.math.abs
 import fi.voimakiikari.app.ui.common.formatMw
 import fi.voimakiikari.app.ui.common.helsinkiClock
 import java.time.Instant
@@ -34,6 +46,7 @@ fun HistoryChart(
     from: Instant,
     to: Instant,
     modifier: Modifier = Modifier,
+    labels: Map<String, String> = emptyMap(),
 ) {
     val measurer = rememberTextMeasurer()
     val axisColor = MaterialTheme.colorScheme.outline
@@ -59,7 +72,23 @@ fun HistoryChart(
     val fromLabel = from.helsinkiClock()
     val toLabel = to.helsinkiClock()
 
-    Canvas(modifier.fillMaxWidth().height(220.dp)) {
+    val scrub = remember { ScrubState() }
+    val markerColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val nf = NumberFormat.getIntegerInstance(currentLocale())
+    val lines = shown.map { s ->
+        val keep = s.values.indices.filter { s.values[it] != null }
+        ChartLine(
+            Points(LongArray(keep.size) { s.times[keep[it]] }, DoubleArray(keep.size) { s.values[keep[it]]!! }),
+            colors[s.code] ?: Color.Gray,
+            label = labels[s.code] ?: s.code,
+        )
+    }
+    // Signed: positive is export from Finland.
+    val scrubbed = scrub.timeAt(from, to)?.let { t ->
+        scrubRows(lines, t) { v -> (if (v > 0.5) "+" else if (v < -0.5) "−" else "") + nf.format(Math.round(abs(v))) + " MW" }
+    }
+    Box(modifier.fillMaxWidth().height(220.dp).scrubbable(scrub)) {
+    Canvas(Modifier.matchParentSize()) {
         val labelStyle = TextStyle(color = labelColor, fontSize = 10.sp)
         val bottomPad = 16.dp.toPx()
         val chartHeight = size.height - bottomPad
@@ -95,5 +124,10 @@ fun HistoryChart(
         drawText(measurer, fromLabel, topLeft = Offset(0f, chartHeight + 2.dp.toPx()), style = labelStyle)
         val toLayout = measurer.measure(toLabel, labelStyle)
         drawText(toLayout, topLeft = Offset(size.width - toLayout.size.width, chartHeight + 2.dp.toPx()))
+        scrubbed?.let { (time, _) -> drawScrubLine(x(time), markerColor, chartHeight) }
+    }
+    scrubbed?.let { (time, rows) ->
+        ScrubTooltip(scrub.xOf(time, from, to), Instant.ofEpochSecond(time), rows, Modifier.matchParentSize())
+    }
     }
 }

@@ -30,6 +30,11 @@ private val clockFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm"
 
 fun Instant.helsinkiClock(): String = clockFormat.format(atZone(HelsinkiZone))
 
+private val dateClockFormat: DateTimeFormatter = DateTimeFormatter.ofPattern("d.M. HH:mm")
+
+/** "6.12. 18:45" in Finnish time, for chart tooltips that may span several days. */
+fun Instant.helsinkiDateClock(): String = dateClockFormat.format(atZone(HelsinkiZone))
+
 @Composable
 @ReadOnlyComposable
 fun currentLocale(): Locale = LocalConfiguration.current.locales[0]

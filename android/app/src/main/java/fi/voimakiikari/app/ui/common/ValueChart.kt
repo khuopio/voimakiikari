@@ -1,10 +1,12 @@
 package fi.voimakiikari.app.ui.common
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -24,7 +26,7 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** One line on a [ValueChart]. Dashed lines are for forecasts. */
-class ChartLine(val points: Points, val color: Color, val dashed: Boolean = false)
+class ChartLine(val points: Points, val color: Color, val dashed: Boolean = false, val label: String = "")
 
 /**
  * A line chart for values in any unit. The y range covers the data, widened to [minRange]
@@ -81,7 +83,11 @@ fun ValueChart(
     val fromLabel = from.helsinkiClock()
     val toLabel = to.helsinkiClock()
 
-    Canvas(modifier.fillMaxWidth().height(height)) {
+    val scrub = remember { ScrubState() }
+    val markerColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val scrubbed = scrub.timeAt(from, to)?.let { t -> scrubRows(lines, t, format) }
+    Box(modifier.fillMaxWidth().height(height).scrubbable(scrub)) {
+    Canvas(Modifier.matchParentSize()) {
         val style = TextStyle(color = labelColor, fontSize = 10.sp)
         val chartHeight = size.height - 16.dp.toPx()
         fun x(t: Long) = ((t - t0).toDouble() / (t1 - t0) * size.width).toFloat()
@@ -119,5 +125,25 @@ fun ValueChart(
         drawText(measurer, fromLabel, topLeft = Offset(0f, chartHeight + 2.dp.toPx()), style = style)
         val toLayout = measurer.measure(toLabel, style)
         drawText(toLayout, topLeft = Offset(size.width - toLayout.size.width, chartHeight + 2.dp.toPx()))
+        scrubbed?.let { (time, _) -> drawScrubLine(x(time), markerColor, chartHeight) }
     }
+    scrubbed?.let { (time, rows) ->
+        ScrubTooltip(scrub.xOf(time, from, to), Instant.ofEpochSecond(time), rows, Modifier.matchParentSize())
+    }
+    }
+}
+
+/**
+ * The tooltip for a finger at [t]: snapped to the nearest data point of any line, with each
+ * line's value at that time (lines without a point within 30 minutes are left out).
+ */
+internal fun scrubRows(lines: List<ChartLine>, t: Long, format: (Double) -> String): Pair<Long, List<TooltipRow>>? {
+    val snapped = lines.mapNotNull { line ->
+        line.points.nearestIndex(t).takeIf { it >= 0 }?.let { line.points.t[it] }
+    }.minByOrNull { kotlin.math.abs(it - t) } ?: return null
+    val rows = lines.mapNotNull { line ->
+        val i = line.points.nearestIndex(snapped, maxDistanceSeconds = 30 * 60)
+        if (i < 0) null else TooltipRow(line.color, line.label, format(line.points.v[i]))
+    }
+    return snapped to rows
 }

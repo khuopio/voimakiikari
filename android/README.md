@@ -11,6 +11,7 @@ Milestone 1: app skeleton and the Transfers screen.
 - The snapshot refreshes every 60 s while the screen is visible. Values older than three polling intervals of their series are greyed out.
 - The last snapshot and history are kept in Room, so the screen works offline and says how old the data is.
 - A slim note above every screen when the server reports a problem with the Fingrid or ENTSO-E feed (`serverStatus` in `/snapshot`).
+- Touch or slide a finger sideways over any chart to see the time and the values under it.
 - "Source: Fingrid (CC BY 4.0)" on every screen.
 
 Not yet: WorkManager (arrives with the widget), the own-key fallback, and market prices (no ENTSO-E key yet).

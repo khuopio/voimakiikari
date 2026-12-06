@@ -187,7 +187,13 @@ private fun MixCard(state: ProductionUiState, colors: Map<String, Color>, onRang
             if (state.stacked.times.isEmpty()) {
                 Text(stringResource(R.string.history_empty), Modifier.padding(vertical = 24.dp))
             } else {
-                StackedAreaChart(state.stacked, colors, state.chartFrom, state.now)
+                StackedAreaChart(
+                    state.stacked,
+                    colors,
+                    state.chartFrom,
+                    state.now,
+                    labels = Registry.productionTypes.associate { it.seriesKey() to it.localName() },
+                )
                 // One line per type, top of the stack first, with its current output.
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val byKey = state.summary.rows.associateBy { it.type.key }
