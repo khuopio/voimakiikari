@@ -1,0 +1,71 @@
+# Releasing the Android app
+
+Beta APKs are published as GitHub releases by `.github/workflows/release.yml`. Pushing a tag builds the app, signs it with the release key, and attaches the APK and its SHA-256 checksum to a new release with generated notes.
+
+## Tags and versions
+
+| Tag | versionName | versionCode | Release type |
+| --- | --- | --- | --- |
+| `v0.2.0-beta.1` | 0.2.0-beta.1 | 20001 | pre-release |
+| `v0.2.0-beta.2` | 0.2.0-beta.2 | 20002 | pre-release |
+| `v0.2.0` | 0.2.0 | 20099 | latest release |
+| `v1.0.0-beta.1` | 1.0.0-beta.1 | 1000001 | pre-release |
+
+`versionCode = major × 1,000,000 + minor × 10,000 + patch × 100 + beta number` (99 for a final release), computed by `.github/scripts/version-from-tag.sh`. Every later tag gets a higher code, so Android installs it as an update. Minor and patch go up to 99, beta numbers 1 to 98. Any other tag format fails the workflow.
+
+To release, tag a commit on `main` and push the tag:
+
+```bash
+git checkout main && git pull
+git tag v0.1.0-beta.1
+git push origin v0.1.0-beta.1
+```
+
+Create releases only by pushing a tag. A release made in the GitHub web page first would make the workflow's own `gh release create` fail.
+
+## The release key (one-time setup)
+
+Android only installs an update if it is signed with the same key as the installed app, so all releases must use one key, kept for the app's lifetime. It lives only in GitHub secrets and in your own backup, never in the repository (`*.jks` is git-ignored).
+
+1. Create the key on your own computer (keytool comes with any JDK). PKCS12 uses one password for the store and the key; it asks for it twice:
+
+   ```bash
+   keytool -genkeypair -v \
+     -keystore voimakiikari-release.jks -storetype PKCS12 \
+     -alias voimakiikari -keyalg RSA -keysize 4096 -validity 10000 \
+     -dname "CN=Voimakiikari"
+   ```
+
+2. Store the keystore file and its password in your password manager. If the key is lost, users must uninstall the app to install a new build signed with another key.
+
+3. Add the four secrets with the GitHub CLI (each `gh secret set` without `--body` asks for the value, so the password does not land in your shell history):
+
+   ```bash
+   # Linux
+   base64 -w0 voimakiikari-release.jks | gh secret set VOIMAKIIKARI_KEYSTORE_BASE64 --repo khuopio/voimakiikari
+   # macOS
+   base64 -i voimakiikari-release.jks | gh secret set VOIMAKIIKARI_KEYSTORE_BASE64 --repo khuopio/voimakiikari
+
+   gh secret set VOIMAKIIKARI_KEYSTORE_PASSWORD --repo khuopio/voimakiikari
+   gh secret set VOIMAKIIKARI_KEY_PASSWORD --repo khuopio/voimakiikari   # the same password
+   gh secret set VOIMAKIIKARI_KEY_ALIAS --repo khuopio/voimakiikari --body voimakiikari
+   ```
+
+4. Delete the local `.jks` copy outside your backup if you like; CI no longer needs it.
+
+The workflow writes the keystore to the runner's temp folder only for the build, checks the signature with `apksigner`, and deletes the file afterwards. Forked pull requests never see the secrets, and the workflow runs only on tags pushed to this repository.
+
+## Building a signed release locally
+
+```bash
+export VOIMAKIIKARI_KEYSTORE=/path/to/voimakiikari-release.jks
+export VOIMAKIIKARI_KEYSTORE_PASSWORD=... VOIMAKIIKARI_KEY_PASSWORD=... VOIMAKIIKARI_KEY_ALIAS=voimakiikari
+cd android && ./gradlew :app:assembleRelease -Pvoimakiikari.versionName=0.1.0-beta.1 -Pvoimakiikari.versionCode=1001
+```
+
+Without `VOIMAKIIKARI_KEYSTORE` the release APK is built unsigned.
+
+## Later: Google Play and developer verification
+
+- Google is rolling out Android developer verification: certified devices in some countries already require apps from verified developers, with a global rollout from 2027. Registering this app (there is a free tier for hobbyists, and a registry for open-source apps) keeps the APK installable for everyone. See https://developer.android.com/developer-verification.
+- The same key can serve as the Play upload key if the app later goes to Google Play.
