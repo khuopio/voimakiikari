@@ -140,7 +140,7 @@
     <string name="options_title">Options</string>
     <string name="back">Back</string>
     <string name="options_layout">Layout</string>
-    <string name="option_compact">Compact Production and Consumption</string>
-    <string name="option_compact_description">Fit the Production and Consumption pages on one screen: fewer cards and shorter charts.</string>
+    <string name="option_compact">Compact pages</string>
+    <string name="option_compact_description">Fit the Production, Consumption and System pages on one screen: fewer cards and shorter charts.</string>
     <string name="boilers_and_batteries">Electric boilers and batteries</string>
 </resources>

@@ -50,7 +50,7 @@ The dataset registry is the same `shared/registry` module the server uses (`impl
 
 ## Alerts
 
-The app notifies when the power system state (dataset 209) leaves normal, changes, or returns to normal, and when frequency (dataset 177) goes outside 49.9–50.1 Hz. Both are on by default and switch off on the Options page (gear at the top of each screen), which also has the compact layout for Production and Consumption.
+The app notifies when the power system state (dataset 209) leaves normal, changes, or returns to normal, and when frequency (dataset 177) goes outside 49.9–50.1 Hz. Both are on by default and switch off on the Options page (gear at the top of each screen), which also has the compact layout for Production, Consumption and System.
 
 - No push service: a WorkManager job fetches `/snapshot` about every 15 minutes (the Android minimum) while any alert is on, so alerts also work when the app is closed. Android may defer it in Doze. While the app is open, every refreshed snapshot is checked too.
 - The rules are pure functions in `domain/Alerts.kt`. Stale or missing values never alert, so a server outage does not look like a change.
