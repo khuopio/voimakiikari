@@ -39,6 +39,15 @@ jobs:
             exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+      - name: Check keystore and password
+        env:
+          VOIMAKIIKARI_KEYSTORE_PASSWORD: ${{ secrets.VOIMAKIIKARI_KEYSTORE_PASSWORD }}
+          VOIMAKIIKARI_KEY_ALIAS: ${{ secrets.VOIMAKIIKARI_KEY_ALIAS }}
+        run: |
+          if ! keytool -list -keystore "$RUNNER_TEMP/release.jks" -storepass:env VOIMAKIIKARI_KEYSTORE_PASSWORD -alias "$VOIMAKIIKARI_KEY_ALIAS" > /dev/null; then
+            echo "::error::The keystore does not open with VOIMAKIIKARI_KEYSTORE_PASSWORD, or has no key VOIMAKIIKARI_KEY_ALIAS. Either the password secret is wrong or VOIMAKIIKARI_KEYSTORE_BASE64 is not an exact copy of the .jks file. See android/RELEASING.md."
+            exit 1
+          fi
       - name: Unit tests
         working-directory: android
         run: ./gradlew --stacktrace :app:testDebugUnitTest
