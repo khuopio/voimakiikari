@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalContext
@@ -74,6 +78,11 @@ fun ProductionScreen(
     val colors = Registry.productionTypes.associate { it.seriesKey() to parseBorderColor(it.color) }
     val compact by (LocalContext.current.applicationContext as VoimakiikariApp).settings.compactLayout
         .collectAsStateWithLifecycle()
+    // The production type whose graph is shown enlarged, if any.
+    var detailKey by rememberSaveable { mutableStateOf<String?>(null) }
+    state.summary.rows.firstOrNull { it.type.key == detailKey }?.let { row ->
+        ProductionDetailDialog(row, state, viewModel::selectRange, onClose = { detailKey = null })
+    }
     if (compact) {
         // Compact layout (Options): everything on one screen, the chart legend lists each type.
         Column(
@@ -90,7 +99,7 @@ fun ProductionScreen(
                 onRetry = viewModel::retry,
             )
             SummaryCard(state, compact = true)
-            MixCard(state, colors, viewModel::selectRange, compact = true)
+            MixCard(state, colors, viewModel::selectRange, compact = true, onOpenType = { detailKey = it })
             SourceFooter(Modifier.padding(top = 0.dp))
         }
         return
@@ -112,7 +121,7 @@ fun ProductionScreen(
             )
         }
         item { SummaryCard(state) }
-        items(state.summary.rows, key = { it.type.key }) { ProductionRowCard(it) }
+        items(state.summary.rows, key = { it.type.key }) { row -> ProductionRowCard(row) { detailKey = row.type.key } }
         item { MixCard(state, colors, viewModel::selectRange) }
         item {
             Text(
@@ -154,10 +163,10 @@ private fun SummaryCard(state: ProductionUiState, compact: Boolean = false) {
 }
 
 @Composable
-private fun ProductionRowCard(row: ProductionRow) {
+private fun ProductionRowCard(row: ProductionRow, onOpen: () -> Unit) {
     val color = parseBorderColor(row.type.color)
     val valueColor = staleAware(row.stale)
-    Card(Modifier.fillMaxWidth()) {
+    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -211,6 +220,7 @@ private fun MixCard(
     colors: Map<String, Color>,
     onRange: (HistoryRange) -> Unit,
     compact: Boolean = false,
+    onOpenType: (String) -> Unit = {},
 ) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp)) {
@@ -228,7 +238,7 @@ private fun MixCard(
                     height = if (compact) 180.dp else 240.dp,
                 )
                 if (compact) {
-                    CompactLegend(state, colors)
+                    CompactLegend(state, colors, onOpenType)
                 } else {
                     // One line per type, top of the stack first, with its current output.
                     Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -256,14 +266,17 @@ private fun MixCard(
 
 /** Two columns of types with their current output, for the compact layout. */
 @Composable
-private fun CompactLegend(state: ProductionUiState, colors: Map<String, Color>) {
+private fun CompactLegend(state: ProductionUiState, colors: Map<String, Color>, onOpenType: (String) -> Unit) {
     val byKey = state.summary.rows.associateBy { it.type.key }
     Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         for (pair in Registry.productionTypes.reversed().chunked(2)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 for (type in pair) {
                     val row = byKey[type.key]
-                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier.weight(1f).clickable { onOpenType(type.key) }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(colors[type.seriesKey()] ?: Color.Gray))
                         Text(
                             type.localName(),
