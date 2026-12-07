@@ -21,7 +21,9 @@ git tag v0.1.0-beta.1
 git push origin v0.1.0-beta.1
 ```
 
-To check the signing secrets without releasing, run the **Android release** workflow by hand (Actions → Android release → Run workflow). It prints the keystore's size and SHA-256, which you can compare with `Get-FileHash voimakiikari-release.jks` (PowerShell) or `sha256sum`, and says whether the password opens it. Spaces, CR and LF around the secrets are trimmed, since Windows terminals tend to add them. If a release run fails, fix the cause and re-run the failed job from the Actions page; the tag stays the same. Create releases only by pushing a tag. A release made in the GitHub web page first would make the workflow's own `gh release create` fail.
+To check the signing secrets without releasing, run the **Android release** workflow by hand (Actions → Android release → Run workflow). It prints the keystore's size and SHA-256, which you can compare with `Get-FileHash voimakiikari-release.jks` (PowerShell) or `sha256sum`, and says whether the password opens it. Spaces, CR and LF around the secrets are trimmed, since Windows terminals tend to add them. If a release run fails, fix the cause and re-run the failed job from the Actions page; the tag stays the same. From a phone (or without git): open the repository's **Actions** tab, pick **Android release**, tap **Run workflow**, keep the branch `main`, type the new tag (for example `v0.1.0-beta.2`) and run it. The workflow builds and signs the APK, then creates the tag and the release itself. The GitHub mobile app and the mobile website both offer **Run workflow**.
+
+A release made first on the GitHub web page with a new tag also works: the tag starts the workflow, which adds the APK and checksum to that release. A release made in the GitHub web page first would make the workflow's own `gh release create` fail.
 
 ## The release key (one-time setup)
 
