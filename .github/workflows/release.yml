@@ -1,12 +1,17 @@
 name: Android release
 
-# Push a tag such as v0.2.0-beta.1 to build a signed APK and publish it as a GitHub release.
-# Beta tags become pre-releases. See android/RELEASING.md.
+# Push a tag such as v0.2.0-beta.1, or run this workflow by hand with a tag (works from a phone),
+# to build a signed APK and publish it as a GitHub release. Beta tags become pre-releases.
+# Run by hand with an empty tag to only check the signing secrets. See android/RELEASING.md.
 on:
   push:
     tags: ["v*"]
-  # Run by hand to check the signing secrets without building or publishing anything.
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to create on the chosen branch, e.g. v0.1.0-beta.2. Leave empty to only check the signing secrets."
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -17,7 +22,7 @@ concurrency:
 
 jobs:
   check-signing:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -39,14 +44,21 @@ jobs:
           rm -f "$RUNNER_TEMP/release.jks"
 
   release:
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
       - name: Version from tag
         id: version
-        run: .github/scripts/version-from-tag.sh "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+        run: |
+          .github/scripts/version-from-tag.sh "$TAG" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "::error::Tag $TAG already exists. Choose the next number."
+            exit 1
+          fi
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -85,6 +97,11 @@ jobs:
       - name: Remove keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
+      - name: Create tag (manual runs)
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git tag "$TAG" "$GITHUB_SHA"
+          git push origin "refs/tags/$TAG"
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,5 +109,11 @@ jobs:
           flags=(--generate-notes --title "Voimakiikari ${{ steps.version.outputs.name }}" --verify-tag)
           if [ "${{ steps.version.outputs.prerelease }}" = "true" ]; then flags+=(--prerelease); else flags+=(--latest); fi
           notes="Install: download ${{ steps.apk.outputs.file }} on your Android phone (Android 8 or newer) and open it. See the README for step-by-step instructions and how to check the SHA-256 checksum."
-          gh release create "$GITHUB_REF_NAME" "${flags[@]}" --notes "$notes" \
-            "dist/${{ steps.apk.outputs.file }}" "dist/${{ steps.apk.outputs.file }}.sha256"
+          files=("dist/${{ steps.apk.outputs.file }}" "dist/${{ steps.apk.outputs.file }}.sha256")
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # A release made first on the GitHub web page: add the files to it.
+            gh release upload "$TAG" "${files[@]}" --clobber
+            gh release edit "$TAG" --prerelease=${{ steps.version.outputs.prerelease }}
+          else
+            gh release create "$TAG" "${flags[@]}" --notes "$notes" "${files[@]}"
+          fi
