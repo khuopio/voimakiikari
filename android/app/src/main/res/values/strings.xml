@@ -154,5 +154,5 @@
     <string name="regulation_down">Down-regulation</string>
     <string name="regulation_quarter">Quarter hour %1$s–%2$s</string>
     <string name="tip_regulation">Balancing power Fingrid activated in the mFRR energy market to keep production and consumption in balance: up-regulation adds production or cuts consumption, down-regulation does the opposite.\n\nThe values are the largest activated power in each quarter hour, scheduled and direct activation together. Special regulation for grid needs is not included. They are published after each quarter hour, so they lag real time.</string>
-    <string name="splash_data_sources">Data: Fingrid open data (CC BY 4.0)\nDay-ahead prices: ENTSO-E Transparency Platform</string>
+    <string name="splash_data_sources">Data: Fingrid open data (CC BY 4.0)\nDay-ahead prices: Nord Pool via ENTSO-E</string>
 </resources>
