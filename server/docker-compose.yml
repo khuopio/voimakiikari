@@ -1,6 +1,7 @@
 # Hetzner host setup. Keys come from a git-ignored .env file next to this one.
-# Caddy serves HTTPS on 80/443 and is the only public entry point; the app port
-# stays inside the compose network.
+# Caddy serves HTTPS on 80/443 and is the only public entry point: the API on
+# api.voimakiikari.net and the web app on voimakiikari.fi. The server port stays
+# inside the compose network.
 
 # Container logs are rotated (5 x 10 MB each, compressed) so they cannot fill the disk.
 x-logging: &logging
@@ -35,13 +36,17 @@ services:
     pids_limit: 256
     stop_grace_period: 20s
 
+  # Caddy plus the web app's static files (web/Dockerfile builds them into the image).
   caddy:
-    image: caddy:2
+    build:
+      context: ..
+      dockerfile: web/Dockerfile
     restart: unless-stopped
     depends_on:
       - server
     environment:
       DOMAIN: ${DOMAIN:-api.voimakiikari.net}
+      WEB_DOMAIN: ${WEB_DOMAIN:-voimakiikari.fi}
     ports:
       - "80:80"
       - "443:443"

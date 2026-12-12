@@ -109,7 +109,7 @@ cd ~/voimakiikari/server
 docker compose up -d --build
 ```
 
-`docker-compose.yml` runs two services: the app, reachable only inside the compose network, and Caddy (`Caddyfile`), which is the only public entry point on ports 80 and 443. Caddy gets and renews a Let's Encrypt certificate for `api.voimakiikari.net` by itself (set `DOMAIN` in `.env` to use another name), redirects HTTP to HTTPS, adds security headers, compresses JSON with gzip or zstd and answers 405 to anything but GET and HEAD. Certificates live in the `caddy-data` volume. DNS for the domain must point at the host and ports 80 and 443 must be open before the first start.
+`docker-compose.yml` runs two services: the app, reachable only inside the compose network, and Caddy (`Caddyfile`), which is the only public entry point on ports 80 and 443. The Caddy image is built by `web/Dockerfile` and also serves the web app on `voimakiikari.fi` (set `WEB_DOMAIN` in `.env` to change it), with the same API under `voimakiikari.fi/api/`; `www.` redirects there. Point DNS for both names at the host before deploying; until then Caddy keeps retrying their certificates and the API carries on as before. Caddy gets and renews a Let's Encrypt certificate for `api.voimakiikari.net` by itself (set `DOMAIN` in `.env` to use another name), redirects HTTP to HTTPS, adds security headers, compresses JSON with gzip or zstd and answers 405 to anything but GET and HEAD. Certificates live in the `caddy-data` volume. DNS for the domain must point at the host and ports 80 and 443 must be open before the first start.
 
 Check it with `curl -sS https://api.voimakiikari.net/health`. Logs: `docker compose logs -f caddy` or `docker compose logs -f server`. Keep the `.env` file on the host only.
 

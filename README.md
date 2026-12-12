@@ -24,6 +24,7 @@ Maintainers: see [android/RELEASING.md](android/RELEASING.md) for tags, versions
 | `server/` | The cache server under voimakiikari.net: polls Fingrid and ENTSO-E, serves `/snapshot` and `/history`, holds the API keys. |
 | `shared/registry/` | The Fingrid dataset registry as a dependency-free Kotlin module, shared by the server and the Android app. |
 | `android/` | The Android app (Kotlin, Jetpack Compose, minimum API 26). |
+| `web/` | The web app for voimakiikari.fi (TypeScript, Svelte, Vite), served by the server's Caddy. |
 | `ios/` | The iOS app, after Android version 1. |
 
 ## API keys
