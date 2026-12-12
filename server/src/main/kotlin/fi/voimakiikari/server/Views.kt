@@ -15,6 +15,7 @@ import kotlinx.serialization.json.putJsonObject
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
+import kotlin.math.abs
 
 private val flowSign: Map<Int, Int> = Registry.borders.associate { it.flowDatasetId to it.sign }
 
@@ -39,6 +40,14 @@ class SnapshotBuilder(private val store: Store, private val clock: Clock) {
             }
         }
 
+        // Activated mFRR balancing regulation: scheduled plus any direct activation in the same
+        // quarter hour, both as positive MW (Fingrid publishes downward values as negative).
+        fun regulation(scheduled: String, direct: String): Point? {
+            val sa = latest(scheduled) ?: return null
+            val da = latest(direct)?.takeIf { it.start == sa.start }
+            return Point(sa.start, abs(sa.value) + abs(da?.value ?: 0.0))
+        }
+
         val scalars = linkedMapOf(
             "consumptionMw" to latest("sys.consumption"),
             "productionMw" to latest("sys.production"),
@@ -53,6 +62,8 @@ class SnapshotBuilder(private val store: Store, private val clock: Clock) {
             "batteryCapacityMw" to latest("cap.battery"),
             "windCapacityMw" to latest("cap.wind"),
             "kineticEnergyGws" to latest("sys.kineticEnergy"),
+            "regulationUpMw" to regulation("reg.upSA", "reg.upDA"),
+            "regulationDownMw" to regulation("reg.downSA", "reg.downDA"),
             "temperatureOulu" to latest("temp.oulu"),
             "temperatureRovaniemi" to latest("temp.rovaniemi"),
         )

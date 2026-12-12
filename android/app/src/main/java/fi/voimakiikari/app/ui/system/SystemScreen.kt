@@ -34,6 +34,8 @@ import fi.voimakiikari.app.domain.Points
 import fi.voimakiikari.app.domain.isStale
 import fi.voimakiikari.app.domain.parseInstant
 import fi.voimakiikari.app.domain.points
+import fi.voimakiikari.app.domain.REGULATION_KEYS
+import fi.voimakiikari.app.domain.regulationSeries
 import fi.voimakiikari.app.ui.common.ChartLine
 import fi.voimakiikari.app.ui.common.DataHeader
 import fi.voimakiikari.app.ui.common.LiveData
@@ -67,11 +69,17 @@ data class SystemUiState(
     val kineticTime: Instant? = null,
     val kineticStale: Boolean = false,
     val kinetic: Points = Points.EMPTY,
+    val regulationUpMw: Double? = null,
+    val regulationDownMw: Double? = null,
+    val regulationTime: Instant? = null,
+    val regulationStale: Boolean = false,
+    val regulationUp: Points = Points.EMPTY,
+    val regulationDown: Points = Points.EMPTY,
 )
 
 class SystemViewModel(repository: PowerRepository) : LiveViewModel<SystemUiState>(
     repository,
-    historyKeys = listOf("sys.frequency", "sys.kineticEnergy"),
+    historyKeys = listOf("sys.frequency", "sys.kineticEnergy") + REGULATION_KEYS,
     historyRange = HistoryRange.H24,
     initial = SystemUiState(now = Instant.now()),
 ) {
@@ -79,6 +87,7 @@ class SystemViewModel(repository: PowerRepository) : LiveViewModel<SystemUiState
         val s = data.snapshot?.value
         val fTime = parseInstant(s?.timestamps?.get("frequencyHz"))
         val kTime = parseInstant(s?.timestamps?.get("kineticEnergyGws"))
+        val rTime = parseInstant(s?.timestamps?.get("regulationUpMw"))
         return SystemUiState(
             now = data.now,
             hasData = s != null,
@@ -94,6 +103,12 @@ class SystemViewModel(repository: PowerRepository) : LiveViewModel<SystemUiState
             kineticTime = kTime,
             kineticStale = isStale(Registry.dataset("sys.kineticEnergy")!!.id, kTime, data.now),
             kinetic = data.history.points("sys.kineticEnergy"),
+            regulationUpMw = s?.regulationUpMw,
+            regulationDownMw = s?.regulationDownMw,
+            regulationTime = rTime,
+            regulationStale = isStale(Registry.dataset("reg.upSA")!!.id, rTime, data.now),
+            regulationUp = regulationSeries(data.history.points("reg.upSA"), data.history.points("reg.upDA")),
+            regulationDown = regulationSeries(data.history.points("reg.downSA"), data.history.points("reg.downDA")),
         )
     }
 }
@@ -104,6 +119,8 @@ val SystemViewModelFactory = viewModelFactory {
 
 private val FrequencyColor = Color(0xFF00838F)
 private val KineticColor = Color(0xFF5E35B1)
+private val UpColor = Color(0xFF2E7D32)
+private val DownColor = Color(0xFFC62828)
 
 @Composable
 fun SystemScreen(
@@ -179,6 +196,7 @@ fun SystemScreen(
                 )
             }
         }
+        item { RegulationCard(state, locale) }
         item { SourceFooter() }
     }
 }
@@ -264,6 +282,12 @@ private fun CompactSystem(state: SystemUiState, locale: java.util.Locale, onRetr
                 }
             }
         }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                TitleWithTip(stringResource(R.string.regulation_title), stringResource(R.string.tip_regulation), MaterialTheme.typography.labelLarge)
+                RegulationValues(state, locale)
+            }
+        }
         CompactChartCard("${stringResource(R.string.frequency)} · ${stringResource(R.string.last_6_hours)}") {
             ValueChart(
                 lines = listOf(ChartLine(state.frequency, FrequencyColor)),
@@ -295,6 +319,68 @@ private fun CompactChartCard(title: String, chart: @Composable () -> Unit) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(title, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(bottom = 4.dp))
             chart()
+        }
+    }
+}
+
+@Composable
+private fun RegulationValues(state: SystemUiState, locale: java.util.Locale) {
+    val mw = { v: Double? -> v?.let { String.format(locale, "%,.0f MW", it) } ?: "–" }
+    Row {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.regulation_up), style = MaterialTheme.typography.labelMedium, color = UpColor)
+            Text(
+                mw(state.regulationUpMw),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = staleAware(state.regulationStale),
+            )
+        }
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.regulation_down), style = MaterialTheme.typography.labelMedium, color = DownColor)
+            Text(
+                mw(state.regulationDownMw),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = staleAware(state.regulationStale),
+            )
+        }
+    }
+}
+
+/** Activated mFRR balancing regulation: latest quarter hour and the last 24 hours. */
+@Composable
+private fun RegulationCard(state: SystemUiState, locale: java.util.Locale) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            TitleWithTip(stringResource(R.string.regulation_title), stringResource(R.string.tip_regulation), MaterialTheme.typography.titleMedium)
+            RegulationValues(state, locale)
+            state.regulationTime?.let {
+                Text(
+                    stringResource(R.string.regulation_quarter, it.helsinkiClock(), it.plus(Duration.ofMinutes(15)).helsinkiClock()),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                stringResource(R.string.last_24_hours),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+            )
+            val up = stringResource(R.string.regulation_up)
+            val down = stringResource(R.string.regulation_down)
+            ValueChart(
+                lines = listOf(ChartLine(state.regulationUp, UpColor, label = up), ChartLine(state.regulationDown, DownColor, label = down)),
+                from = state.now.minus(Duration.ofHours(24)),
+                to = state.now,
+                format = { String.format(locale, "%,.0f MW", it) },
+                yMin = 0.0,
+                minRange = 50.0,
+            )
+            Row(Modifier.padding(top = 4.dp)) {
+                Text("● $up", style = MaterialTheme.typography.labelSmall, color = UpColor, modifier = Modifier.padding(end = 12.dp))
+                Text("● $down", style = MaterialTheme.typography.labelSmall, color = DownColor)
+            }
         }
     }
 }

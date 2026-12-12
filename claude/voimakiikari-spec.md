@@ -108,6 +108,8 @@ The registry stores a sign multiplier per border, so every flow reaches the app 
 | Installed battery storage capacity | 424 | 1 h |
 | Wind capacity used in Fingrid's wind forecast | 268 | 1 h |
 | Nordic kinetic energy | 260 | 15 min |
+| Activated mFRR balancing regulation, up (scheduled / direct) | 385 / 390 | 15 min, max power of the quarter hour |
+| Activated mFRR balancing regulation, down (scheduled / direct) | 386 / 389 | 15 min, negative values |
 | Temperature, Oulu | 196 | 3 min |
 | Temperature, Rovaniemi | 185 | 3 min |
 

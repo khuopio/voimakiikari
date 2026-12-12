@@ -18,6 +18,8 @@ data class Snapshot(
     val netImportMw: Double? = null,
     val frequencyHz: Double? = null,
     val kineticEnergyGws: Double? = null,
+    val regulationUpMw: Double? = null,
+    val regulationDownMw: Double? = null,
     val boilersMw: Double? = null,
     /** Battery charging power (dataset 399), always positive. */
     val batteryMw: Double? = null,

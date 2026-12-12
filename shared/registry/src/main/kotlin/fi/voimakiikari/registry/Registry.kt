@@ -94,7 +94,7 @@ object Registry {
         Dataset(398, "sys.batteryDischarge", "MW", 3, Category.SYSTEM, Tier.T2),
         Dataset(198, "sys.surplus", "MW", 3, Category.SYSTEM, Tier.T2),
 
-        // Tier 3, every 15 minutes: 15-minute series, plus the two temperatures.
+        // Tier 3, every 15 minutes: 15-minute series.
         Dataset(245, "fc.wind", "MW", 15, Category.FORECAST, Tier.T3, Kind.FORECAST),
         // 248 replaces 247 for solar: same forecast, updated every 15 minutes instead of daily.
         Dataset(248, "fc.solar", "MW", 15, Category.FORECAST, Tier.T3, Kind.FORECAST),
@@ -102,8 +102,10 @@ object Registry {
         Dataset(420, "price.imbalance420", "EUR/MWh", 15, Category.MARKET, Tier.T3),
         Dataset(421, "price.imbalance421", "EUR/MWh", 15, Category.MARKET, Tier.T3),
         Dataset(260, "sys.kineticEnergy", "GWs", 15, Category.SYSTEM, Tier.T3),
-        Dataset(196, "temp.oulu", "°C", 3, Category.WEATHER, Tier.T3),
-        Dataset(185, "temp.rovaniemi", "°C", 3, Category.WEATHER, Tier.T3),
+        // Activated mFRR balancing regulation (säätösähkö), maximum power of each quarter hour.
+        // Scheduled activation (SA) carries almost all of it; down values are negative.
+        Dataset(385, "reg.upSA", "MW", 15, Category.SYSTEM, Tier.T3),
+        Dataset(386, "reg.downSA", "MW", 15, Category.SYSTEM, Tier.T3),
 
         // Tier 4, hourly: intraday capacities and the daily consumption forecast.
         Dataset(44, "cap.SE1.export", "MW", 15, Category.BORDER_CAPACITY, Tier.T4, Kind.FORECAST),
@@ -113,6 +115,12 @@ object Registry {
         Dataset(114, "cap.EE.export", "MW", 15, Category.BORDER_CAPACITY, Tier.T4, Kind.FORECAST),
         Dataset(111, "cap.EE.import", "MW", 15, Category.BORDER_CAPACITY, Tier.T4, Kind.FORECAST),
         Dataset(165, "fc.consumption", "MW", 15, Category.FORECAST, Tier.T4, Kind.FORECAST),
+        // Direct activation (DA) of mFRR balancing regulation is rare, so hourly is enough.
+        Dataset(390, "reg.upDA", "MW", 15, Category.SYSTEM, Tier.T4),
+        Dataset(389, "reg.downDA", "MW", 15, Category.SYSTEM, Tier.T4),
+        // Temperatures change slowly; hourly polling leaves budget for the regulation series.
+        Dataset(196, "temp.oulu", "°C", 3, Category.WEATHER, Tier.T4),
+        Dataset(185, "temp.rovaniemi", "°C", 3, Category.WEATHER, Tier.T4),
         // Installed capacities, for "share of capacity" figures in the app.
         Dataset(424, "cap.battery", "MW", 60, Category.SYSTEM, Tier.T4),
         Dataset(268, "cap.wind", "MW", 60, Category.SYSTEM, Tier.T4),
