@@ -151,4 +151,5 @@
     <string name="regulation_down">Alassäätö</string>
     <string name="regulation_quarter">Vartti %1$s–%2$s</string>
     <string name="tip_regulation">Säätösähkö, jonka Fingrid on aktivoinut mFRR-energiamarkkinalla tuotannon ja kulutuksen tasapainottamiseksi: ylössäätö lisää tuotantoa tai vähentää kulutusta, alassäätö päinvastoin.\n\nArvot ovat kunkin vartin suurin aktivoitu teho, ajastettu ja suora aktivointi yhteensä. Verkon tarpeisiin tehty erikoissäätö ei ole mukana. Arvot julkaistaan kunkin vartin jälkeen, joten ne ovat jäljessä reaaliajasta.</string>
+    <string name="splash_data_sources">Tietolähde: Fingridin avoin data (CC BY 4.0)\nVuorokausimarkkinan hinnat: ENTSO-E Transparency Platform</string>
 </resources>

@@ -26,11 +26,12 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fi.voimakiikari.app.R
 import kotlinx.coroutines.delay
 
-/** Start-up splash with the icon, the app name and the copyright line; fades out after a moment. */
+/** Start-up splash with the icon, the app name, the data sources and the copyright line; fades out after a moment. */
 @Composable
 fun SplashOverlay(content: @Composable () -> Unit) {
     var visible by rememberSaveable { mutableStateOf(true) }
@@ -54,12 +55,23 @@ fun SplashOverlay(content: @Composable () -> Unit) {
                         color = Color.White,
                     )
                 }
-                Text(
-                    stringResource(R.string.copyright),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.85f),
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 32.dp),
-                )
+                Column(
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.splash_data_sources),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.85f),
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        stringResource(R.string.copyright),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.85f),
+                    )
+                }
             }
         }
     }
