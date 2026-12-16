@@ -25,6 +25,23 @@ export function reading(
   };
 }
 
+/**
+ * Nordic inertia levels for kinetic energy (dataset 260), as in the app's domain/Alerts.kt:
+ * yellow below 150 GWs and red below 120 GWs, the FCR-D design levels in the Nordic TSOs'
+ * 2025 minimum inertia report. Not official alarm limits.
+ */
+export const INERTIA_LOW_GWS = 150;
+export const INERTIA_VERY_LOW_GWS = 120;
+
+export type InertiaLevel = 'normal' | 'low' | 'veryLow';
+
+export function inertiaLevel(gws: number | null): InertiaLevel | null {
+  if (gws == null) return null;
+  if (gws < INERTIA_VERY_LOW_GWS) return 'veryLow';
+  if (gws < INERTIA_LOW_GWS) return 'low';
+  return 'normal';
+}
+
 /** The normal Nordic frequency band. */
 export const NORMAL_FREQUENCY: [number, number] = [49.9, 50.1];
 

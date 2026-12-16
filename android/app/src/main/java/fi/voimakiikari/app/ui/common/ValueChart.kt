@@ -31,7 +31,8 @@ class ChartLine(val points: Points, val color: Color, val dashed: Boolean = fals
 /**
  * A line chart for values in any unit. The y range covers the data, widened to [minRange]
  * around its middle, or is fixed by [yMin] and [yMax]. A [band] is shaded, for example the
- * normal frequency range.
+ * normal frequency range. Each of [thresholds] is a dashed horizontal line in its colour, and
+ * the y range always shows it.
  */
 @Composable
 fun ValueChart(
@@ -45,6 +46,7 @@ fun ValueChart(
     yMax: Double? = null,
     minRange: Double = 1.0,
     band: ClosedFloatingPointRange<Double>? = null,
+    thresholds: List<Pair<Double, Color>> = emptyList(),
 ) {
     val measurer = rememberTextMeasurer()
     val axisColor = MaterialTheme.colorScheme.outlineVariant
@@ -69,6 +71,10 @@ fun ValueChart(
     band?.let {
         lo = min(lo, it.start)
         hi = max(hi, it.endInclusive)
+    }
+    for ((value, _) in thresholds) {
+        lo = min(lo, value)
+        hi = max(hi, value)
     }
     if (hi - lo < minRange) {
         val mid = (hi + lo) / 2
@@ -97,6 +103,17 @@ fun ValueChart(
             drawRect(bandColor, Offset(0f, y(it.endInclusive)), Size(size.width, y(it.start) - y(it.endInclusive)))
         }
         drawLine(axisColor, Offset(0f, chartHeight), Offset(size.width, chartHeight), strokeWidth = 1.dp.toPx())
+        for ((value, color) in thresholds) {
+            val ty = y(value)
+            if (ty < 0f || ty > chartHeight) continue
+            drawLine(
+                color,
+                Offset(0f, ty),
+                Offset(size.width, ty),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())),
+            )
+        }
 
         for (line in lines) {
             val path = Path()

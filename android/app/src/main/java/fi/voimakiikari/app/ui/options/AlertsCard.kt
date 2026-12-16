@@ -38,6 +38,7 @@ fun AlertsCard(modifier: Modifier = Modifier) {
     val alerts = (context.applicationContext as VoimakiikariApp).gridAlerts
     val gridOn by alerts.gridEnabled.collectAsStateWithLifecycle()
     val frequencyOn by alerts.frequencyEnabled.collectAsStateWithLifecycle()
+    val inertiaOn by alerts.inertiaEnabled.collectAsStateWithLifecycle()
     var canNotify by remember { mutableStateOf(alerts.canNotify()) }
     LifecycleResumeEffect(Unit) {
         canNotify = alerts.canNotify()
@@ -67,7 +68,11 @@ fun AlertsCard(modifier: Modifier = Modifier) {
                 alerts.setFrequencyEnabled(on)
                 if (on) askIfNeeded()
             }
-            if ((gridOn || frequencyOn) && !canNotify) {
+            OptionSwitch(stringResource(R.string.alert_inertia_switch), inertiaOn) { on ->
+                alerts.setInertiaEnabled(on)
+                if (on) askIfNeeded()
+            }
+            if ((gridOn || frequencyOn || inertiaOn) && !canNotify) {
                 Text(
                     stringResource(R.string.alerts_blocked),
                     style = MaterialTheme.typography.bodySmall,

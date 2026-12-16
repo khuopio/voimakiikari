@@ -34,6 +34,7 @@
     yMin,
     minRange = 0,
     stepped = false,
+    thresholds = [],
   }: {
     lines: ChartLine[];
     /** X range in epoch seconds; defaults to the data. */
@@ -59,6 +60,8 @@
     minRange?: number;
     /** Draw steps instead of lines (values that hold for a period, such as prices). */
     stepped?: boolean;
+    /** Dashed horizontal lines at alert levels, always inside the y range. A color may be a CSS variable name such as '--warn'. */
+    thresholds?: { value: number; color: string }[];
   } = $props();
 
   const fmt = (v: number, lang: string) => (format ? format(v, lang) : formatMw(v, lang as 'fi' | 'en'));
@@ -177,6 +180,10 @@
               a = Math.min(a, band[0]);
               b = Math.max(b, band[1]);
             }
+            for (const th of thresholds) {
+              a = Math.min(a, th.value);
+              b = Math.max(b, th.value);
+            }
             if (yMin != null) {
               // The axis starts at yMin, such as 0 for power that is never negative.
               a = yMin;
@@ -220,6 +227,21 @@
             u.ctx.fillStyle = 'rgba(46,125,50,0.12)';
             u.ctx.fillRect(u.bbox.left, top, u.bbox.width, bottom - top);
             u.ctx.restore();
+          },
+          (u) => {
+            for (const th of thresholds) {
+              const y = u.valToPos(th.value, 'y', true);
+              if (y < u.bbox.top || y > u.bbox.top + u.bbox.height) continue;
+              u.ctx.save();
+              u.ctx.strokeStyle = th.color.startsWith('--') ? cssVar(th.color) : th.color;
+              u.ctx.setLineDash([4 * devicePixelRatio, 4 * devicePixelRatio]);
+              u.ctx.lineWidth = devicePixelRatio;
+              u.ctx.beginPath();
+              u.ctx.moveTo(u.bbox.left, y);
+              u.ctx.lineTo(u.bbox.left + u.bbox.width, y);
+              u.ctx.stroke();
+              u.ctx.restore();
+            }
           },
           (u) => {
             if (nowLine == null) return;

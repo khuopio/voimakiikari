@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,6 +31,9 @@ import fi.voimakiikari.app.R
 import fi.voimakiikari.app.VoimakiikariApp
 import fi.voimakiikari.app.data.HistoryRange
 import fi.voimakiikari.app.data.PowerRepository
+import fi.voimakiikari.app.domain.InertiaLevel
+import fi.voimakiikari.app.domain.InertiaLowGws
+import fi.voimakiikari.app.domain.InertiaVeryLowGws
 import fi.voimakiikari.app.domain.Points
 import fi.voimakiikari.app.domain.isStale
 import fi.voimakiikari.app.domain.parseInstant
@@ -75,7 +79,10 @@ data class SystemUiState(
     val regulationStale: Boolean = false,
     val regulationUp: Points = Points.EMPTY,
     val regulationDown: Points = Points.EMPTY,
-)
+) {
+    /** Yellow/red level of the latest inertia value, or null without one. */
+    val inertiaLevel: InertiaLevel? get() = kineticGws?.let { fi.voimakiikari.app.domain.inertiaLevel(it) }
+}
 
 class SystemViewModel(repository: PowerRepository) : LiveViewModel<SystemUiState>(
     repository,
@@ -119,6 +126,34 @@ val SystemViewModelFactory = viewModelFactory {
 
 private val FrequencyColor = Color(0xFF00838F)
 private val KineticColor = Color(0xFF5E35B1)
+/** Yellow and red for the inertia levels, readable on light and dark surfaces. */
+@Composable
+private fun inertiaYellow(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) Color(0xFFFFD54F) else Color(0xFFE0A000)
+
+@Composable
+private fun inertiaRed(): Color = MaterialTheme.colorScheme.error
+
+/** The value colour for an inertia [level]: yellow, red, or the usual one when normal or stale. */
+@Composable
+private fun inertiaColor(level: InertiaLevel?, stale: Boolean): Color = when {
+    stale || level == null || level == InertiaLevel.NORMAL -> staleAware(stale)
+    level == InertiaLevel.LOW -> inertiaYellow()
+    else -> inertiaRed()
+}
+
+/** "Low" or "Very low", or null for normal inertia. */
+@Composable
+private fun inertiaLabel(level: InertiaLevel): String? = when (level) {
+    InertiaLevel.NORMAL -> null
+    InertiaLevel.LOW -> stringResource(R.string.inertia_low)
+    InertiaLevel.VERY_LOW -> stringResource(R.string.inertia_very_low)
+}
+
+@Composable
+private fun inertiaThresholds(): List<Pair<Double, Color>> =
+    listOf(InertiaLowGws to inertiaYellow(), InertiaVeryLowGws to inertiaRed())
+
 private val UpColor = Color(0xFF2E7D32)
 private val DownColor = Color(0xFFC62828)
 
@@ -178,10 +213,12 @@ fun SystemScreen(
             }
         }
         item {
+            val level = state.inertiaLevel
             ValueCard(
                 title = stringResource(R.string.kinetic_energy),
                 value = state.kineticGws?.let { String.format(locale, "%,.0f GWs", it) },
-                valueColor = staleAware(state.kineticStale),
+                valueColor = inertiaColor(level, state.kineticStale),
+                badge = level?.let { inertiaLabel(it) },
                 time = state.kineticTime,
                 note = stringResource(R.string.kinetic_energy_note),
                 tip = stringResource(R.string.tip_kinetic_energy),
@@ -193,6 +230,7 @@ fun SystemScreen(
                     to = state.now,
                     format = { String.format(locale, "%,.0f GWs", it) },
                     minRange = 20.0,
+                    thresholds = inertiaThresholds(),
                 )
             }
         }
@@ -210,6 +248,7 @@ fun ValueCard(
     note: String?,
     chartTitle: String,
     tip: String? = null,
+    badge: String? = null,
     chart: @Composable () -> Unit,
 ) {
     Card(Modifier.fillMaxWidth()) {
@@ -221,6 +260,9 @@ fun ValueCard(
                 fontWeight = FontWeight.SemiBold,
                 color = valueColor,
             )
+            badge?.let {
+                Text(it, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = valueColor)
+            }
             time?.let {
                 Text(
                     stringResource(R.string.updated_at, it.helsinkiClock()),
@@ -277,8 +319,15 @@ private fun CompactSystem(state: SystemUiState, locale: java.util.Locale, onRetr
                         state.kineticGws?.let { String.format(locale, "%,.0f GWs", it) } ?: stringResource(R.string.no_data),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
-                        color = staleAware(state.kineticStale),
+                        color = inertiaColor(state.inertiaLevel, state.kineticStale),
                     )
+                    state.inertiaLevel?.let { inertiaLabel(it) }?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = inertiaColor(state.inertiaLevel, state.kineticStale),
+                        )
+                    }
                 }
             }
         }
@@ -307,6 +356,7 @@ private fun CompactSystem(state: SystemUiState, locale: java.util.Locale, onRetr
                 format = { String.format(locale, "%,.0f GWs", it) },
                 height = 130.dp,
                 minRange = 20.0,
+                thresholds = inertiaThresholds(),
             )
         }
         SourceFooter()
