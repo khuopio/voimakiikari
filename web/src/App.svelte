@@ -76,7 +76,14 @@
   {/if}
 </main>
 
-<footer class="muted small">{t('sourceFingrid')}</footer>
+<footer class="muted small">
+  <p>{t('dataSources')}</p>
+  <p>
+    <!-- Same line as the Android app's splash (strings.xml "copyright"). -->
+    © 2026 Kauto Huopio ·
+    <a href="https://github.com/khuopio/voimakiikari" rel="noopener">{t('sourceCode')}</a>
+  </p>
+</footer>
 
 <style>
   header {
@@ -122,7 +129,9 @@
     border-radius: 8px;
     background: color-mix(in srgb, #f9a825 20%, transparent);
   }
-  footer { max-width: 1100px; margin: 0 auto; padding: 8px 16px 32px; }
+  footer { max-width: 1100px; margin: 16px auto 0; padding: 8px 16px 32px; border-top: 1px solid var(--outline); }
+  footer p { margin: 4px 0; }
+  footer a { color: inherit; }
 
   /* On phones the tabs move to a bar at the bottom, like the app. */
   @media (max-width: 640px) {

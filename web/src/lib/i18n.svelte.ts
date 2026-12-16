@@ -134,6 +134,8 @@ const en = {
   capacityNote: 'Capacity left for intraday trading after the day-ahead market, published by Fingrid. Solid line: export, dashed line: import. The vertical line marks now; values after it are for coming quarter hours.',
   capExport: 'Export',
   capImport: 'Import',
+  dataSources: 'Data: Fingrid open data (CC BY 4.0). Day-ahead prices: Nord Pool via ENTSO-E.',
+  sourceCode: 'Source code on GitHub',
   language: 'Suomeksi',
 };
 
@@ -268,6 +270,8 @@ const fi: Record<Key, string> = {
   capacityNote: 'Fingridin julkaisema päivänsisäiseen kauppaan jäljellä oleva kapasiteetti vuorokausimarkkinan jälkeen. Yhtenäinen viiva: vienti, katkoviiva: tuonti. Pystyviiva näyttää nykyhetken; sen jälkeiset arvot koskevat tulevia vartteja.',
   capExport: 'Vienti',
   capImport: 'Tuonti',
+  dataSources: 'Tietolähde: Fingridin avoin data (CC BY 4.0). Vuorokausimarkkinan hinnat: Nord Pool ENTSO-E:n kautta.',
+  sourceCode: 'Lähdekoodi GitHubissa',
   language: 'In English',
 };
 
