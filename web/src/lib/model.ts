@@ -23,6 +23,7 @@ export interface Snapshot {
   consumptionMw?: number | null;
   productionMw?: number | null;
   netImportMw?: number | null;
+  windCapacityMw?: number | null;
   timestamps?: Record<string, string | null>;
   production?: Record<string, { mw?: number | null; t?: string | null; estimate?: boolean }>;
   borders?: Record<string, BorderValue>;

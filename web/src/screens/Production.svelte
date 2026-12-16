@@ -1,0 +1,149 @@
+<script lang="ts">
+  import { fetchHistory } from '../lib/api';
+  import { i18n, localName, t } from '../lib/i18n.svelte';
+  import { formatChange, formatMw, formatPercent } from '../lib/format';
+  import { live } from '../lib/live.svelte';
+  import type { History, HistoryRange } from '../lib/model';
+  import { pollWhileVisible } from '../lib/poll';
+  import { productionTypes } from '../lib/registry';
+  import { productionSummary, stack } from '../lib/production';
+  import DataHeader from '../components/DataHeader.svelte';
+  import RangeChips from '../components/RangeChips.svelte';
+  import Sparkline from '../components/Sparkline.svelte';
+  import TimeChart, { type ChartLine } from '../components/TimeChart.svelte';
+
+  const KEYS = productionTypes.map((p) => p.series);
+  const HOURS: Record<HistoryRange, number> = { '6h': 6, '24h': 24, '7d': 168 };
+
+  let history24h = $state<History | null>(null);
+  let history = $state<History | null>(null);
+  let range = $state<HistoryRange>('24h');
+
+  async function load(r: HistoryRange) {
+    try {
+      const h = await fetchHistory(KEYS, r);
+      if (r !== range) return;
+      history = h;
+      // Rows (change, sparkline, today's low and high) always use the last 24 h.
+      history24h = r === '24h' ? h : await fetchHistory(KEYS, '24h');
+    } catch {
+      // Keep what is shown.
+    }
+  }
+  $effect(() => {
+    const r = range;
+    return pollWhileVisible(() => load(r), 3 * 60_000);
+  });
+
+  const summary = $derived(productionSummary(live.snapshot, history24h, live.now));
+  const nowS = $derived(Math.floor(live.now.getTime() / 1000));
+  const from = $derived(nowS - HOURS[range] * 3600);
+  const stacked = $derived(stack(history, from, nowS));
+  const mixLines = $derived(
+    productionTypes.map((p, i): ChartLine => ({
+      key: p.key,
+      label: localName(p),
+      color: p.color,
+      t: stacked.t,
+      v: stacked.tops[i],
+      shown: stacked.own[i],
+    })),
+  );
+  const byKey = $derived(new Map(summary.rows.map((r) => [r.type.key, r])));
+  const anyStale = $derived(summary.rows.some((r) => r.stale));
+</script>
+
+<DataHeader title={t('productionTitle')} />
+
+<section class="card summary">
+  <div>
+    <div class="muted small">{t('sumOfTypes')}</div>
+    <div class="big">{summary.totalMw == null ? '–' : t('mw', formatMw(summary.totalMw, i18n.lang))}</div>
+  </div>
+  <div title={t('fossilFreeTip')}>
+    <div class="muted small">{t('fossilFree')}</div>
+    <div class="big">{summary.fossilFreePct == null ? '–' : t('percent', formatPercent(summary.fossilFreePct, i18n.lang))}</div>
+  </div>
+  {#if summary.windOfCapacityPct != null}
+    <div>
+      <div class="muted small">{t('windOfCapacity')}</div>
+      <div class="big">{t('percent', formatPercent(summary.windOfCapacityPct, i18n.lang))}</div>
+    </div>
+  {/if}
+</section>
+
+<div class="grid">
+  <section class="rows">
+    {#each summary.rows as r (r.type.key)}
+      <article class="card row">
+        <div class="info">
+          <div class="name"><span class="dot" style:background={r.type.color}></span>{localName(r.type)}</div>
+          <div class="value-line">
+            <span class="value" class:stale={r.stale}>{r.mw == null ? t('noData') : t('mw', formatMw(r.mw, i18n.lang))}</span>
+            {#if r.sharePct != null}
+              <span class="muted">{t('percent', formatPercent(r.sharePct, i18n.lang))}</span>
+            {/if}
+          </div>
+          <div class="muted small">
+            {[
+              r.changeMw == null ? null : t('changePerPeriod', formatChange(r.changeMw, i18n.lang)),
+              r.dayMinMw == null || r.dayMaxMw == null ? null : t('dayRange', formatMw(r.dayMinMw, i18n.lang), formatMw(r.dayMaxMw, i18n.lang)),
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </div>
+        </div>
+        <Sparkline points={r.sparkline} color={r.type.color} />
+      </article>
+    {/each}
+  </section>
+
+  <section class="card mix">
+    <div class="head">
+      <h3>{t('productionMixTitle')}</h3>
+      <RangeChips bind:range label={t('productionMixTitle')} />
+    </div>
+    <TimeChart lines={mixLines} {from} to={nowS} stacked legend={false} />
+    <div class="mix-legend">
+      {#each [...productionTypes].reverse() as p (p.key)}
+        {@const r = byKey.get(p.key)}
+        <div class="mix-row">
+          <span class="dot" style:background={p.color}></span>
+          <span class="label">{localName(p)}</span>
+          <span class:stale={r?.stale}>{r?.mw == null ? '–' : t('mw', formatMw(r.mw, i18n.lang))}</span>
+        </div>
+      {/each}
+    </div>
+  </section>
+</div>
+
+<p class="muted small note">{t('solarEstimateNote')}</p>
+{#if anyStale}
+  <p class="muted small">{t('staleHint')}</p>
+{/if}
+
+<style>
+  .summary { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .summary > div { flex: 1 1 140px; }
+  .big { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; align-items: start; }
+  .rows { display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  .info { flex: 1; min-width: 0; }
+  .name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .value-line { display: flex; align-items: baseline; gap: 8px; }
+  .value { font-size: 1.25rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .stale { color: var(--faint); }
+  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+  h3 { font-size: 1rem; }
+  .mix { position: sticky; top: 12px; }
+  .mix-legend { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; }
+  .mix-row { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+  .label { flex: 1; }
+  .note { margin-top: 16px; }
+  @media (max-width: 800px) {
+    .grid { grid-template-columns: 1fr; }
+    .mix { position: static; }
+  }
+</style>

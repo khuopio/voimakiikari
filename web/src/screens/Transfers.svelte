@@ -1,36 +1,22 @@
 <script lang="ts">
-  import { fetchHistory, fetchSnapshot, TRANSFER_KEYS } from '../lib/api';
-  import { i18n, t, borderName, type Key } from '../lib/i18n.svelte';
-  import { formatMw, formatPercent, formatTime } from '../lib/format';
-  import { HISTORY_RANGES, type History, type HistoryRange, type Snapshot } from '../lib/model';
-  import { borderStates, netPosition, parseTime, quietBorders } from '../lib/transfers';
+  import { fetchHistory, TRANSFER_KEYS } from '../lib/api';
+  import { i18n, t, borderName } from '../lib/i18n.svelte';
+  import { formatMw, formatPercent } from '../lib/format';
+  import { live } from '../lib/live.svelte';
+  import type { History, HistoryRange } from '../lib/model';
+  import { borderStates, netPosition, quietBorders } from '../lib/transfers';
   import { pollWhileVisible } from '../lib/poll';
   import TransferMap from '../components/TransferMap.svelte';
   import BorderCard from '../components/BorderCard.svelte';
   import HistoryChart from '../components/HistoryChart.svelte';
-  import FeedNote from '../components/FeedNote.svelte';
+  import DataHeader from '../components/DataHeader.svelte';
+  import RangeChips from '../components/RangeChips.svelte';
 
-  const SNAPSHOT_MS = 60_000;
   const HISTORY_MS = 3 * 60_000;
 
-  let snapshot = $state<Snapshot | null>(null);
-  let fetchedAt = $state<Date | null>(null);
-  let snapshotError = $state(false);
   let history = $state<History | null>(null);
   let history24h = $state<History | null>(null);
   let range = $state<HistoryRange>('24h');
-  let now = $state(new Date());
-
-  async function loadSnapshot() {
-    try {
-      snapshot = await fetchSnapshot();
-      fetchedAt = new Date();
-      snapshotError = false;
-    } catch {
-      snapshotError = true;
-    }
-    now = new Date();
-  }
 
   async function loadHistory(r: HistoryRange) {
     try {
@@ -44,42 +30,19 @@
     }
   }
 
-  $effect(() => pollWhileVisible(loadSnapshot, SNAPSHOT_MS));
   $effect(() => {
     const r = range;
     return pollWhileVisible(() => loadHistory(r), HISTORY_MS);
   });
 
-  const states = $derived(borderStates(snapshot, now));
+  const states = $derived(borderStates(live.snapshot, live.now));
   const quiet = $derived(quietBorders(states, history24h));
   const cards = $derived(states.filter((s) => !quiet.has(s.border.code)));
-  const net = $derived(netPosition(states, snapshot?.consumptionMw));
-  const dataTime = $derived(parseTime(snapshot?.time));
+  const net = $derived(netPosition(states, live.snapshot?.consumptionMw));
   const anyStale = $derived(states.some((s) => s.stale));
-  const rangeLabel: Record<HistoryRange, Key> = { '6h': 'range6h', '24h': 'range24h', '7d': 'range7d' };
 </script>
 
-<div class="head">
-  <h2>{t('transfersTitle')}</h2>
-  {#if dataTime}
-    <span class="muted small">{t('dataTime', formatTime(dataTime, i18n.lang, now))}</span>
-  {/if}
-</div>
-
-{#if snapshotError}
-  <div class="card error">
-    {#if fetchedAt}
-      {t('offlineShowing', formatTime(fetchedAt, i18n.lang, now))}
-    {:else}
-      {t('errorNoData')}
-    {/if}
-    <button onclick={loadSnapshot}>{t('retry')}</button>
-  </div>
-{:else if !snapshot}
-  <p class="muted">{t('loading')}</p>
-{/if}
-
-<FeedNote status={snapshot?.serverStatus} />
+<DataHeader title={t('transfersTitle')} />
 
 <div class="grid">
   <section class="map card">
@@ -100,7 +63,7 @@
       </div>
     {/if}
     {#each cards as state (state.border.code)}
-      <BorderCard {state} {now} />
+      <BorderCard {state} now={live.now} />
     {/each}
     {#if quiet.size > 0}
       <div class="card quiet muted small">
@@ -116,11 +79,7 @@
 <section class="card history">
   <div class="head">
     <h3>{t('historyTitle')}</h3>
-    <div class="ranges" role="group" aria-label={t('historyTitle')}>
-      {#each HISTORY_RANGES as r (r)}
-        <button class:active={range === r} aria-pressed={range === r} onclick={() => (range = r)}>{t(rangeLabel[r])}</button>
-      {/each}
-    </div>
+    <RangeChips bind:range label={t('historyTitle')} />
   </div>
   <HistoryChart {history} />
   <p class="muted small">{t('historyHint')}</p>
@@ -128,23 +87,12 @@
 
 <style>
   .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
-  h2 { font-size: 1.15rem; }
   h3 { font-size: 1rem; }
   .grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
   .side { display: flex; flex-direction: column; gap: 10px; }
   .map p { margin: 8px 0 0; }
   .net .big { font-size: 1.6rem; font-weight: 700; }
   .net.stale .big { color: var(--faint); }
-  .error { margin-bottom: 12px; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
-  .error button, .ranges button {
-    background: none;
-    border: 1px solid var(--outline);
-    border-radius: 999px;
-    padding: 4px 12px;
-    cursor: pointer;
-  }
-  .ranges { display: flex; gap: 6px; }
-  .ranges button.active { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
   .history p { margin: 8px 0 0; }
   @media (max-width: 800px) {
     .grid { grid-template-columns: 1fr; }

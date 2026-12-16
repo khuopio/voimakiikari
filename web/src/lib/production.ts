@@ -1,0 +1,109 @@
+import type { History, Snapshot } from './model';
+import { productionTypes, type ProductionType } from './registry';
+import { between, lastChange, points, valueAt, type Points } from './series';
+import { isStale, parseTime } from './transfers';
+
+/** Same rules as the app's domain/Production.kt. */
+export interface ProductionRow {
+  type: ProductionType;
+  mw: number | null;
+  time: Date | null;
+  stale: boolean;
+  /** Share of the sum of all types, in percent. */
+  sharePct: number | null;
+  changeMw: number | null;
+  sparkline: Points;
+  dayMinMw: number | null;
+  dayMaxMw: number | null;
+}
+
+export interface ProductionSummary {
+  /** Largest first. */
+  rows: ProductionRow[];
+  totalMw: number | null;
+  fossilFreePct: number | null;
+  /** Wind output against the wind capacity Fingrid uses in its forecast (dataset 268). */
+  windOfCapacityPct: number | null;
+}
+
+/** Epoch seconds of the latest midnight in Finnish time. */
+export function helsinkiMidnight(now: Date): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Europe/Helsinki',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  const sinceMidnight = get('hour') * 3600 + get('minute') * 60 + get('second');
+  return Math.floor(now.getTime() / 1000) - sinceMidnight;
+}
+
+export function productionSummary(snapshot: Snapshot | null, history24h: History | null, now: Date): ProductionSummary {
+  const nowS = Math.floor(now.getTime() / 1000);
+  const midnight = helsinkiMidnight(now);
+  const values = productionTypes.map((type) => snapshot?.production?.[type.key]?.mw ?? null);
+  const present = values.filter((v): v is number => v != null);
+  const total = present.length > 0 ? present.reduce((a, b) => a + b, 0) : null;
+
+  const rows = productionTypes.map((type, i): ProductionRow => {
+    const value = snapshot?.production?.[type.key];
+    const time = parseTime(value?.t);
+    // Forecasts reach into the future; only what is already past counts here.
+    const p = between(points(history24h, type.series), 0, nowS);
+    const today = between(p, midnight);
+    const mw = values[i];
+    return {
+      type,
+      mw,
+      time,
+      stale: isStale(time, type.periodMin, type.pollMin, now),
+      sharePct: mw != null && total != null && total > 0 ? (mw / total) * 100 : null,
+      changeMw: type.isForecast ? null : lastChange(p),
+      sparkline: between(p, nowS - 6 * 3600),
+      dayMinMw: today.v.length ? Math.min(...today.v) : null,
+      dayMaxMw: today.v.length ? Math.max(...today.v) : null,
+    };
+  });
+  rows.sort((a, b) => (b.mw ?? -1) - (a.mw ?? -1));
+
+  const fossilFree = productionTypes.reduce((sum, type, i) => sum + (type.isFossilFree ? values[i] ?? 0 : 0), 0);
+  const wind = snapshot?.production?.wind?.mw;
+  const windCap = snapshot?.windCapacityMw;
+  return {
+    rows,
+    totalMw: total,
+    fossilFreePct: total != null && total > 0 ? (fossilFree / total) * 100 : null,
+    windOfCapacityPct: wind != null && windCap != null && windCap > 0 ? (wind / windCap) * 100 : null,
+  };
+}
+
+/**
+ * A stacked area chart's layers: for each time, the cumulative top of each layer, bottom
+ * first in [productionTypes] order. A series with a longer period (solar, 15 min) keeps its
+ * last value until the next one; a gap of more than 30 minutes counts as zero.
+ */
+export interface Stacked {
+  t: number[];
+  /** One array per type, cumulative. */
+  tops: number[][];
+  /** The type's own values, for the tooltip. */
+  own: (number | null)[][];
+}
+
+export function stack(history: History | null, from: number, to: number): Stacked {
+  const series = productionTypes.map((type) => between(points(history, type.series), from, to));
+  const times = [...new Set(series.flatMap((s) => s.t))].sort((a, b) => a - b);
+  const tops: number[][] = [];
+  const own: (number | null)[][] = [];
+  let below = new Array<number>(times.length).fill(0);
+  for (const s of series) {
+    const values = times.map((x) => valueAt(s, x, 30 * 60));
+    const top = times.map((_, i) => below[i] + Math.max(0, values[i] ?? 0));
+    tops.push(top);
+    own.push(values);
+    below = top;
+  }
+  return { t: times, tops, own };
+}

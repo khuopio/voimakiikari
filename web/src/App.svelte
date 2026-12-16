@@ -1,7 +1,10 @@
 <script lang="ts">
   import { i18n, setLang, t, type Key } from './lib/i18n.svelte';
   import { DEMO } from './lib/api';
+  import { startLive } from './lib/live.svelte';
   import Transfers from './screens/Transfers.svelte';
+  import Status from './screens/Status.svelte';
+  import Production from './screens/Production.svelte';
   import ComingSoon from './screens/ComingSoon.svelte';
 
   type Tab = 'transfers' | 'status' | 'production' | 'system' | 'market';
@@ -20,8 +23,14 @@
   };
   let tab = $state<Tab>(fromHash());
 
+  // One snapshot poll for every view.
+  $effect(() => startLive());
+
   $effect(() => {
-    const onHash = () => (tab = fromHash());
+    const onHash = () => {
+      tab = fromHash();
+      window.scrollTo({ top: 0 });
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   });
@@ -55,6 +64,10 @@
   {/if}
   {#if tab === 'transfers'}
     <Transfers />
+  {:else if tab === 'status'}
+    <Status />
+  {:else if tab === 'production'}
+    <Production />
   {:else}
     <ComingSoon title={t(tabs.find((x) => x.id === tab)!.label)} />
   {/if}
