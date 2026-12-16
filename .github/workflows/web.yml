@@ -1,0 +1,42 @@
+name: Web
+
+on:
+  push:
+    branches: [main]
+    paths: ["web/**", "android/app/src/main/assets/map_base.txt", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["web/**", "android/app/src/main/assets/map_base.txt", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - name: Type check
+        run: npm run check
+      - name: Tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      # A demo build with generated data, to look at without a server: unzip and run
+      # `npx vite preview` in web/, or open it with any static file server.
+      - name: Demo build
+        run: npx vite build --outDir dist-demo
+        env:
+          VITE_DATA: mock
+      - uses: actions/upload-artifact@v7
+        with:
+          name: voimakiikari-web-demo
+          path: web/dist-demo
+          if-no-files-found: error

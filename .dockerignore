@@ -1,7 +1,11 @@
 **/build/
 **/.gradle/
+**/node_modules/
+web/dist/
 .git/
-android/
+android/**
+# The web app draws its map from the Android app's outline file.
+!android/app/src/main/assets/map_base.txt
 ios/
 .env
 *.env
