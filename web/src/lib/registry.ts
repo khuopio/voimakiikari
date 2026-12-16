@@ -33,3 +33,36 @@ export const CAP_PERIOD_MIN = 15;
 export const CAP_POLL_MIN = 60;
 
 export const flowKey = (code: string) => `flow.${code}`;
+
+export interface ProductionType {
+  /** Key in the snapshot's `production` object. */
+  key: string;
+  /** Registry key for `/history`. */
+  series: string;
+  nameFi: string;
+  nameEn: string;
+  color: string;
+  isForecast: boolean;
+  isFossilFree: boolean;
+  periodMin: number;
+  pollMin: number;
+}
+
+/** Same order and colours as the Kotlin registry; the stacked chart draws them bottom first. */
+export const productionTypes: ProductionType[] = [
+  { key: 'nuclear', series: 'prod.nuclear', nameFi: 'Ydinvoima', nameEn: 'Nuclear', color: '#F9A825', isForecast: false, isFossilFree: true, periodMin: 3, pollMin: 6 },
+  { key: 'wind', series: 'prod.wind', nameFi: 'Tuulivoima', nameEn: 'Wind', color: '#4FC3F7', isForecast: false, isFossilFree: true, periodMin: 3, pollMin: 6 },
+  { key: 'hydro', series: 'prod.hydro', nameFi: 'Vesivoima', nameEn: 'Hydro', color: '#1E88E5', isForecast: false, isFossilFree: true, periodMin: 3, pollMin: 6 },
+  { key: 'districtHeating', series: 'prod.districtHeating', nameFi: 'Kaukolämmön yhteistuotanto', nameEn: 'District heating CHP', color: '#8D6E63', isForecast: false, isFossilFree: false, periodMin: 3, pollMin: 6 },
+  { key: 'industrial', series: 'prod.industrial', nameFi: 'Teollisuuden yhteistuotanto', nameEn: 'Industrial CHP', color: '#6D4C41', isForecast: false, isFossilFree: false, periodMin: 3, pollMin: 6 },
+  { key: 'reserveAndSmall', series: 'prod.reserveAndSmall', nameFi: 'Varavoima ja pientuotanto', nameEn: 'Reserve plants and small-scale', color: '#9E9E9E', isForecast: false, isFossilFree: false, periodMin: 3, pollMin: 6 },
+  { key: 'peakLoad', series: 'prod.peakLoad', nameFi: 'Huipputehoreservi', nameEn: 'Peak load power', color: '#E53935', isForecast: false, isFossilFree: false, periodMin: 3, pollMin: 6 },
+  { key: 'solar', series: 'fc.solar', nameFi: 'Aurinkovoima (arvio)', nameEn: 'Solar (estimate)', color: '#FFD54F', isForecast: true, isFossilFree: true, periodMin: 15, pollMin: 15 },
+];
+
+/** Headline series on the Status view: tier 1 (3-minute) and the grid state (tier 2). */
+export const CONSUMPTION_KEY = 'sys.consumption';
+export const PRODUCTION_KEY = 'sys.production';
+export const SYSTEM_PERIOD_MIN = 3;
+export const SYSTEM_POLL_MIN = 3;
+export const GRID_STATE_POLL_MIN = 6;

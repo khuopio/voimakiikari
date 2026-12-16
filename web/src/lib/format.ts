@@ -19,3 +19,9 @@ export function formatTime(d: Date, lang: Lang, now = new Date()): string {
   const date = d.toLocaleDateString(locale(lang), { timeZone: TZ, day: 'numeric', month: 'numeric' });
   return `${date} ${time}`;
 }
+
+/** A 3-minute change with its sign: +12, −8 or ±0. */
+export function formatChange(mw: number, lang: Lang): string {
+  const sign = mw >= 0.5 ? '+' : mw <= -0.5 ? '−' : '±';
+  return sign + formatMw(Math.abs(mw), lang);
+}

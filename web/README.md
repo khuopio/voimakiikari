@@ -2,7 +2,7 @@
 
 The Voimakiikari web app for voimakiikari.fi: the same views as the Android app, in the browser. TypeScript, Svelte 5 and Vite, with [uPlot](https://github.com/leeoniya/uPlot) for charts. It reads only the cache server's `/snapshot` and `/history` (see `../server/README.md`) and never holds an API key.
 
-Status: the Transfers view is done (map, border cards, net position, history chart). Status, Production, System and Market follow.
+Status: Transfers (map, border cards, net position, history chart), Status (grid state, headline numbers, production list, 6 h charts) and Production (per-type rows with sparklines, stacked mix chart for 6 h, 24 h or 7 d) are done. System and Market follow. Charts show values under the pointer.
 
 ## Run locally
 
@@ -30,4 +30,4 @@ npm run build    # production files in dist/
 - **Demo build.** `VITE_DATA=mock` builds a version with generated data that makes no requests. The Web workflow uploads one as the `voimakiikari-web-demo` artifact on every pull request.
 - **Shared with the app.** The map outline is the Android app's `android/app/src/main/assets/map_base.txt`. Border names, colours and the stale and dead-band rules mirror `shared/registry` and the app's `domain/Transfers.kt`; keep them in step when those change.
 - **Languages.** Finnish and English strings are in `src/lib/i18n.svelte.ts`. The first visit follows the browser language; the choice is kept in local storage. Times are shown in Finnish time (Europe/Helsinki).
-- **Refresh.** The snapshot every 60 seconds and the chart every 3 minutes, only while the tab is visible.
+- **Refresh.** One snapshot poll every 60 seconds shared by all views, and each view's history every 3 minutes, only while the tab is visible.

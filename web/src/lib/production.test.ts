@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { helsinkiMidnight, productionSummary, stack } from './production';
+import { netImportSeries, statusSummary } from './status';
+import type { History, Snapshot } from './model';
+
+const now = new Date('2026-12-16T10:30:00Z'); // 12:30 in Helsinki
+const t0 = Date.parse('2026-12-16T10:21:00Z') / 1000;
+
+const snapshot: Snapshot = {
+  gridState: 'normal',
+  consumptionMw: 11000,
+  productionMw: 10000,
+  windCapacityMw: 10000,
+  timestamps: { gridState: '2026-12-16T10:24:00Z', consumptionMw: '2026-12-16T10:24:00Z', productionMw: '2026-12-16T09:00:00Z' },
+  production: {
+    nuclear: { mw: 4000, t: '2026-12-16T10:24:00Z' },
+    wind: { mw: 3000, t: '2026-12-16T10:24:00Z' },
+    districtHeating: { mw: 1000, t: '2026-12-16T10:24:00Z' },
+    solar: { mw: 0, t: '2026-12-16T10:15:00Z', estimate: true },
+  },
+  borders: {
+    SE1: { mw: -800, t: '2026-12-16T10:24:00Z' },
+    EE: { mw: 300, t: '2026-12-16T10:24:00Z' },
+    AX_SE: { mw: -50, t: '2026-12-16T10:24:00Z' },
+  },
+};
+
+const history: History = {
+  series: {
+    'prod.wind': { t: [t0 - 86400, t0, t0 + 180], v: [9999, 2900, 3000] },
+    'fc.solar': { t: [t0, t0 + 3600], v: [10, 500] },
+    'sys.consumption': { t: [t0, t0 + 180], v: [10950, 11000] },
+    'flow.SE1': { t: [t0, t0 + 180], v: [-700, -800] },
+    'flow.EE': { t: [t0, t0 + 180], v: [300, 300] },
+    'flow.AX_SE': { t: [t0, t0 + 180], v: [-50, -50] },
+  },
+};
+
+describe('production', () => {
+  it('finds midnight in Finnish time', () => {
+    expect(helsinkiMidnight(now)).toBe(Date.parse('2026-12-15T22:00:00Z') / 1000);
+  });
+
+  it('sorts rows, shares and fossil-free share', () => {
+    const s = productionSummary(snapshot, history, now);
+    expect(s.rows[0].type.key).toBe('nuclear');
+    expect(s.totalMw).toBe(8000);
+    expect(s.fossilFreePct).toBeCloseTo(87.5);
+    expect(s.windOfCapacityPct).toBeCloseTo(30);
+    const wind = s.rows.find((r) => r.type.key === 'wind')!;
+    expect(wind.sharePct).toBeCloseTo(37.5);
+    expect(wind.changeMw).toBe(100);
+    // Yesterday's 9999 is not today's.
+    expect(wind.dayMaxMw).toBe(3000);
+  });
+
+  it('leaves out forecasts after now and has no change for them', () => {
+    const solar = productionSummary(snapshot, history, now).rows.find((r) => r.type.key === 'solar')!;
+    expect(solar.changeMw).toBeNull();
+    expect(solar.dayMaxMw).toBe(10);
+  });
+
+  it('stacks layers bottom first and holds a 15-minute value', () => {
+    const s = stack(history, t0 - 600, t0 + 180);
+    expect(s.t).toEqual([t0, t0 + 180]);
+    const wind = s.tops[1];
+    const solar = s.tops[7];
+    expect(wind).toEqual([2900, 3000]);
+    expect(solar).toEqual([2910, 3010]);
+    expect(s.own[7]).toEqual([10, 10]);
+  });
+});
+
+describe('status', () => {
+  it('builds net import from the mainland flows only', () => {
+    const net = netImportSeries(history);
+    expect(net.v).toEqual([400, 500]);
+  });
+
+  it('summarises the headline numbers', () => {
+    const s = statusSummary(snapshot, history, now);
+    expect(s.gridState).toBe('normal');
+    expect(s.gridStateStale).toBe(false);
+    expect(s.consumption.changeMw).toBe(50);
+    expect(s.production.stale).toBe(true);
+    expect(s.netImport.mw).toBe(500);
+    expect(s.netImport.changeMw).toBe(100);
+  });
+});
