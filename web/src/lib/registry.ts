@@ -66,3 +66,28 @@ export const PRODUCTION_KEY = 'sys.production';
 export const SYSTEM_PERIOD_MIN = 3;
 export const SYSTEM_POLL_MIN = 3;
 export const GRID_STATE_POLL_MIN = 6;
+
+/** Periods and polling intervals (minutes) of the System and Market series, from the Kotlin registry. */
+export const SERIES = {
+  frequency: { key: 'sys.frequency', field: 'frequencyHz', periodMin: 3, pollMin: 6 },
+  kinetic: { key: 'sys.kineticEnergy', field: 'kineticEnergyGws', periodMin: 15, pollMin: 15 },
+  co2Consumed: { key: 'sys.co2Consumed', field: 'co2Consumed', periodMin: 3, pollMin: 6 },
+  co2Produced: { key: 'sys.co2Produced', field: 'co2Produced', periodMin: 3, pollMin: 6 },
+  boilers: { key: 'sys.boilers', field: 'boilersMw', periodMin: 1, pollMin: 6 },
+  charging: { key: 'sys.battery', field: 'batteryMw', periodMin: 3, pollMin: 6 },
+  discharging: { key: 'sys.batteryDischarge', field: 'batteryDischargeMw', periodMin: 3, pollMin: 6 },
+  consumption: { key: 'sys.consumption', field: 'consumptionMw', periodMin: 3, pollMin: 3 },
+  regulationUp: { key: 'reg.upSA', field: 'regulationUpMw', periodMin: 15, pollMin: 60 },
+  tempOulu: { key: 'temp.oulu', field: 'temperatureOulu', periodMin: 3, pollMin: 60 },
+  tempRovaniemi: { key: 'temp.rovaniemi', field: 'temperatureRovaniemi', periodMin: 3, pollMin: 60 },
+} as const;
+
+export const FORECAST_KEYS = { consumption: 'fc.consumption', wind: 'fc.wind' } as const;
+/** Activated mFRR regulation: scheduled (SA) and direct (DA) activation, downward published as negative. */
+export const REGULATION_KEYS = { upSA: 'reg.upSA', upDA: 'reg.upDA', downSA: 'reg.downSA', downDA: 'reg.downDA' } as const;
+export const PRICE_KEYS = { dayAhead: 'price.dayAhead', fcrnDown: 'price.imbalance420', fcrnUp: 'price.imbalance421' } as const;
+/** Borders with intraday capacity series, and their registry keys. */
+export const CAPACITY_BORDERS = ['SE1', 'SE3', 'EE'];
+export const capKey = (code: string, dir: 'export' | 'import') => `cap.${code}.${dir}`;
+/** Finnish VAT on electricity since 1 September 2024. */
+export const VAT = 0.255;

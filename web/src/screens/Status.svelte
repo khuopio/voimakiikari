@@ -146,6 +146,6 @@
   .share { width: 3.5em; text-align: right; }
   .more { display: block; text-align: right; margin-top: 8px; color: var(--primary); text-decoration: none; font-weight: 600; }
   @media (max-width: 800px) {
-    .grid { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: minmax(0, 1fr); }
   }
 </style>

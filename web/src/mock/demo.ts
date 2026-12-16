@@ -1,4 +1,5 @@
 import type { History, HistoryRange, Snapshot } from '../lib/model';
+import { helsinkiMidnight } from '../lib/production';
 
 /**
  * Generated demo data for development and previews while no server is reachable. The shapes
@@ -31,8 +32,55 @@ function totalProduction(t: number): number {
   return PRODUCTION_KEYS.reduce((sum, k) => sum + production(k, t), 0);
 }
 
-/** Any demo series at time t: flows, production types, totals. */
+/** Made-up System and Market series at time t. */
+function other(key: string, t: number): number | null {
+  const h = t / 3600;
+  const hourOfDay = (((h + 2) % 24) + 24) % 24;
+  const daily = Math.sin(((hourOfDay - 6) / 24) * 2 * Math.PI - Math.PI / 2); // -1 at night, 1 by day
+  switch (key) {
+    case 'sys.frequency': return 50 + 0.04 * Math.sin(h * 7) + 0.02 * Math.sin(h * 23);
+    case 'sys.kineticEnergy': return 190 + 30 * daily + 8 * Math.sin(h / 2);
+    case 'sys.co2Consumed': return 32 + 8 * daily + 3 * Math.sin(h / 3);
+    case 'sys.co2Produced': return 26 + 6 * daily + 2 * Math.sin(h / 3);
+    case 'sys.boilers': return Math.max(0, 500 - 400 * daily + 100 * Math.sin(h / 2));
+    case 'sys.battery': return 80 + 40 * Math.sin(h * 3);
+    case 'sys.batteryDischarge': return 70 + 40 * Math.cos(h * 3);
+    case 'temp.oulu': return -6 + 3 * daily + Math.sin(h / 5);
+    case 'temp.rovaniemi': return -11 + 3 * daily + Math.sin(h / 4);
+    case 'reg.upSA': return Math.max(0, 120 * Math.sin(h * 1.3) + 40);
+    case 'reg.downSA': return -Math.max(0, 100 * Math.cos(h * 1.1));
+    case 'reg.upDA': case 'reg.downDA': return 0;
+    case 'fc.consumption': return value('sys.consumption', t) + 120 * Math.sin(h / 2);
+    case 'fc.wind': return production('prod.wind', t) + 200 * Math.sin(h / 3);
+    case 'price.dayAhead': return dayAhead(t);
+    case 'price.imbalance421': return dayAhead(t) + Math.max(0, 40 * Math.sin(h * 2));
+    case 'price.imbalance420': return dayAhead(t) - Math.max(0, 35 * Math.cos(h * 2));
+    case 'cap.SE1.export': return 1800 + 600 * Math.sin(h / 6);
+    case 'cap.SE1.import': return Math.max(0, 400 + 500 * Math.sin(h / 5));
+    case 'cap.SE3.export': return 600 + 300 * Math.sin(h / 4);
+    case 'cap.SE3.import': return 900 + 200 * Math.cos(h / 4);
+    case 'cap.EE.export': return -(500 + 300 * Math.sin(h / 7));
+    case 'cap.EE.import': return 700 + 200 * Math.cos(h / 7);
+    default: return null;
+  }
+}
+
+/** A made-up day-ahead price, €/MWh, per 15 minutes: higher by day, sometimes negative at night. */
+function dayAhead(t: number): number {
+  const q = t - (t % 900);
+  const h = q / 3600;
+  const hourOfDay = (((h + 2) % 24) + 24) % 24;
+  const daily = Math.sin(((hourOfDay - 6) / 24) * 2 * Math.PI - Math.PI / 2);
+  return Math.round((45 + 35 * daily + 15 * Math.sin(h / 9) + 8 * Math.sin(q / 2700)) * 100) / 100;
+}
+
+const FORWARD = new Set(['fc.solar', 'fc.consumption', 'fc.wind', 'price.dayAhead', 'cap.SE1.export', 'cap.SE1.import', 'cap.SE3.export', 'cap.SE3.import', 'cap.EE.export', 'cap.EE.import']);
+const QUARTERLY = new Set([...FORWARD, 'sys.kineticEnergy', 'reg.upSA', 'reg.downSA', 'reg.upDA', 'reg.downDA', 'price.imbalance420', 'price.imbalance421']);
+
+/** Any demo series at time t: flows, production types, totals, System and Market series. */
 function value(key: string, t: number): number {
+  const o = other(key, t);
+  if (o != null) return o;
   if (key.startsWith('flow.')) return flow(key, t);
   if (key === 'sys.production') return totalProduction(t);
   // Consumption = production + net import (minus the export sum).
@@ -80,7 +128,30 @@ export function demoSnapshot(now: Date): Snapshot {
     consumptionMw: Math.round(value('sys.consumption', t)),
     productionMw: Math.round(value('sys.production', t)),
     windCapacityMw: 9800,
-    timestamps: { gridState: iso(t), consumptionMw: iso(t), productionMw: iso(t) },
+    timestamps: {
+      gridState: iso(t), consumptionMw: iso(t), productionMw: iso(t), frequencyHz: iso(t),
+      kineticEnergyGws: iso(cap(t)), regulationUpMw: iso(cap(t) - 900), regulationDownMw: iso(cap(t) - 900),
+      co2Consumed: iso(t), co2Produced: iso(t), boilersMw: iso(t), batteryMw: iso(t), batteryDischargeMw: iso(t),
+      temperatureOulu: iso(t), temperatureRovaniemi: iso(t),
+    },
+    frequencyHz: Math.round(value('sys.frequency', t) * 1000) / 1000,
+    kineticEnergyGws: Math.round(value('sys.kineticEnergy', cap(t))),
+    regulationUpMw: Math.round(value('reg.upSA', cap(t) - 900)),
+    regulationDownMw: Math.round(-value('reg.downSA', cap(t) - 900)),
+    co2Consumed: Math.round(value('sys.co2Consumed', t) * 10) / 10,
+    co2Produced: Math.round(value('sys.co2Produced', t) * 10) / 10,
+    boilersMw: Math.round(value('sys.boilers', t)),
+    batteryMw: Math.round(value('sys.battery', t)),
+    batteryDischargeMw: Math.round(value('sys.batteryDischarge', t)),
+    batteryCapacityMw: 2330,
+    temperatureOulu: Math.round(value('temp.oulu', t) * 10) / 10,
+    temperatureRovaniemi: Math.round(value('temp.rovaniemi', t) * 10) / 10,
+    prices: {
+      dayAheadEurMwh: dayAhead(t),
+      dayAheadT: iso(cap(t)),
+      imbalance420: { eurMwh: Math.round(value('price.imbalance420', cap(t) - 900) * 100) / 100, t: iso(cap(t) - 900) },
+      imbalance421: { eurMwh: Math.round(value('price.imbalance421', cap(t) - 900) * 100) / 100, t: iso(cap(t) - 900) },
+    },
     production: {
       nuclear: prod('nuclear', 'prod.nuclear'),
       wind: prod('wind', 'prod.wind'),
@@ -112,13 +183,17 @@ export function demoHistory(keys: string[], range: HistoryRange, now: Date): His
   for (const key of keys) {
     const t: number[] = [];
     const v: number[] = [];
-    // Solar is a 15-minute forecast that reaches into the future, as on the server.
-    const forecast = key === 'fc.solar';
-    const st = forecast ? Math.max(step, 900) : step;
-    const last = forecast ? end + 48 * 3600 : end;
+    // Forecasts, capacities and prices reach into the future, as on the server.
+    const forecast = FORWARD.has(key);
+    const st = QUARTERLY.has(key) ? Math.max(step, 900) : step;
+    // Day-ahead prices run to the end of today, or of tomorrow once published at about 14:00.
+    const midnight = helsinkiMidnight(now);
+    const published = (now.getTime() / 1000 - midnight) / 3600 >= 14;
+    const priceEnd = midnight + (published ? 48 : 24) * 3600 - 900;
+    const last = forecast ? (key === 'price.dayAhead' ? priceEnd : end + 48 * 3600) : end;
     for (let s = start - (start % st); s <= last; s += st) {
       t.push(s);
-      v.push(Math.round(value(key, s)));
+      v.push(Math.round(value(key, s) * 1000) / 1000);
     }
     series[key] = { key, unit: 'MW', kind: forecast ? 'forecast' : 'measured', t, v };
   }

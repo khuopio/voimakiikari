@@ -24,11 +24,38 @@ export interface Snapshot {
   productionMw?: number | null;
   netImportMw?: number | null;
   windCapacityMw?: number | null;
+  frequencyHz?: number | null;
+  kineticEnergyGws?: number | null;
+  regulationUpMw?: number | null;
+  regulationDownMw?: number | null;
+  co2Consumed?: number | null;
+  co2Produced?: number | null;
+  boilersMw?: number | null;
+  batteryMw?: number | null;
+  batteryDischargeMw?: number | null;
+  batteryCapacityMw?: number | null;
+  temperatureOulu?: number | null;
+  temperatureRovaniemi?: number | null;
+  prices?: Prices | null;
   timestamps?: Record<string, string | null>;
   production?: Record<string, { mw?: number | null; t?: string | null; estimate?: boolean }>;
   borders?: Record<string, BorderValue>;
   source?: string | null;
   serverStatus?: { status?: string | null; fingrid?: FeedStatus | null; entsoe?: FeedStatus | null } | null;
+}
+
+export interface PriceValue {
+  eurMwh?: number | null;
+  t?: string | null;
+}
+
+export interface Prices {
+  dayAheadEurMwh?: number | null;
+  dayAheadT?: string | null;
+  /** FCR-N balancing energy down-regulation price (Fingrid 420). */
+  imbalance420?: PriceValue | null;
+  /** FCR-N balancing energy up-regulation price (Fingrid 421). */
+  imbalance421?: PriceValue | null;
 }
 
 export interface HistorySeries {

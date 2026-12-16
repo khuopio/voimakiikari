@@ -37,6 +37,9 @@ export function direction(mw: number | null | undefined): Direction {
   return mw > 0 ? 'export' : 'import';
 }
 
+/** Fingrid publishes some capacity directions as negative numbers (EE export is -1016 MW). */
+export const magnitude = (v: number | null | undefined) => (v == null ? null : Math.abs(v));
+
 export function borderStates(snapshot: Snapshot | null, now: Date): BorderState[] {
   return borders.map((border) => {
     const value = snapshot?.borders?.[border.code];
@@ -48,8 +51,8 @@ export function borderStates(snapshot: Snapshot | null, now: Date): BorderState[
       mw,
       time,
       stale: isStale(time, FLOW_PERIOD_MIN, FLOW_POLL_MIN, now),
-      exportCapMw: value?.exportCapMw ?? null,
-      importCapMw: value?.importCapMw ?? null,
+      exportCapMw: magnitude(value?.exportCapMw),
+      importCapMw: magnitude(value?.importCapMw),
       capStale: border.hasCapacity && isStale(capT, CAP_PERIOD_MIN, CAP_POLL_MIN, now),
       direction: direction(mw),
     };

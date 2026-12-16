@@ -143,7 +143,7 @@
   .label { flex: 1; }
   .note { margin-top: 16px; }
   @media (max-width: 800px) {
-    .grid { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: minmax(0, 1fr); }
     .mix { position: static; }
   }
 </style>
