@@ -71,6 +71,23 @@ class ApplicationTest {
     }
 
     @Test
+    fun snapshotSumsScheduledAndDirectRegulationAsPositiveMw() = testApplication {
+        val q = Instant.parse("2026-12-05T10:30:00Z")
+        val store = seededStore().apply {
+            upsertSamples(385, listOf(Point(q, 40.0)))
+            upsertSamples(390, listOf(Point(q, 10.0)))
+            upsertSamples(386, listOf(Point(q, -21.0)))
+            // Direct activation from an older quarter hour is not added.
+            upsertSamples(389, listOf(Point(q.minusSeconds(900), -5.0)))
+        }
+        application { module(ServerState(store, clock, null, null, "none")) }
+        val s = obj(client.get("/snapshot").bodyAsText())
+        assertEquals(50.0, s["regulationUpMw"]!!.jsonPrimitive.double)
+        assertEquals(21.0, s["regulationDownMw"]!!.jsonPrimitive.double)
+        assertEquals("2026-12-05T10:30:00Z", s["timestamps"]!!.jsonObject["regulationUpMw"]!!.jsonPrimitive.content)
+    }
+
+    @Test
     fun historyReturnsColumnarSeries() = testApplication {
         application { module(ServerState(seededStore(), clock, null, null, "none")) }
         val h = obj(client.get("/history?series=flow.SE1,44,price.dayAhead&range=6h").bodyAsText())

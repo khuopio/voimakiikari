@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Voimakiikari</string>
+    <string name="copyright" translatable="false">© 2026 Kauto Huopio</string>
 
     <string name="tab_status">Status</string>
     <string name="tab_transfers">Transfers</string>
@@ -146,4 +147,12 @@
     <string name="boilers_and_batteries">Electric boilers and batteries</string>
     <string name="option_start_page">Start page</string>
     <string name="option_start_page_description">The page the app opens on. Takes effect the next time you open the app.</string>
+
+    <!-- Balancing regulation -->
+    <string name="regulation_title">Balancing regulation (mFRR)</string>
+    <string name="regulation_up">Up-regulation</string>
+    <string name="regulation_down">Down-regulation</string>
+    <string name="regulation_quarter">Quarter hour %1$s–%2$s</string>
+    <string name="tip_regulation">Balancing power Fingrid activated in the mFRR energy market to keep production and consumption in balance: up-regulation adds production or cuts consumption, down-regulation does the opposite.\n\nThe values are the largest activated power in each quarter hour, scheduled and direct activation together. Special regulation for grid needs is not included. They are published after each quarter hour, so they lag real time.</string>
+    <string name="splash_data_sources">Data: Fingrid open data (CC BY 4.0)\nDay-ahead prices: Nord Pool via ENTSO-E</string>
 </resources>

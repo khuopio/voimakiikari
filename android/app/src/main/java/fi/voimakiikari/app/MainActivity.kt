@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import fi.voimakiikari.app.ui.AppNavigation
+import fi.voimakiikari.app.ui.SplashOverlay
 import fi.voimakiikari.app.ui.theme.VoimakiikariTheme
 
 class MainActivity : ComponentActivity() {
@@ -20,7 +21,7 @@ class MainActivity : ComponentActivity() {
         askNotificationsOnce()
         setContent {
             VoimakiikariTheme {
-                AppNavigation()
+                SplashOverlay { AppNavigation() }
             }
         }
     }
