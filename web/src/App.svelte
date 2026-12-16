@@ -5,7 +5,8 @@
   import Transfers from './screens/Transfers.svelte';
   import Status from './screens/Status.svelte';
   import Production from './screens/Production.svelte';
-  import ComingSoon from './screens/ComingSoon.svelte';
+  import System from './screens/System.svelte';
+  import Market from './screens/Market.svelte';
 
   type Tab = 'transfers' | 'status' | 'production' | 'system' | 'market';
   const tabs: { id: Tab; label: Key }[] = [
@@ -68,8 +69,10 @@
     <Status />
   {:else if tab === 'production'}
     <Production />
+  {:else if tab === 'system'}
+    <System />
   {:else}
-    <ComingSoon title={t(tabs.find((x) => x.id === tab)!.label)} />
+    <Market />
   {/if}
 </main>
 

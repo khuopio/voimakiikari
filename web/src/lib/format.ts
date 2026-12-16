@@ -25,3 +25,11 @@ export function formatChange(mw: number, lang: Lang): string {
   const sign = mw >= 0.5 ? '+' : mw <= -0.5 ? '−' : '±';
   return sign + formatMw(Math.abs(mw), lang);
 }
+
+/** A number with a fixed count of decimals, in the language's style (49,994 or 49.994). */
+export function formatNumber(value: number, lang: Lang, decimals = 0): string {
+  return new Intl.NumberFormat(lang === 'fi' ? 'fi-FI' : 'en-GB', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(value);
+}

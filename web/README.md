@@ -2,7 +2,7 @@
 
 The Voimakiikari web app for voimakiikari.fi: the same views as the Android app, in the browser. TypeScript, Svelte 5 and Vite, with [uPlot](https://github.com/leeoniya/uPlot) for charts. It reads only the cache server's `/snapshot` and `/history` (see `../server/README.md`) and never holds an API key.
 
-Status: Transfers (map, border cards, net position, history chart), Status (grid state, headline numbers, production list, 6 h charts) and Production (per-type rows with sparklines, stacked mix chart for 6 h, 24 h or 7 d) are done. System and Market follow. Charts show values under the pointer.
+Status: all five views are done: Transfers, Status, Production, System (frequency, inertia, mFRR regulation, emissions, consumption and wind with forecasts, boilers and batteries, temperatures) and Market (day-ahead prices once the server has an ENTSO-E key, FCR-N balancing energy prices, intraday border capacities). Charts show values under the pointer.
 
 ## Run locally
 

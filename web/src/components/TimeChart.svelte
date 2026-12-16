@@ -28,6 +28,12 @@
     legend = true,
     height = 0,
     unit = 'MW',
+    format,
+    band,
+    nowLine,
+    yMin,
+    minRange = 0,
+    stepped = false,
   }: {
     lines: ChartLine[];
     /** X range in epoch seconds; defaults to the data. */
@@ -41,7 +47,21 @@
     legend?: boolean;
     height?: number;
     unit?: string;
+    /** Formats a value without its unit; defaults to whole numbers. */
+    format?: (v: number, lang: string) => string;
+    /** A shaded range of normal values, such as 49.9–50.1 Hz. */
+    band?: [number, number];
+    /** Epoch seconds of a vertical "now" line, for charts that reach into the forecast. */
+    nowLine?: number;
+    /** Where the y axis starts, such as 0 for power that is never negative. */
+    yMin?: number;
+    /** The y axis spans at least this much, so a flat line does not look jumpy. */
+    minRange?: number;
+    /** Draw steps instead of lines (values that hold for a period, such as prices). */
+    stepped?: boolean;
   } = $props();
+
+  const fmt = (v: number, lang: string) => (format ? format(v, lang) : formatMw(v, lang as 'fi' | 'en'));
 
   const tz = 'Europe/Helsinki';
   let el: HTMLDivElement;
@@ -53,35 +73,57 @@
   /** Drawing order: a stacked chart paints its top layer first so the lower ones cover it. */
   const drawn = $derived(stacked ? [...present].reverse() : present);
 
-  /** Merges the series onto one time axis, as uPlot wants. */
-  const data = $derived.by((): AlignedData | null => {
+  /**
+   * A line's points with a null after each real gap (longer than four of its usual steps), so
+   * an outage shows as a gap and is not bridged.
+   */
+  function withGaps(l: ChartLine): { t: number[]; v: (number | null)[]; shown: (number | null)[] } {
+    const steps = l.t.slice(1).map((x, i) => x - l.t[i]).sort((a, b) => a - b);
+    const step = steps.length ? steps[Math.floor(steps.length / 2)] : 0;
+    const t: number[] = [];
+    const v: (number | null)[] = [];
+    const shown: (number | null)[] = [];
+    l.t.forEach((x, i) => {
+      if (i > 0 && step > 0 && x - l.t[i - 1] > 4 * step) {
+        t.push(l.t[i - 1] + step);
+        v.push(null);
+        shown.push(null);
+      }
+      t.push(x);
+      v.push(l.v[i] ?? null);
+      shown.push((l.shown ?? l.v)[i] ?? null);
+    });
+    return { t, v, shown };
+  }
+
+  /**
+   * Merges the series onto one time axis, as uPlot wants. A time that only other series have
+   * is left undefined, which uPlot draws across; a null is a real gap.
+   */
+  const merged = $derived.by(() => {
     if (drawn.length === 0) return null;
-    const times = new Set<number>();
-    for (const l of drawn) for (const x of l.t) times.add(x);
-    const xs = [...times].sort((a, b) => a - b);
+    const lines = drawn.map(withGaps);
+    const xs = [...new Set(lines.flatMap((l) => l.t))].sort((a, b) => a - b);
     const index = new Map(xs.map((x, i) => [x, i]));
-    const cols = (pick: (l: ChartLine) => (number | null)[]) =>
-      drawn.map((l) => {
-        const col: (number | null)[] = new Array(xs.length).fill(null);
+    const cols = (pick: (l: (typeof lines)[number]) => (number | null)[]) =>
+      lines.map((l) => {
+        const col: (number | null | undefined)[] = new Array(xs.length).fill(undefined);
         const vals = pick(l);
-        l.t.forEach((x, i) => (col[index.get(x)!] = vals[i] ?? null));
+        l.t.forEach((x, i) => (col[index.get(x)!] = vals[i]));
         return col;
       });
-    return [xs, ...cols((l) => l.v)];
+    return { xs, v: cols((l) => l.v), shown: cols((l) => l.shown) };
   });
 
+  /** The value at [idx], or for a series without a point there, its latest one before it. */
+  function heldAt(col: (number | null | undefined)[], idx: number): number | null {
+    for (let i = idx; i >= 0 && idx - i < 30; i--) if (col[i] !== undefined) return col[i] ?? null;
+    return null;
+  }
+
+  const data = $derived(merged ? ([merged.xs, ...merged.v] as AlignedData) : null);
   /** Tooltip values on the same axis as [data]. */
-  const shownCols = $derived.by(() => {
-    if (!data) return [];
-    const xs = data[0] as number[];
-    const index = new Map(xs.map((x, i) => [x, i]));
-    return drawn.map((l) => {
-      const col: (number | null)[] = new Array(xs.length).fill(null);
-      const vals = l.shown ?? l.v;
-      l.t.forEach((x, i) => (col[index.get(x)!] = vals[i] ?? null));
-      return col;
-    });
-  });
+  const shownCols = $derived(merged?.shown ?? []);
 
   const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
 
@@ -125,11 +167,35 @@
       cursor: { points: { size: 6 }, drag: { x: false, y: false } },
       scales: {
         x: { time: true, range: [lo, hi] },
-        y: stacked ? { range: (_u, _min, max) => [0, Math.max(100, max * 1.05)] } : {},
+        y: {
+          range: (_u, min, max) => {
+            if (stacked) return [0, Math.max(100, max * 1.05)];
+            if (min == null || max == null) return [0, 1];
+            let a = min;
+            let b = max;
+            if (band) {
+              a = Math.min(a, band[0]);
+              b = Math.max(b, band[1]);
+            }
+            if (yMin != null) {
+              // The axis starts at yMin, such as 0 for power that is never negative.
+              a = yMin;
+              b = Math.max(b, a + minRange);
+              return [a, b + (b - a) * 0.08];
+            }
+            if (b - a < minRange) {
+              const mid = (a + b) / 2;
+              a = mid - minRange / 2;
+              b = mid + minRange / 2;
+            }
+            const pad = (b - a) * 0.08 || 1;
+            return [a - pad, b + pad];
+          },
+        },
       },
       axes: [
         { stroke: muted, grid, ticks: { show: false }, values: (_, vals) => timeLabels(vals, lang, hi - lo) },
-        { stroke: muted, grid, ticks: { show: false }, size: 56, values: (_, vals) => vals.map((v) => formatMw(v, lang)) },
+        { stroke: muted, grid, ticks: { show: false }, size: 60, values: (_, vals) => vals.map((v) => fmt(v, lang)) },
       ],
       series: [
         {},
@@ -141,10 +207,34 @@
           dash: l.dashed ? [6, 4] : undefined,
           show: visible[i],
           spanGaps: false,
+          paths: stepped ? uPlot.paths.stepped!({ align: 1 }) : undefined,
         })),
       ],
       hooks: {
         drawAxes: [
+          (u) => {
+            if (!band) return;
+            const top = u.valToPos(band[1], 'y', true);
+            const bottom = u.valToPos(band[0], 'y', true);
+            u.ctx.save();
+            u.ctx.fillStyle = 'rgba(46,125,50,0.12)';
+            u.ctx.fillRect(u.bbox.left, top, u.bbox.width, bottom - top);
+            u.ctx.restore();
+          },
+          (u) => {
+            if (nowLine == null) return;
+            const x = u.valToPos(nowLine, 'x', true);
+            if (x < u.bbox.left || x > u.bbox.left + u.bbox.width) return;
+            u.ctx.save();
+            u.ctx.strokeStyle = 'rgba(128,128,128,0.7)';
+            u.ctx.setLineDash([4 * devicePixelRatio, 4 * devicePixelRatio]);
+            u.ctx.lineWidth = devicePixelRatio;
+            u.ctx.beginPath();
+            u.ctx.moveTo(x, u.bbox.top);
+            u.ctx.lineTo(x, u.bbox.top + u.bbox.height);
+            u.ctx.stroke();
+            u.ctx.restore();
+          },
           (u) => {
             if (!zeroLine) return;
             const y = u.valToPos(0, 'y', true);
@@ -168,7 +258,7 @@
               return;
             }
             const rows = drawn
-              .map((l, i) => ({ label: l.label, color: l.color, value: shown[i][idx], on: visible[i] }))
+              .map((l, i) => ({ label: l.label, color: l.color, value: heldAt(shown[i], idx), on: visible[i] }))
               .filter((r) => r.on);
             // Stacked: list top layer first, like the chart reads from top to bottom.
             hover = { left: u.cursor.left + u.bbox.left / devicePixelRatio, time: new Date(xs[idx] * 1000), rows };
@@ -198,7 +288,7 @@
         <div class="tip-row">
           <span class="dot" style:background={r.color}></span>
           <span class="tip-label">{r.label}</span>
-          <b>{r.value == null ? '–' : `${formatMw(r.value, i18n.lang)} ${unit}`}</b>
+          <b>{r.value == null ? '–' : `${fmt(r.value, i18n.lang)} ${unit}`}</b>
         </div>
       {/each}
     </div>

@@ -95,6 +95,6 @@
   .net.stale .big { color: var(--faint); }
   .history p { margin: 8px 0 0; }
   @media (max-width: 800px) {
-    .grid { grid-template-columns: 1fr; }
+    .grid { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
