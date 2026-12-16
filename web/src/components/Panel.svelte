@@ -15,7 +15,8 @@
     children,
   }: {
     title: string;
-    values?: { label?: string; text: string; color?: string; stale?: boolean; alert?: boolean }[];
+    /** [alert] colours a value red, [warn] yellow; [tag] is a short level text under it. */
+    values?: { label?: string; text: string; color?: string; stale?: boolean; alert?: boolean; warn?: boolean; tag?: string }[];
     time?: Date | null;
     now: Date;
     note?: string;
@@ -37,7 +38,10 @@
           {#if v.label}
             <div class="label small" style:color={v.color}>{v.label}</div>
           {/if}
-          <div class="value" class:stale={v.stale} class:alert={v.alert && !v.stale}>{v.text}</div>
+          <div class="value" class:stale={v.stale} class:alert={v.alert && !v.stale} class:warn={v.warn && !v.alert && !v.stale}>{v.text}</div>
+          {#if v.tag && !v.stale}
+            <div class="tag small" class:alert={v.alert} class:warn={v.warn && !v.alert}>{v.tag}</div>
+          {/if}
         </div>
       {/each}
     </div>
@@ -63,6 +67,8 @@
   .value { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .stale { color: var(--faint); }
   .alert { color: var(--import); }
+  .warn { color: var(--warn); }
+  .tag { font-weight: 600; }
   .chart { margin-top: 12px; }
   p { margin: 10px 0 0; line-height: 1.4; }
 </style>

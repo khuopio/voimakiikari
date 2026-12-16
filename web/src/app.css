@@ -9,6 +9,7 @@
   --on-primary: #ffffff;
   --export: #2e7d32;
   --import: #c62828;
+  --warn: #b07d00;
   --map-sea: #d3e4f1;
   --map-land: #ededE8;
   --map-finland: #ffffff;
@@ -35,6 +36,7 @@
     --on-primary: #0b2340;
     --export: #81c784;
     --import: #ef9a9a;
+    --warn: #ffd54f;
     --map-sea: #16232f;
     --map-land: #2b2f34;
     --map-finland: #3b424b;

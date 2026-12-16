@@ -7,7 +7,7 @@
   import { pollWhileVisible } from '../lib/poll';
   import { FORECAST_KEYS, REGULATION_KEYS, SERIES } from '../lib/registry';
   import { between, points } from '../lib/series';
-  import { NORMAL_FREQUENCY, reading, regulation } from '../lib/system';
+  import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading, regulation } from '../lib/system';
   import { parseTime } from '../lib/transfers';
   import DataHeader from '../components/DataHeader.svelte';
   import Panel from '../components/Panel.svelte';
@@ -80,6 +80,12 @@
   const clock = (d: Date) =>
     d.toLocaleTimeString(lang === 'fi' ? 'fi-FI' : 'en-GB', { timeZone: 'Europe/Helsinki', hour: '2-digit', minute: '2-digit' });
   const freqOutside = $derived(freq.value != null && (freq.value < NORMAL_FREQUENCY[0] || freq.value > NORMAL_FREQUENCY[1]));
+  const inertia = $derived(inertiaLevel(kinetic.value));
+  const inertiaTag = $derived(inertia === 'veryLow' ? t('inertiaVeryLow') : inertia === 'low' ? t('inertiaLow') : undefined);
+  const inertiaThresholds = [
+    { value: INERTIA_LOW_GWS, color: '--warn' },
+    { value: INERTIA_VERY_LOW_GWS, color: '--import' },
+  ];
   const anyStale = $derived([freq, kinetic, co2c, boilers, consumption].some((x) => x.stale));
 </script>
 
@@ -110,8 +116,16 @@
     title={t('kineticEnergy')}
     {now}
     time={kinetic.time}
-    values={[{ text: num(kinetic.value, 0, 'GWs'), stale: kinetic.stale }]}
-    note={t('kineticEnergyNote')}
+    values={[
+      {
+        text: num(kinetic.value, 0, 'GWs'),
+        stale: kinetic.stale,
+        warn: inertia === 'low',
+        alert: inertia === 'veryLow',
+        tag: inertiaTag,
+      },
+    ]}
+    note={t('kineticEnergyNote') + ' ' + t('inertiaLevelsNote')}
   >
     <TimeChart
       lines={[line(SERIES.kinetic.key, t('kineticEnergy'), COLORS.kinetic, day)]}
@@ -119,6 +133,7 @@
       to={nowS}
       unit="GWs"
       minRange={20}
+      thresholds={inertiaThresholds}
       legend={false}
       height={200}
     />

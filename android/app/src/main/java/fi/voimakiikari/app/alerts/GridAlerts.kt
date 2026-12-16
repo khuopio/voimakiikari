@@ -18,6 +18,9 @@ import fi.voimakiikari.app.R
 import fi.voimakiikari.app.data.Snapshot
 import fi.voimakiikari.app.domain.FrequencyAlertState
 import fi.voimakiikari.app.domain.GridAlert
+import fi.voimakiikari.app.domain.InertiaAlertState
+import fi.voimakiikari.app.domain.InertiaLevel
+import fi.voimakiikari.app.domain.inertiaAlert
 import fi.voimakiikari.app.domain.frequencyAlert
 import fi.voimakiikari.app.domain.gridStateAlert
 import fi.voimakiikari.app.domain.isStale
@@ -40,6 +43,7 @@ class GridAlerts(private val context: Context) {
     private val prefs = context.getSharedPreferences("alerts", Context.MODE_PRIVATE)
     private val _gridEnabled = MutableStateFlow(prefs.getBoolean(KEY_ENABLED, true))
     private val _frequencyEnabled = MutableStateFlow(prefs.getBoolean(KEY_FREQUENCY_ENABLED, true))
+    private val _inertiaEnabled = MutableStateFlow(prefs.getBoolean(KEY_INERTIA_ENABLED, false))
 
     /** Whether power system state alerts are on. On by default. */
     val gridEnabled: StateFlow<Boolean> = _gridEnabled.asStateFlow()
@@ -47,7 +51,10 @@ class GridAlerts(private val context: Context) {
     /** Whether frequency alerts are on. On by default. */
     val frequencyEnabled: StateFlow<Boolean> = _frequencyEnabled.asStateFlow()
 
-    val anyEnabled: Boolean get() = _gridEnabled.value || _frequencyEnabled.value
+    /** Whether low inertia alerts are on. Off by default: low inertia is common on summer nights. */
+    val inertiaEnabled: StateFlow<Boolean> = _inertiaEnabled.asStateFlow()
+
+    val anyEnabled: Boolean get() = _gridEnabled.value || _frequencyEnabled.value || _inertiaEnabled.value
 
     /** True once the app has asked for the notification permission at first launch. */
     var permissionAsked: Boolean
@@ -63,6 +70,12 @@ class GridAlerts(private val context: Context) {
     fun setFrequencyEnabled(on: Boolean) {
         prefs.edit().putBoolean(KEY_FREQUENCY_ENABLED, on).apply()
         _frequencyEnabled.value = on
+        schedule()
+    }
+
+    fun setInertiaEnabled(on: Boolean) {
+        prefs.edit().putBoolean(KEY_INERTIA_ENABLED, on).apply()
+        _inertiaEnabled.value = on
         schedule()
     }
 
@@ -90,6 +103,43 @@ class GridAlerts(private val context: Context) {
         if (snapshot == null) return
         checkGridState(snapshot, now)
         checkFrequency(snapshot, now)
+        checkInertia(snapshot, now)
+    }
+
+    private fun checkInertia(snapshot: Snapshot, now: Instant) {
+        val at = parseInstant(snapshot.timestamps["kineticEnergyGws"])
+        val stale = isStale(Registry.dataset("sys.kineticEnergy")!!.id, at, now)
+        fun level(key: String) = prefs.getString(key, null)?.let { runCatching { InertiaLevel.valueOf(it) }.getOrNull() }
+        val before = InertiaAlertState(
+            notified = level(KEY_INERTIA_NOTIFIED) ?: InertiaLevel.NORMAL,
+            lastAlertLevel = level(KEY_INERTIA_ALERT_LEVEL),
+            lastAlertAt = prefs.getLong(KEY_INERTIA_ALERT_AT, 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli),
+            lastValueAt = prefs.getLong(KEY_INERTIA_VALUE_AT, 0L).takeIf { it > 0 }?.let(Instant::ofEpochMilli),
+        )
+        // While inertia alerts are off, values are still followed so turning them on is quiet.
+        val decision = inertiaAlert(before, snapshot.kineticEnergyGws, at, stale, now)
+        if (decision.state != before) {
+            prefs.edit()
+                .putString(KEY_INERTIA_NOTIFIED, decision.state.notified.name)
+                .putString(KEY_INERTIA_ALERT_LEVEL, decision.state.lastAlertLevel?.name)
+                .putLong(KEY_INERTIA_ALERT_AT, decision.state.lastAlertAt?.toEpochMilli() ?: 0L)
+                .putLong(KEY_INERTIA_VALUE_AT, decision.state.lastValueAt?.toEpochMilli() ?: 0L)
+                .commit()
+        }
+        val alert = decision.alert ?: return
+        val gws = snapshot.kineticEnergyGws ?: return
+        if (_inertiaEnabled.value && canNotify()) {
+            val value = String.format(java.util.Locale.getDefault(), "%,.0f", gws)
+            val title = context.getString(
+                if (alert == InertiaLevel.VERY_LOW) R.string.alert_inertia_very_low_title else R.string.alert_inertia_low_title,
+            )
+            post(
+                INERTIA_NOTIFICATION_ID,
+                title,
+                at?.let { context.getString(R.string.alert_inertia_text_at, value, it.helsinkiClock()) }
+                    ?: context.getString(R.string.alert_inertia_text, value),
+            )
+        }
     }
 
     private fun checkFrequency(snapshot: Snapshot, now: Instant) {
@@ -184,11 +234,17 @@ class GridAlerts(private val context: Context) {
         private const val KEY_FREQ_ARMED = "frequency_armed"
         private const val KEY_FREQ_ALERT_AT = "frequency_alert_at"
         private const val KEY_FREQ_VALUE_AT = "frequency_value_at"
+        private const val KEY_INERTIA_ENABLED = "inertia_enabled"
+        private const val KEY_INERTIA_NOTIFIED = "inertia_notified"
+        private const val KEY_INERTIA_ALERT_LEVEL = "inertia_alert_level"
+        private const val KEY_INERTIA_ALERT_AT = "inertia_alert_at"
+        private const val KEY_INERTIA_VALUE_AT = "inertia_value_at"
         private const val KEY_PERMISSION_ASKED = "permission_asked"
         private const val WORK_NAME = "grid-alerts"
         private const val CHANNEL_ID = "grid_state"
         private const val STATE_NOTIFICATION_ID = 209
         private const val FREQUENCY_NOTIFICATION_ID = 177
+        private const val INERTIA_NOTIFICATION_ID = 260
 
         fun stateName(state: String): Int = when (state) {
             "normal" -> R.string.grid_normal
