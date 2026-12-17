@@ -19,7 +19,6 @@ export interface Border {
   linkMw?: number;
 }
 
-/** Russia (flow 195) is left out: it has carried no power since 2022 (Kauto, 2026-12-17). */
 export const borders: Border[] = [
   { code: 'SE1', nameFi: 'Pohjois-Ruotsi', nameEn: 'Northern Sweden', link: 'AC', flowId: 87, hasCapacity: true, color: '#2E7D32', linkMw: 2000 },
   { code: 'SE3', nameFi: 'Keski-Ruotsi', nameEn: 'Central Sweden', link: 'DC', flowId: 89, hasCapacity: true, color: '#1565C0', linkMw: 1200 },

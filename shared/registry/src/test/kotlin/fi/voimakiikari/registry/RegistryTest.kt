@@ -52,6 +52,6 @@ class RegistryTest {
 
     @Test
     fun tierOneHoldsTheSpecSeries() {
-        assertEquals(setOf(87, 89, 180, 187, 90, 195, 192, 193, 194), Registry.datasets.filter { it.tier == Tier.T1 }.map { it.id }.toSet())
+        assertEquals(setOf(87, 89, 180, 187, 90, 192, 193, 194), Registry.datasets.filter { it.tier == Tier.T1 }.map { it.id }.toSet())
     }
 }

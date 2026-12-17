@@ -37,8 +37,6 @@ object DataFreshness {
      * Revisit if a series keeps showing up as stale while Fingrid's own page shows it is fine.
      */
     private val overrides: Map<Int, FreshnessRule> = mapOf(
-        // Russia flow: no trade since 2022, Fingrid publishes nothing.
-        195 to FreshnessRule(),
         // FCR-N energy prices are published 1–2 h after the quarter hour.
         420 to FreshnessRule(maxAge = Duration.ofHours(4)),
         421 to FreshnessRule(maxAge = Duration.ofHours(4)),

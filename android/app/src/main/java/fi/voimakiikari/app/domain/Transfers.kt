@@ -31,12 +31,6 @@ fun isStale(datasetId: Int, start: Instant?, now: Instant): Boolean {
     return Duration.between(periodEnd, now) > limit
 }
 
-/**
- * Borders the app shows. Russia (flow 195) is left out: it has carried no power since 2022
- * (Kauto, 2026-12-17). The server still collects it.
- */
-val appBorders: List<Border> = Registry.borders.filter { it.code != "RU" }
-
 enum class FlowDirection { EXPORT, IMPORT, NONE }
 
 fun direction(mw: Double?): FlowDirection = when {
@@ -72,7 +66,7 @@ data class BorderState(
 }
 
 fun borderStates(snapshot: Snapshot?, now: Instant): List<BorderState> =
-    appBorders.map { border ->
+    Registry.borders.map { border ->
         val value = snapshot?.borders?.get(border.code)
         val t = parseInstant(value?.t)
         val capT = parseInstant(value?.capT)
@@ -131,7 +125,7 @@ data class ChartSeries(val code: String, val times: LongArray, val values: List<
 
 fun chartSeries(history: History?): List<ChartSeries> {
     if (history == null) return emptyList()
-    return appBorders.mapNotNull { border ->
+    return Registry.borders.mapNotNull { border ->
         val s = history.series["flow.${border.code}"] ?: return@mapNotNull null
         val n = minOf(s.t.size, s.v.size)
         if (n == 0) return@mapNotNull null

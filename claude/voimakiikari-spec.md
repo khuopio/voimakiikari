@@ -69,11 +69,10 @@ The app and server share one static registry of about 35 Fingrid series. The IDs
 | Finland – Estonia | HVDC cables (EstLink 1 and 2) | 180 | Positive = Finland exports | 114, 111 (intraday, real time) |
 | Finland – Norway | 220 kV AC line | 187 | Positive = Finland exports | None found |
 | Åland – Sweden | Cable from Åland to SE3 | 90 | Positive = Åland to Sweden | None found |
-| Finland – Russia | Not in use | 195 | Positive = Finland exports | Not used |
 
-All six flows update every 3 minutes. Fingrid publishes one summed series per border, so the two Fenno-Skan cables and the two EstLink cables each appear as a single value.
+All five flows update every 3 minutes. Fingrid publishes one summed series per border, so the two Fenno-Skan cables and the two EstLink cables each appear as a single value.
 
-The registry stores a sign multiplier per border, so every flow reaches the app as positive = export from Finland. All six published series already use that convention, so every multiplier is currently +1 (for Åland, "export" means Åland to Sweden).
+The registry stores a sign multiplier per border, so every flow reaches the app as positive = export from Finland. All five published series already use that convention, so every multiplier is currently +1 (for Åland, "export" means Åland to Sweden).
 
 **Capacities:** Fingrid stopped publishing official day-ahead capacities when the Nordic flow-based market started on 29 October 2024 (Sweden), and for Estonia after 29 September 2026. The only active Fingrid capacity series are the intraday ones: 44 and 38 (SE1) and 45 and 39 (SE3) are published once a day as 15-minute values and give the capacity left after the day-ahead market; 114 and 111 (EE) are updated after each intraday trade. Decided 5 December 2026: the app uses these intraday capacities wherever it shows border capacity. The ended day-ahead series (26/24, 27/25, 115/112) are not polled.
 
@@ -163,8 +162,7 @@ Snapshot shape, with values from the reference screenshot:
     "SE3": {"link": "DC", "mw": null, "t": null, "exportCapMw": null, "importCapMw": null},
     "EE": {"link": "DC", "mw": null, "t": null, "exportCapMw": null, "importCapMw": null},
     "NO": {"link": "AC", "mw": null, "t": null},
-    "AX_SE": {"link": "AC", "mw": null, "t": null},
-    "RU": {"link": "none", "mw": null, "t": null}
+    "AX_SE": {"link": "AC", "mw": null, "t": null}
   }
 }
 ```
@@ -219,7 +217,7 @@ Polling every series every 3 minutes would need about 11,000 calls a day, so the
 
 | Tier | Series | Interval | Calls per day |
 | --- | --- | --- | --- |
-| 1 | 6 border flows, total production, consumption, net import (9) | 3 min | 4,320 |
+| 1 | 5 border flows, total production, consumption, net import (8) | 3 min | 3,840 |
 | 2 | Other real-time series: production types, state, frequency, emissions, boilers, batteries, surplus (14) | 6 min | 3,360 |
 | 3 | 15-minute series: wind, solar and production forecasts, imbalance prices, kinetic energy, and the two temperatures (8) | 15 min | 768 |
 | 4 | Hourly series: the six intraday capacities and the consumption forecast (7) | 60 min | 168 |
@@ -282,7 +280,7 @@ Checked on 5 December 2026 against each dataset's page on data.fingrid.fi (publi
 | 112 | Day-ahead transmission capacity EE-FI - official | The missing import ID; ended 29.9.2026 |
 | 202 | Industrial cogeneration - real-time data | Correct, active, 3 min |
 | 189 | – | Not found; condensing row removed |
-| 195 | Transmission of electricity between Finland and Russia - real-time data | Positive = Finland to Russia |
+| 195 | Transmission of electricity between Finland and Russia - real-time data | Positive = Finland to Russia. Not polled since December 2026: no flow since 2022 |
 | 44, 38, 45, 39 | Intraday transmission capacity FI-SE1, SE1-FI, FI-SE3, SE3-FI | Active, 15 min, published once a day |
 | 114, 111 | Intraday transmission capacity FI-EE, EE-FI - real time data | Active, 15 min, updated after each intraday trade |
 

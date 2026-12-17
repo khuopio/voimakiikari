@@ -24,7 +24,7 @@ val STATUS_HISTORY_KEYS: List<String>
 
 /** Border flows that cross Finland's own border (the Åland cable does not). */
 val MAINLAND_FLOW_KEYS: List<String>
-    get() = appBorders.filter { it.code != "AX_SE" }.map { "flow.${it.code}" }
+    get() = Registry.borders.filter { it.code != "AX_SE" }.map { "flow.${it.code}" }
 
 private fun metric(key: String, value: Double?, time: Instant?, history: History?, now: Instant): Metric {
     val ds = Registry.dataset(key)
