@@ -35,7 +35,8 @@ object EntsoeUnitSeries {
     val loviisa2 = dataset(900_012, "nuclear.LO2")
     val datasets: List<Dataset> = listOf(loviisa1, loviisa2)
 
-    private val LOVIISA = Regex("""loviisa\D*([12])\b""", RegexOption.IGNORE_CASE)
+    // "Loviisa 1", "LOVIISA_2", or the short "LO1" / "LO 2" (all answers are nuclear units in Finland).
+    private val LOVIISA = Regex("""(?:loviisa\D*|\bLO[\s_-]?)([12])\b""", RegexOption.IGNORE_CASE)
 
     /** The stored series for a unit, matched by the unit name ENTSO-E gives (for example "Loviisa 1"). */
     fun forUnit(name: String): Dataset? = when (LOVIISA.find(name)?.groupValues?.get(1)) {
@@ -54,6 +55,14 @@ class EntsoeUnitClient(
     private val token: String,
     private val area: String = EntsoePriceSource.FINLAND_AREA,
 ) {
+    /**
+     * The reason text of the last Acknowledgement (ENTSO-E's "no data" or error answer), or
+     * a count of what the last data answer held; shown in /health to tell an empty answer
+     * from a parsing problem.
+     */
+    @Volatile var lastNote: String? = null
+        private set
+
     /** Nuclear units' output between [from] and [to]; ENTSO-E answers at most one day per request. */
     suspend fun nuclear(from: Instant, to: Instant): List<UnitPoint> {
         val response = http.get(baseUrl) {
@@ -66,14 +75,21 @@ class EntsoeUnitClient(
             parameter("securityToken", token)
         }
         val body = response.bodyAsText()
-        if (response.status.value !in 200..299) {
-            if (body.contains("Acknowledgement_MarketDocument")) return emptyList()
-            throw IllegalStateException("ENTSO-E answered HTTP ${response.status.value}")
+        if (body.contains("Acknowledgement_MarketDocument")) {
+            lastNote = "HTTP ${response.status.value}: ${ackReason(body)}"
+            return emptyList()
         }
-        return parseA73(body)
+        if (response.status.value !in 200..299) throw IllegalStateException("ENTSO-E answered HTTP ${response.status.value}")
+        val points = parseA73(body)
+        lastNote = "${points.size} points, ${Regex("<TimeSeries>").findAll(body).count()} series"
+        return points
     }
 
     companion object {
+        /** The `<text>` of an Acknowledgement's Reason, for example "No matching data found…". */
+        fun ackReason(xml: String): String =
+            Regex("""<text>([^<]*)</text>""").find(xml)?.groupValues?.get(1)?.trim()?.take(300) ?: "acknowledgement without reason"
+
         /**
          * Parses a GL_MarketDocument with one TimeSeries per unit. The unit is in
          * MktPSRType/PowerSystemResources (mRID = EIC, name). Curve type A03 omits
@@ -118,6 +134,8 @@ class EntsoeUnitPoller(
     private val store: Store,
     private val clock: Clock,
     private val interval: Duration = Duration.ofHours(1),
+    /** What the source said last, for /health. */
+    val note: () -> String? = { null },
 ) {
     private val log = LoggerFactory.getLogger(EntsoeUnitPoller::class.java)
 

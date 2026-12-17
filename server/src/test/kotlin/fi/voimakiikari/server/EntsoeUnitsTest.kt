@@ -23,11 +23,22 @@ class EntsoeUnitsTest {
     }
 
     @Test
+    fun acknowledgementIsNoDataAndKeepsItsReason() = runTest {
+        val engine = MockEngine { respond(resource("entsoe-ack.xml"), HttpStatusCode.OK) }
+        val client = EntsoeUnitClient(HttpClient(engine), "https://web-api.tp.entsoe.eu/api", "tok")
+        assertTrue(client.nuclear(Instant.parse("2026-12-16T00:00:00Z"), Instant.parse("2026-12-17T00:00:00Z")).isEmpty())
+        assertTrue(client.lastNote!!.startsWith("HTTP 200: "), client.lastNote)
+    }
+
+    @Test
     fun matchesLoviisaUnitsByName() {
         assertEquals("nuclear.LO1", EntsoeUnitSeries.forUnit("Loviisa 1")?.key)
         assertEquals("nuclear.LO2", EntsoeUnitSeries.forUnit("LOVIISA 2")?.key)
         assertEquals("nuclear.LO2", EntsoeUnitSeries.forUnit("Loviisa unit 2")?.key)
+        assertEquals("nuclear.LO1", EntsoeUnitSeries.forUnit("LO1")?.key)
+        assertEquals("nuclear.LO2", EntsoeUnitSeries.forUnit("LO_2")?.key)
         assertNull(EntsoeUnitSeries.forUnit("Olkiluoto 1"))
+        assertNull(EntsoeUnitSeries.forUnit("OL1"))
         assertNull(EntsoeUnitSeries.forUnit("Loviisa 12"))
     }
 
