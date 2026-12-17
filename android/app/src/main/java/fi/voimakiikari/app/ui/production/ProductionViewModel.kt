@@ -47,8 +47,12 @@ data class ProductionUiState(
     val series: Map<String, Points> = emptyMap(),
     /** Individual reactors; empty when the server sends none. */
     val reactors: List<ReactorRow> = emptyList(),
+    /** The reactor chart's own range and each reactor's series over it, by reactor code. */
+    val reactorRange: HistoryRange = HistoryRange.H24,
+    val reactorSeries: Map<String, Points> = emptyMap(),
 ) {
     val chartFrom: Instant get() = now.minus(Duration.ofHours(range.hours))
+    val reactorFrom: Instant get() = now.minus(Duration.ofHours(reactorRange.hours))
 }
 
 /**
@@ -61,8 +65,9 @@ class ProductionViewModel(
     private val clock: Clock = Clock.systemUTC(),
 ) : ViewModel() {
 
-    // Reactor series ride along so their 24 h sparklines need no extra request.
-    private val keys = PRODUCTION_HISTORY_KEYS + REACTORS.map { it.seriesKey }
+    private val keys = PRODUCTION_HISTORY_KEYS
+    private val reactorKeys = REACTORS.map { it.seriesKey }
+    private val reactorRange = MutableStateFlow(HistoryRange.H24)
     private val poller = SnapshotPoller(repository, clock)
     private val range = MutableStateFlow(HistoryRange.H24)
 
@@ -83,7 +88,30 @@ class ProductionViewModel(
         }
     }
 
-    private val status = combine(poller.offline, poller.refreshing, range) { off, busy, r -> Triple(off, busy, r) }
+    /** The reactor chart's history for its own range, refreshed every 3 minutes while shown. */
+    private val reactorHistory: Flow<Pair<HistoryRange, Cached<History>?>> = reactorRange.flatMapLatest { r ->
+        channelFlow {
+            launch {
+                while (true) {
+                    repository.refreshHistory(reactorKeys, r)
+                    delay(HISTORY_REFRESH_MILLIS)
+                }
+            }
+            repository.history(reactorKeys, r).collect { send(r to it) }
+        }
+    }
+
+    private val status = combine(poller.offline, poller.refreshing, range, reactorHistory) { off, busy, r, reactors ->
+        Status(off, busy, r, reactors.first, reactors.second?.value)
+    }
+
+    private data class Status(
+        val offline: Boolean,
+        val refreshing: Boolean,
+        val range: HistoryRange,
+        val reactorRange: HistoryRange,
+        val reactorHistory: History?,
+    )
 
     val uiState: StateFlow<ProductionUiState> = combine(
         repository.snapshot,
@@ -91,7 +119,7 @@ class ProductionViewModel(
         history24h,
         chartHistory,
         status,
-    ) { snapshot, now, h24, chart, (offline, refreshing, r) ->
+    ) { snapshot, now, h24, chart, (offline, refreshing, r, rr, reactorHistory) ->
         val chartData = if (r == HistoryRange.H24) h24?.value else chart?.value
         ProductionUiState(
             now = now,
@@ -105,12 +133,18 @@ class ProductionViewModel(
             // Largest steady sources at the bottom, in registry order.
             stacked = stack(chartData, PRODUCTION_HISTORY_KEYS, now.epochSecond - r.hours * 3600),
             series = PRODUCTION_HISTORY_KEYS.associateWith { chartData.points(it).since(now.epochSecond - r.hours * 3600) },
-            reactors = reactorRows(snapshot?.value, h24?.value, now),
+            reactors = reactorRows(snapshot?.value, reactorHistory, now),
+            reactorRange = rr,
+            reactorSeries = REACTORS.associate { it.code to reactorHistory.points(it.seriesKey).since(now.epochSecond - rr.hours * 3600) },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProductionUiState(now = clock.instant()))
 
     fun selectRange(newRange: HistoryRange) {
         range.value = newRange
+    }
+
+    fun selectReactorRange(newRange: HistoryRange) {
+        reactorRange.value = newRange
     }
 
     fun retry() {

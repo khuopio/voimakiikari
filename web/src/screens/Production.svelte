@@ -7,14 +7,14 @@
   import { pollWhileVisible } from '../lib/poll';
   import { productionTypes } from '../lib/registry';
   import { productionSummary, reactorRows, reactors, stack } from '../lib/production';
+  import { between, points } from '../lib/series';
   import DataHeader from '../components/DataHeader.svelte';
   import RangeChips from '../components/RangeChips.svelte';
   import Sparkline from '../components/Sparkline.svelte';
   import TimeChart, { type ChartLine } from '../components/TimeChart.svelte';
 
-  // Reactor series ride along so their 24 h sparklines need no extra request.
-  const KEYS = [...productionTypes.map((p) => p.series), ...reactors.map((r) => r.series)];
-  const NUCLEAR_COLOR = productionTypes.find((p) => p.key === 'nuclear')?.color ?? '#F9A825';
+  const KEYS = productionTypes.map((p) => p.series);
+  const REACTOR_KEYS = reactors.map((r) => r.series);
   const HOURS: Record<HistoryRange, number> = { '6h': 6, '24h': 24, '7d': 168 };
 
   let history24h = $state<History | null>(null);
@@ -37,6 +37,22 @@
     return pollWhileVisible(() => load(r), 3 * 60_000);
   });
 
+  // The reactor chart has its own range.
+  let reactorRange = $state<HistoryRange>('24h');
+  let reactorHistory = $state<History | null>(null);
+  async function loadReactors(r: HistoryRange) {
+    try {
+      const h = await fetchHistory(REACTOR_KEYS, r, 'production');
+      if (r === reactorRange) reactorHistory = h;
+    } catch {
+      // Keep what is shown.
+    }
+  }
+  $effect(() => {
+    const r = reactorRange;
+    return pollWhileVisible(() => loadReactors(r), 3 * 60_000);
+  });
+
   const summary = $derived(productionSummary(live.snapshot, history24h, live.now));
   const nowS = $derived(Math.floor(live.now.getTime() / 1000));
   const from = $derived(nowS - HOURS[range] * 3600);
@@ -52,7 +68,14 @@
     })),
   );
   const byKey = $derived(new Map(summary.rows.map((r) => [r.type.key, r])));
-  const reactorList = $derived(reactorRows(live.snapshot, history24h, live.now));
+  const reactorList = $derived(reactorRows(live.snapshot, reactorHistory, live.now));
+  const reactorFrom = $derived(nowS - HOURS[reactorRange] * 3600);
+  const reactorLines = $derived(
+    reactorList.map((r): ChartLine => {
+      const p = between(points(reactorHistory, r.reactor.series), reactorFrom, nowS);
+      return { key: r.reactor.code, label: localName(r.reactor), color: r.reactor.color, t: p.t, v: p.v };
+    }),
+  );
   const anyStale = $derived(summary.rows.some((r) => r.stale) || reactorList.some((r) => r.stale));
 </script>
 
@@ -100,23 +123,6 @@
       </article>
     {/each}
 
-    {#if reactorList.length > 0}
-      <article class="card reactors">
-        <h3>{t('reactorsTitle')}</h3>
-        {#each reactorList as r (r.reactor.code)}
-          <div class="reactor">
-            <span class="label">{localName(r.reactor)}</span>
-            <span class="muted small">{r.time ? t('asOf', formatTime(r.time, i18n.lang, live.now)) : ''}</span>
-            <span class="reactor-mw" class:stale={r.stale}>{r.mw == null ? '–' : t('mw', formatMw(r.mw, i18n.lang))}</span>
-            <Sparkline points={r.sparkline} color={NUCLEAR_COLOR} width={72} height={24} />
-          </div>
-        {/each}
-        <p class="muted small">
-          {t('reactorsNote')}
-          {#if reactorList.some((r) => r.reactor.code.startsWith('LO'))}{t('reactorsNoteLoviisa')}{/if}
-        </p>
-      </article>
-    {/if}
   </section>
 
   <section class="card mix">
@@ -137,6 +143,30 @@
     </div>
   </section>
 </div>
+
+{#if reactorList.length > 0}
+  <section class="card reactors">
+    <div class="head">
+      <h3>{t('reactorsTitle')}</h3>
+      <RangeChips bind:range={reactorRange} label={t('reactorsTitle')} />
+    </div>
+    <TimeChart lines={reactorLines} from={reactorFrom} to={nowS} yMin={0} toggle height={280} />
+    <div class="reactor-list">
+      {#each reactorList as r (r.reactor.code)}
+        <div class="reactor">
+          <span class="dot" style:background={r.reactor.color}></span>
+          <span class="label">{localName(r.reactor)}</span>
+          <span class="muted small">{r.time ? t('asOf', formatTime(r.time, i18n.lang, live.now)) : ''}</span>
+          <span class="reactor-mw" class:stale={r.stale}>{r.mw == null ? '–' : t('mw', formatMw(r.mw, i18n.lang))}</span>
+        </div>
+      {/each}
+    </div>
+    <p class="muted small">
+      {t('reactorsNote')}
+      {#if reactorList.some((r) => r.reactor.code.startsWith('LO'))}{t('reactorsNoteLoviisa')}{/if}
+    </p>
+  </section>
+{/if}
 
 <p class="muted small note">{t('solarEstimateNote')}</p>
 {#if anyStale}
@@ -163,8 +193,10 @@
   .mix-row { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
   .label { flex: 1; }
   .note { margin-top: 16px; }
-  .reactors { padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
-  .reactors p { margin: 4px 0 0; }
+  .reactors { margin-top: 16px; }
+  .reactors p { margin: 8px 0 0; }
+  .reactor-list { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 24px; }
+  .reactor > * { white-space: nowrap; }
   .reactor { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
   .reactor-mw { font-weight: 700; min-width: 5.5em; text-align: right; }
   @media (max-width: 800px) {

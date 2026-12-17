@@ -118,16 +118,18 @@ export interface Reactor {
   series: string;
   nameFi: string;
   nameEn: string;
+  /** Line colour in the reactor chart. */
+  color: string;
   periodMin: number;
   pollMin: number;
 }
 
 export const reactors: Reactor[] = [
-  { code: 'OL1', series: 'nuclear.OL1', nameFi: 'Olkiluoto 1', nameEn: 'Olkiluoto 1', periodMin: 1, pollMin: 5 },
-  { code: 'OL2', series: 'nuclear.OL2', nameFi: 'Olkiluoto 2', nameEn: 'Olkiluoto 2', periodMin: 1, pollMin: 5 },
-  { code: 'OL3', series: 'nuclear.OL3', nameFi: 'Olkiluoto 3', nameEn: 'Olkiluoto 3', periodMin: 1, pollMin: 5 },
-  { code: 'LO1', series: 'nuclear.LO1', nameFi: 'Loviisa 1', nameEn: 'Loviisa 1', periodMin: 60, pollMin: 60 },
-  { code: 'LO2', series: 'nuclear.LO2', nameFi: 'Loviisa 2', nameEn: 'Loviisa 2', periodMin: 60, pollMin: 60 },
+  { code: 'OL1', series: 'nuclear.OL1', nameFi: 'Olkiluoto 1', nameEn: 'Olkiluoto 1', color: '#F9A825', periodMin: 1, pollMin: 5 },
+  { code: 'OL2', series: 'nuclear.OL2', nameFi: 'Olkiluoto 2', nameEn: 'Olkiluoto 2', color: '#EF6C00', periodMin: 1, pollMin: 5 },
+  { code: 'OL3', series: 'nuclear.OL3', nameFi: 'Olkiluoto 3', nameEn: 'Olkiluoto 3', color: '#C62828', periodMin: 1, pollMin: 5 },
+  { code: 'LO1', series: 'nuclear.LO1', nameFi: 'Loviisa 1', nameEn: 'Loviisa 1', color: '#1E88E5', periodMin: 60, pollMin: 60 },
+  { code: 'LO2', series: 'nuclear.LO2', nameFi: 'Loviisa 2', nameEn: 'Loviisa 2', color: '#6A1B9A', periodMin: 60, pollMin: 60 },
 ];
 
 export interface ReactorRow {

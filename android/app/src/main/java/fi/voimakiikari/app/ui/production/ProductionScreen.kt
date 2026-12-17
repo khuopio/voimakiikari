@@ -43,7 +43,7 @@ import fi.voimakiikari.app.R
 import fi.voimakiikari.app.VoimakiikariApp
 import fi.voimakiikari.app.data.HistoryRange
 import fi.voimakiikari.app.domain.ProductionRow
-import fi.voimakiikari.app.domain.ReactorRow
+import fi.voimakiikari.app.domain.Points
 import fi.voimakiikari.app.domain.seriesKey
 import fi.voimakiikari.app.ui.common.DataHeader
 import fi.voimakiikari.app.ui.common.TitleWithTip
@@ -54,11 +54,14 @@ import fi.voimakiikari.app.ui.common.Sparkline
 import fi.voimakiikari.app.ui.common.changeText
 import fi.voimakiikari.app.ui.common.currentLocale
 import fi.voimakiikari.app.ui.common.formatMw
+import fi.voimakiikari.app.ui.common.ChartLine
+import fi.voimakiikari.app.ui.common.ValueChart
 import fi.voimakiikari.app.ui.common.helsinkiClock
 import fi.voimakiikari.app.ui.common.staleAware
 import fi.voimakiikari.app.ui.transfers.parseBorderColor
 import fi.voimakiikari.registry.ProductionType
 import fi.voimakiikari.registry.Registry
+import java.text.NumberFormat
 
 val ProductionViewModelFactory = viewModelFactory {
     initializer { ProductionViewModel((this[APPLICATION_KEY] as VoimakiikariApp).repository) }
@@ -102,7 +105,7 @@ fun ProductionScreen(
             )
             SummaryCard(state, compact = true)
             MixCard(state, colors, viewModel::selectRange, compact = true, onOpenType = { detailKey = it })
-            if (state.reactors.isNotEmpty()) ReactorsCard(state.reactors, colors["prod.nuclear"] ?: Color.Gray, compact = true)
+            if (state.reactors.isNotEmpty()) ReactorsCard(state, viewModel::selectReactorRange, compact = true)
             SourceFooter(Modifier.padding(top = 0.dp))
         }
         return
@@ -125,10 +128,10 @@ fun ProductionScreen(
         }
         item { SummaryCard(state) }
         items(state.summary.rows, key = { it.type.key }) { row -> ProductionRowCard(row) { detailKey = row.type.key } }
-        if (state.reactors.isNotEmpty()) {
-            item { ReactorsCard(state.reactors, colors["prod.nuclear"] ?: Color.Gray) }
-        }
         item { MixCard(state, colors, viewModel::selectRange) }
+        if (state.reactors.isNotEmpty()) {
+            item { ReactorsCard(state, viewModel::selectReactorRange) }
+        }
         item {
             Text(
                 stringResource(R.string.solar_estimate_note),
@@ -220,18 +223,49 @@ private fun ProductionRowCard(row: ProductionRow, onOpen: () -> Unit) {
     }
 }
 
-/** Each reactor's output and time, with a 24 h sparkline; the note names the two sources. */
+/**
+ * The reactors on one line chart with its own range, then each reactor's latest output and its
+ * time; the note names the sources.
+ */
 @Composable
-private fun ReactorsCard(rows: List<ReactorRow>, color: Color, compact: Boolean = false) {
+private fun ReactorsCard(state: ProductionUiState, onRange: (HistoryRange) -> Unit, compact: Boolean = false) {
+    val rows = state.reactors
+    val mwTemplate = stringResource(R.string.mw_value, "%s")
+    val nf = NumberFormat.getIntegerInstance(currentLocale())
     Card(Modifier.fillMaxWidth()) {
         Column(
-            Modifier.padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 12.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
         ) {
             Text(stringResource(R.string.reactors_title), style = MaterialTheme.typography.titleMedium)
+            RangeChips(state.reactorRange, onRange)
+            val lines = rows.map { row ->
+                ChartLine(
+                    state.reactorSeries[row.reactor.code] ?: Points.EMPTY,
+                    parseBorderColor(row.reactor.color),
+                    label = row.reactor.name,
+                )
+            }
+            if (lines.all { it.points.size == 0 }) {
+                Text(stringResource(R.string.history_empty), Modifier.padding(vertical = 24.dp))
+            } else {
+                ValueChart(
+                    lines = lines,
+                    from = state.reactorFrom,
+                    to = state.now,
+                    format = { mwTemplate.replace("%s", nf.format(Math.round(it))) },
+                    height = if (compact) 160.dp else 240.dp,
+                    yMin = 0.0,
+                )
+            }
             for (row in rows) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(row.reactor.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Box(Modifier.size(10.dp).clip(CircleShape).background(parseBorderColor(row.reactor.color)))
+                    Text(
+                        row.reactor.name,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(start = 8.dp).weight(1f),
+                    )
                     row.time?.let {
                         Text(
                             stringResource(R.string.reactor_time, it.helsinkiClock()),
@@ -246,7 +280,6 @@ private fun ReactorsCard(rows: List<ReactorRow>, color: Color, compact: Boolean 
                         fontWeight = FontWeight.SemiBold,
                         color = staleAware(row.stale),
                     )
-                    if (!compact) Sparkline(row.sparkline, color, Modifier.padding(start = 8.dp).width(64.dp).height(24.dp))
                 }
             }
             if (!compact) {
