@@ -194,6 +194,7 @@ internal suspend fun ServerState.healthJson(): JsonObject {
             put("enabled", units != null)
             put("lastSuccess", units?.lastSuccess?.toString())
             put("lastError", units?.lastError)
+            put("note", units?.note?.invoke())
             putJsonArray("unitsSeen") { units?.unitsSeen?.forEach { add(it) } }
         }
         // Kept at the top level for anything that already reads it.

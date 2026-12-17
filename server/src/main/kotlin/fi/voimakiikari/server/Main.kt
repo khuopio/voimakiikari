@@ -54,7 +54,7 @@ fun main() {
 
     val units = config.entsoeApiKey?.let { key ->
         val client = EntsoeUnitClient(http, config.entsoeBaseUrl, key)
-        EntsoeUnitPoller(client::nuclear, store, clock)
+        EntsoeUnitPoller(client::nuclear, store, clock, note = { client.lastNote })
     }
     units?.let { scope.launch { it.run() } }
 
