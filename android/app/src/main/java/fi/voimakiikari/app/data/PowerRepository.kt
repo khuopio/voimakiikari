@@ -74,7 +74,7 @@ class PowerRepository(
         private fun historyKey(keys: List<String>, range: HistoryRange) =
             "history.${keys.joinToString(",")}.${range.param}"
 
-        /** Registry keys of the six border flows, as `/history` expects them. */
+        /** Registry keys of the border flows the app shows, as `/history` expects them. */
         val BORDER_KEYS: List<String> = Registry.borders.map { "flow.${it.code}" }
     }
 }

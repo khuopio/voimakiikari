@@ -78,7 +78,6 @@ object Registry {
         Dataset(180, "flow.EE", "MW", 3, Category.BORDER_FLOW, Tier.T1),
         Dataset(187, "flow.NO", "MW", 3, Category.BORDER_FLOW, Tier.T1),
         Dataset(90, "flow.AX_SE", "MW", 3, Category.BORDER_FLOW, Tier.T1),
-        Dataset(195, "flow.RU", "MW", 3, Category.BORDER_FLOW, Tier.T1),
         Dataset(192, "sys.production", "MW", 3, Category.SYSTEM, Tier.T1),
         Dataset(193, "sys.consumption", "MW", 3, Category.SYSTEM, Tier.T1),
         Dataset(194, "sys.netImport", "MW", 3, Category.SYSTEM, Tier.T1),
@@ -140,7 +139,6 @@ object Registry {
         Border("NO", "Norja", "Norway", LinkType.AC, 187, +1, null, null, "#C62828"),
         // Open question in the spec: whether the Åland cable is AC or DC.
         Border("AX_SE", "Ahvenanmaa–Ruotsi", "Åland–Sweden", LinkType.AC, 90, +1, null, null, "#00838F"),
-        Border("RU", "Venäjä", "Russia", LinkType.NONE, 195, +1, null, null, "#757575"),
     )
 
     val productionTypes: List<ProductionType> = listOf(

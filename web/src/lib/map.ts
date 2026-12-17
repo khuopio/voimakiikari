@@ -59,5 +59,3 @@ export const linkGeography: Record<string, LinkGeo> = {
   NO: { from: [27.5, 68.7], to: [28.6, 69.95], label: [24.4, 69.8] },
 };
 
-/** Russia has carried no power since 2022; it stays in the history chart only. */
-export const hiddenOnMap = new Set(['RU']);

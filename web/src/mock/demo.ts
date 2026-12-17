@@ -31,7 +31,7 @@ function production(key: string, t: number): number {
 }
 
 const PRODUCTION_KEYS = ['prod.nuclear', 'prod.wind', 'prod.hydro', 'prod.districtHeating', 'prod.industrial', 'prod.reserveAndSmall', 'prod.peakLoad', 'fc.solar'];
-const MAINLAND = ['flow.SE1', 'flow.SE3', 'flow.EE', 'flow.NO', 'flow.RU'];
+const MAINLAND = ['flow.SE1', 'flow.SE3', 'flow.EE', 'flow.NO'];
 
 function totalProduction(t: number): number {
   return PRODUCTION_KEYS.reduce((sum, k) => sum + production(k, t), 0);
@@ -102,7 +102,6 @@ function flow(key: string, t: number): number {
     case 'flow.EE': return 650 + 350 * Math.sin(h / 6 + 2) + 60 * Math.sin(h / 1.1);
     case 'flow.NO': return 20 + 40 * Math.sin(h / 4);
     case 'flow.AX_SE': return -40 + 30 * Math.sin(h / 3);
-    case 'flow.RU': return 0;
     default: return 0;
   }
 }
@@ -180,7 +179,6 @@ export function demoSnapshot(now: Date): Snapshot {
       EE: border('EE', 'DC', [1016, 1016]),
       NO: border('NO', 'AC'),
       AX_SE: border('AX_SE', 'AC'),
-      RU: border('RU', 'none'),
     },
     source: 'Fingrid (CC BY 4.0)',
     serverStatus: { status: 'ok', fingrid: { state: 'ok', staleDatasets: 0 }, entsoe: { state: 'not_configured' } },

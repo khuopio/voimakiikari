@@ -69,5 +69,4 @@ val LinkGeography: Map<String, LinkGeo> = mapOf(
     // 220 kV line Ivalo to Varangerbotn.
     "NO" to LinkGeo(from = 27.5 to 68.7, to = 28.6 to 69.95, label = 24.4 to 69.8),
     // Back-to-back DC station at Vyborg, not in use.
-    "RU" to LinkGeo(from = 28.3 to 60.75, to = 29.6 to 60.85, label = 31.0 to 61.7),
 )

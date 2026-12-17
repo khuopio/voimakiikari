@@ -2,7 +2,7 @@
   import mapUrl from '../../../android/app/src/main/assets/map_base.txt?url';
   import { i18n, t, borderName } from '../lib/i18n.svelte';
   import { formatMw } from '../lib/format';
-  import { hiddenOnMap, linkGeography, MAP_H, MAP_W, parseMap, px, py, shapePath, type LinkGeo } from '../lib/map';
+  import { linkGeography, MAP_H, MAP_W, parseMap, px, py, shapePath, type LinkGeo } from '../lib/map';
   import type { BorderState } from '../lib/transfers';
 
   let { states }: { states: BorderState[] } = $props();
@@ -14,7 +14,7 @@
       .then((text) => (shapes = parseMap(text).map((s) => ({ kind: s.kind, d: shapePath(s) }))));
   });
 
-  const shown = $derived(states.filter((s) => !hiddenOnMap.has(s.border.code) && linkGeography[s.border.code]));
+  const shown = $derived(states.filter((s) => linkGeography[s.border.code]));
 
   /** Geometry of one link in viewBox units: shaft, arrow head and leader line. */
   function link(state: BorderState, geo: LinkGeo) {

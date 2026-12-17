@@ -59,7 +59,7 @@ class ApplicationTest {
         assertEquals("true", solar["estimate"]!!.jsonPrimitive.content)
 
         val borders = s["borders"]!!.jsonObject
-        assertEquals(listOf("SE1", "SE3", "EE", "NO", "AX_SE", "RU"), borders.keys.toList())
+        assertEquals(listOf("SE1", "SE3", "EE", "NO", "AX_SE"), borders.keys.toList())
         val se1 = borders["SE1"]!!.jsonObject
         assertEquals("AC", se1["link"]!!.jsonPrimitive.content)
         assertEquals(-812.0, se1["mw"]!!.jsonPrimitive.double)
@@ -67,7 +67,6 @@ class ApplicationTest {
         assertEquals(1200.0, se1["importCapMw"]!!.jsonPrimitive.double)
         assertEquals(JsonNull, borders["SE3"]!!.jsonObject["mw"], "missing values are explicit nulls")
         assertFalse("exportCapMw" in borders["NO"]!!.jsonObject, "borders without capacity series have no capacity fields")
-        assertEquals("none", borders["RU"]!!.jsonObject["link"]!!.jsonPrimitive.content)
         assertEquals(48.2, s["prices"]!!.jsonObject["dayAheadEurMwh"]!!.jsonPrimitive.double)
 
         val units = s["nuclearUnits"]!!.jsonObject

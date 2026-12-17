@@ -13,7 +13,6 @@ const snapshot: Snapshot = {
     SE3: { link: 'DC', mw: 400, t: '2026-12-12T10:24:00Z' },
     EE: { link: 'DC', mw: 300, t: '2026-12-12T09:00:00Z' },
     AX_SE: { link: 'AC', mw: -50, t: '2026-12-12T10:24:00Z' },
-    RU: { link: 'none', mw: 0, t: '2026-12-12T10:24:00Z' },
   },
 };
 
@@ -34,7 +33,7 @@ describe('transfers', () => {
 
   it('builds one state per registry border', () => {
     const states = borderStates(snapshot, now);
-    expect(states.map((s) => s.border.code)).toEqual(['SE1', 'SE3', 'EE', 'NO', 'AX_SE', 'RU']);
+    expect(states.map((s) => s.border.code)).toEqual(['SE1', 'SE3', 'EE', 'NO', 'AX_SE']);
     const ee = states.find((s) => s.border.code === 'EE')!;
     expect(ee.stale).toBe(true);
     const no = states.find((s) => s.border.code === 'NO')!;
@@ -59,14 +58,14 @@ describe('transfers', () => {
   });
 
   it('finds borders that were quiet all day', () => {
-    const states = borderStates(snapshot, now);
+    const states = borderStates({ borders: { ...snapshot.borders, NO: { link: 'AC', mw: 0, t: '2026-12-12T10:24:00Z' } } }, now);
     const quiet = quietBorders(states, {
       series: {
-        'flow.RU': { t: [1, 2, 3], v: [0, 0, null] },
+        'flow.NO': { t: [1, 2, 3], v: [0, 0, null] },
         'flow.SE3': { t: [1, 2], v: [0, 400] },
       },
     });
-    expect([...quiet]).toEqual(['RU']);
+    expect([...quiet]).toEqual(['NO']);
     expect(quietBorders(states, null).size).toBe(0);
   });
 });

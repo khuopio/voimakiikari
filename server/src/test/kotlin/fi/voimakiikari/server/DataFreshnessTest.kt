@@ -41,7 +41,6 @@ class DataFreshnessTest {
     fun defaultLimitsFollowTierAndPeriod() {
         assertEquals(Duration.ofMinutes(39), DataFreshness.rule(ds(87)).maxAge, "3-min series polled every 3 min")
         assertEquals(Duration.ofMinutes(75), DataFreshness.rule(ds(260)).maxAge, "15-min series polled every 15 min")
-        assertTrue(DataFreshness.rule(ds(195)).exempt, "Russia flow publishes nothing")
     }
 
     @Test
@@ -73,7 +72,6 @@ class DataFreshnessTest {
         assertFalse(260 in poller.staleData(), "not fetched yet")
         runUntil(start.plus(Duration.ofMinutes(5)))
         assertTrue(260 in poller.staleData())
-        assertFalse(195 in poller.staleData(), "exempt")
     }
 
     @Test

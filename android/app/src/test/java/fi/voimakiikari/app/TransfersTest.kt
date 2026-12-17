@@ -37,8 +37,7 @@ class TransfersTest {
             "SE3": {"link": "DC", "mw": -1000.0, "t": "2026-12-05T10:45:00Z", "exportCapMw": null, "importCapMw": null, "capT": null},
             "EE": {"link": "DC", "mw": 1044.0, "t": "2026-12-05T10:15:00Z", "exportCapMw": 1016.0, "importCapMw": 1016.0, "capT": "2026-12-05T10:45:00Z"},
             "NO": {"link": "AC", "mw": 0.0, "t": "2026-12-05T10:45:00Z"},
-            "AX_SE": {"link": "AC", "mw": 50.0, "t": "2026-12-05T10:45:00Z"},
-            "RU": {"link": "none", "mw": null, "t": null}
+            "AX_SE": {"link": "AC", "mw": 50.0, "t": "2026-12-05T10:45:00Z"}
           },
           "prices": {"dayAheadEurMwh": null, "dayAheadT": null, "imbalance420": {"eurMwh": null, "t": null}},
           "source": "Fingrid (CC BY 4.0), ENTSO-E"
@@ -52,7 +51,7 @@ class TransfersTest {
         assertEquals(11084.0, snapshot.consumptionMw!!, 0.0)
         assertEquals(-812.0, snapshot.borders.getValue("SE1").mw!!, 0.0)
         assertTrue(snapshot.production.getValue("solar").estimate)
-        assertNull(snapshot.borders.getValue("RU").mw)
+        assertNull(snapshot.borders.getValue("SE3").exportCapMw)
     }
 
     @Test
@@ -66,7 +65,7 @@ class TransfersTest {
     @Test
     fun borderStatesFollowRegistryOrderAndSign() {
         val states = borderStates(snapshot, now)
-        assertEquals(listOf("SE1", "SE3", "EE", "NO", "AX_SE", "RU"), states.map { it.border.code })
+        assertEquals(listOf("SE1", "SE3", "EE", "NO", "AX_SE"), states.map { it.border.code })
         val byCode = states.associateBy { it.border.code }
         assertEquals(FlowDirection.IMPORT, byCode.getValue("SE1").direction)
         assertEquals(FlowDirection.EXPORT, byCode.getValue("EE").direction)
@@ -103,11 +102,10 @@ class TransfersTest {
         val history = History(
             series = mapOf(
                 "flow.NO" to HistorySeries(t = listOf(1L, 2L), v = listOf(0.0, 0.0)),
-                "flow.RU" to HistorySeries(t = listOf(1L, 2L), v = listOf(0.0, null)),
                 "flow.SE1" to HistorySeries(t = listOf(1L, 2L), v = listOf(0.0, -800.0)),
             ),
         )
-        assertEquals(setOf("NO", "RU"), quietBorders(states, history))
+        assertEquals(setOf("NO"), quietBorders(states, history))
         assertTrue(quietBorders(states, null).isEmpty())
     }
 
