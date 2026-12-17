@@ -1,7 +1,7 @@
 # Caddy with the web app's static files. Build from the repository root, because the map
 # outline comes from android/app/src/main/assets:
 #   docker build -f web/Dockerfile -t voimakiikari-caddy .
-FROM node:22-slim AS build
+FROM node:25-slim AS build
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
