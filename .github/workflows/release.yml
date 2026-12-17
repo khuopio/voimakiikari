@@ -1,17 +1,23 @@
 name: Android release
 
-# Push a tag such as v0.2.0-beta.1, or run this workflow by hand with a tag (works from a phone),
-# to build a signed APK and publish it as a GitHub release. Beta tags become pre-releases.
-# Run by hand with an empty tag to only check the signing secrets. See android/RELEASING.md.
+# Push a tag such as v0.2.0-beta.1, or run this workflow by hand (works from a phone), to build a
+# signed APK and publish it as a GitHub release. Beta tags become pre-releases. Run by hand with an
+# empty tag box to release the next beta number after the newest tag. Tick "Only check the signing
+# secrets" to check the secrets without releasing. See android/RELEASING.md.
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to create on the chosen branch, e.g. v0.1.0-beta.2. Leave empty to only check the signing secrets."
+        description: "Release tag, e.g. v0.2.0-beta.1. Leave empty for the next beta number after the newest tag."
         required: false
         default: ""
+      check_only:
+        description: "Only check the signing secrets (no release)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -22,7 +28,7 @@ concurrency:
 
 jobs:
   check-signing:
-    if: github.event_name == 'workflow_dispatch' && inputs.tag == ''
+    if: github.event_name == 'workflow_dispatch' && inputs.check_only
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -44,13 +50,25 @@ jobs:
           rm -f "$RUNNER_TEMP/release.jks"
 
   release:
-    if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && inputs.tag != '')
+    if: startsWith(github.ref, 'refs/tags/') || (github.event_name == 'workflow_dispatch' && !inputs.check_only)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
+      - name: Choose tag
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="$(echo "$INPUT_TAG" | tr -d '[:space:]')"
+            if [ -z "$TAG" ]; then
+              TAG="$(git ls-remote --tags origin | awk '{print $2}' | .github/scripts/next-beta-tag.sh)"
+              echo "::notice::No tag given; releasing the next beta, $TAG"
+            fi
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
       - name: Version from tag
         id: version
         run: |
