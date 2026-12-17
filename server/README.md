@@ -31,6 +31,8 @@ Tests use hand-written responses in the real formats (`src/test/resources`) and 
 | `BACKUP_KEEP` | `2` | Snapshots to keep |
 | `HISTORY_PER_MINUTE` | `120` | `/history` requests allowed per client IP per minute (then 429) |
 | `FINGRID_BASE_URL`, `ENTSOE_BASE_URL` | the public APIs | For tests against a fake |
+| `TVO_ENABLED` | `true` | Poll Olkiluoto unit output from tvo.fi (see below); `false` turns it off |
+| `TVO_POLL_MINUTES` | `5` | Minutes between tvo.fi requests, at least 2 |
 
 ## Polling
 
@@ -73,11 +75,15 @@ The spec's snapshot, plus the fields the screens need. Missing values are `null`
 
 Border flows are positive = export from Finland (the registry's sign is applied). Capacities are the intraday series for the 15-minute period containing now. `gridState` is `normal`, `endangered`, `disturbance`, `blackout` or `restoring` (dataset 209 codes 1–5). Cached for 10 s and sent with `Cache-Control: max-age=15`.
 
+### Olkiluoto units (tvo.fi)
+
+Besides Fingrid, the server reads the output of Olkiluoto units 1–3 from the endpoint behind the production figures on tvo.fi (`POST https://www.tvo.fi/api/jaettu/blocks/haesahkontuotanto.srv`). It is undocumented and not an open-data service, so it is polled once every 5 minutes (288 requests a day), with a `Voimakiikari cache server` User-Agent, and can be turned off with `TVO_ENABLED=false`. The answer's `ol1`, `ol2` and `ol3` values (MW) are stored at the fetch minute as `nuclear.OL1`, `nuclear.OL2` and `nuclear.OL3` (internal ids 900001–900003, which Fingrid does not use), with the same retention as Fingrid samples. They are served only by `/history`, not by `/snapshot`. `/health` shows `tvo.lastSuccess`, `tvo.lastError` and the last values; a TVO failure never makes the server `degraded`.
+
 ### `GET /history`
 
 | Parameter | Example | Meaning |
 | --- | --- | --- |
-| `series` | `flow.SE1,flow.SE3` or `87,89` | Registry keys or Fingrid IDs, at most 40. `price.dayAhead` is the ENTSO-E price. |
+| `series` | `flow.SE1,flow.SE3` or `87,89` | Registry keys or Fingrid IDs, at most 40. `price.dayAhead` is the ENTSO-E price; `nuclear.OL1`…`nuclear.OL3` are the Olkiluoto units. |
 | `range` | `6h`, `24h` (default), `48h`, `7d`, `30d` | Back from now; forecasts also include the next 48 h |
 | `from`, `to` | ISO-8601 instants | Instead of `range`, at most 32 days |
 | `resolution` | `auto` (default), `full`, `15m` | `auto` is full within 48 h and 15-minute averages beyond |
