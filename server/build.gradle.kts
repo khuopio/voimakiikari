@@ -28,8 +28,8 @@ dependencies {
     implementation("io.ktor:ktor-client-cio:$ktorVersion")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-    implementation("org.xerial:sqlite-jdbc:3.54.1.0")
-    implementation("ch.qos.logback:logback-classic:1.5.38")
+    implementation("org.xerial:sqlite-jdbc:3.55.0.0")
+    implementation("ch.qos.logback:logback-classic:1.6.8")
 
     testImplementation(kotlin("test"))
     testImplementation("io.ktor:ktor-server-test-host:$ktorVersion")
