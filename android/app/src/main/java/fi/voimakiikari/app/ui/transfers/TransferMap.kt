@@ -86,12 +86,9 @@ private fun mapColors(): MapColors {
  * cables dashed, and missing or stale values grey. A value chip per border sits in the
  * neighbouring country or sea, joined to its link by a thin leader line.
  */
-/** Borders left off the map. Russia has carried no power since 2022; it stays in the history chart. */
-private val HiddenOnMap = setOf("RU")
-
 @Composable
 fun TransferMap(allBorders: List<BorderState>, modifier: Modifier = Modifier) {
-    val borders = allBorders.filter { it.border.code !in HiddenOnMap }
+    val borders = allBorders
     val context = LocalContext.current
     val shapes = remember { MapBase.load(context) }
     val colors = mapColors()

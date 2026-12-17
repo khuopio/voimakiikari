@@ -66,7 +66,7 @@ class TransfersTest {
     @Test
     fun borderStatesFollowRegistryOrderAndSign() {
         val states = borderStates(snapshot, now)
-        assertEquals(listOf("SE1", "SE3", "EE", "NO", "AX_SE", "RU"), states.map { it.border.code })
+        assertEquals(listOf("SE1", "SE3", "EE", "NO", "AX_SE"), states.map { it.border.code })
         val byCode = states.associateBy { it.border.code }
         assertEquals(FlowDirection.IMPORT, byCode.getValue("SE1").direction)
         assertEquals(FlowDirection.EXPORT, byCode.getValue("EE").direction)
@@ -107,7 +107,7 @@ class TransfersTest {
                 "flow.SE1" to HistorySeries(t = listOf(1L, 2L), v = listOf(0.0, -800.0)),
             ),
         )
-        assertEquals(setOf("NO", "RU"), quietBorders(states, history))
+        assertEquals(setOf("NO"), quietBorders(states, history))
         assertTrue(quietBorders(states, null).isEmpty())
     }
 

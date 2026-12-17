@@ -1,6 +1,6 @@
 package fi.voimakiikari.app.data
 
-import fi.voimakiikari.registry.Registry
+import fi.voimakiikari.app.domain.appBorders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -74,7 +74,7 @@ class PowerRepository(
         private fun historyKey(keys: List<String>, range: HistoryRange) =
             "history.${keys.joinToString(",")}.${range.param}"
 
-        /** Registry keys of the six border flows, as `/history` expects them. */
-        val BORDER_KEYS: List<String> = Registry.borders.map { "flow.${it.code}" }
+        /** Registry keys of the border flows the app shows, as `/history` expects them. */
+        val BORDER_KEYS: List<String> = appBorders.map { "flow.${it.code}" }
     }
 }
