@@ -101,11 +101,11 @@ describe('reactorRows', () => {
     };
     const h: History = { series: { 'nuclear.OL3': { t: [t0 - 600, t0], v: [1560, 1565.7] } } };
     const rows = reactorRows(snap, h, now);
-    expect(rows.map((r) => r.reactor.code)).toEqual(['OL1', 'OL2', 'OL3', 'LO1', 'LO2']);
+    // LO2 has never had a value, so it is left out.
+    expect(rows.map((r) => r.reactor.code)).toEqual(['OL1', 'OL2', 'OL3', 'LO1']);
     expect(rows[0].stale).toBe(false);
     expect(rows[1].stale).toBe(true); // 90 min old, TVO updates every 5 min
     expect(rows[3].stale).toBe(false); // Loviisa: hourly and an hour late is normal
-    expect(rows[4].mw).toBeNull();
     expect(rows[2].sparkline.v).toEqual([1560, 1565.7]);
   });
 

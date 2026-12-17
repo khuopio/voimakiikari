@@ -250,8 +250,10 @@ private fun ReactorsCard(rows: List<ReactorRow>, color: Color, compact: Boolean 
                 }
             }
             if (!compact) {
+                val loviisa = rows.any { it.reactor.code.startsWith("LO") }
                 Text(
-                    stringResource(R.string.reactors_note),
+                    stringResource(R.string.reactors_note) +
+                        if (loviisa) " " + stringResource(R.string.reactors_note_loviisa) else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

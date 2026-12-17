@@ -75,7 +75,8 @@
     <string name="day_range">Today %1$s–%2$s MW</string>
     <string name="reactors_title">Nuclear reactors</string>
     <string name="reactor_time">at %1$s</string>
-    <string name="reactors_note">Olkiluoto from TVO, updated every few minutes. Loviisa from the ENTSO-E Transparency Platform, hourly and about an hour late. Sparklines cover 24 h.</string>
+    <string name="reactors_note">Olkiluoto from TVO, updated every few minutes. Sparklines cover 24 h.</string>
+    <string name="reactors_note_loviisa">Loviisa from the ENTSO-E Transparency Platform, hourly and about an hour late.</string>
     <string name="production_mix_title">Production mix</string>
     <string name="solar_estimate_note">Solar is Fingrid\'s forecast, not a measurement. Fossil-free counts nuclear, wind, hydro and solar; combined heat and power is not counted, although part of it burns biomass.</string>
 
