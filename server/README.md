@@ -33,6 +33,21 @@ Tests use hand-written responses in the real formats (`src/test/resources`) and 
 | `FINGRID_BASE_URL`, `ENTSOE_BASE_URL` | the public APIs | For tests against a fake |
 | `TVO_ENABLED` | `true` | Poll Olkiluoto unit output from tvo.fi (see below); `false` turns it off |
 | `TVO_POLL_MINUTES` | `5` | Minutes between tvo.fi requests, at least 2 |
+| `USAGE_STATS` | `true` | Count API use for the usage page (see below); `false` turns it off |
+| `STATS_PATH` | – | Where the usage page is, on the web domain, for example `/my-secret-path`. Unset: no page (counting still runs) |
+| `STATS_PASSWORD` | – | If set, the usage page asks for it (any user name) |
+| `GITHUB_REPO` | `khuopio/voimakiikari` | Release APK downloads shown on the usage page; empty turns it off |
+
+## Usage statistics
+
+No cookies, no third parties. The server counts `/snapshot` and `/history` requests per day
+(Helsinki time) and per client: the Android app sends `Voimakiikari/<version> (Android <n>)` as its
+User-Agent, the web app sends `X-Voimakiikari-Client: web` (counted as web mobile or desktop) and
+names its tab in `X-Voimakiikari-View` on chart loads. Daily visitors are estimated from a hash of
+a random daily salt, the IP address and the User-Agent; only the hash is stored, and when the day
+ends the hashes and the salt are deleted and only the count stays. The page is
+`https://voimakiikari.fi<STATS_PATH>` when `STATS_PATH` is set in `.env` (noindex, never cached); the API domain answers 404 for it.
+Code: `Usage.kt`, `StatsPage.kt`, `GitHubReleases.kt`.
 
 ## Polling
 

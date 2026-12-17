@@ -38,7 +38,7 @@
   let history = $state<History | null>(null);
   async function load() {
     try {
-      history = await fetchHistory(KEYS, '24h');
+      history = await fetchHistory(KEYS, '24h', 'system');
     } catch {
       // Keep what is shown.
     }

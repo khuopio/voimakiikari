@@ -58,6 +58,18 @@ fun main() {
     }
     units?.let { scope.launch { it.run() } }
 
+    val usage = if (config.usageStatsEnabled) UsageStats(store, clock) else null
+    usage?.let { u ->
+        scope.launch {
+            while (true) {
+                delay(Duration.ofMinutes(1).toMillis())
+                runCatching { u.flush() }.onFailure { log.warn("Usage stats flush failed: {}", it.message) }
+            }
+        }
+    }
+    val releases = config.githubRepo?.takeIf { usage != null }?.let { GitHubReleases(http, it, clock) }
+    releases?.let { scope.launch { it.run() } }
+
     val backups = config.resolvedBackupDir()?.let { Backups(store, File(it), clock, config.backupKeep) }
     scope.launch {
         while (true) {
@@ -67,13 +79,16 @@ fun main() {
         }
     }
 
-    val state = ServerState(store, clock, poller, limiter, priceSource.name, historyPerMinute = config.historyPerMinute, prices = pricePoller, tvo = tvo, units = units)
+    val state = ServerState(store, clock, poller, limiter, priceSource.name, historyPerMinute = config.historyPerMinute, prices = pricePoller, tvo = tvo, units = units,
+        usage = usage, releases = releases, statsPath = config.statsPath, statsPassword = config.statsPassword,
+    )
     val server = embeddedServer(ServerCIO, port = config.port, host = "0.0.0.0") { module(state) }
     Runtime.getRuntime().addShutdownHook(
         Thread {
             log.info("Shutting down")
             server.stop(1_000, 5_000)
             scope.cancel()
+            runCatching { usage?.flush() }
             runCatching { store.close() }
         },
     )

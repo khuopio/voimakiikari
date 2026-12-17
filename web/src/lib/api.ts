@@ -31,8 +31,21 @@ export async function isMaintenanceResponse(res: Response): Promise<boolean> {
   }
 }
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${BASE}${path}`, { signal, headers: { Accept: 'application/json' } });
+/** The tab a history request is for; the server counts tab loads for the usage page. */
+export type View = 'status' | 'transfers' | 'production' | 'system' | 'market';
+
+/**
+ * Every request says it comes from the web app, and a history request names its tab, so the
+ * server can count use without cookies (see server/…/Usage.kt). Nothing else is sent.
+ */
+export function apiHeaders(view?: View): Record<string, string> {
+  const h: Record<string, string> = { Accept: 'application/json', 'X-Voimakiikari-Client': 'web' };
+  if (view) h['X-Voimakiikari-View'] = view;
+  return h;
+}
+
+async function getJson<T>(path: string, signal?: AbortSignal, view?: View): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, { signal, headers: apiHeaders(view) });
   if (await isMaintenanceResponse(res)) throw new MaintenanceError();
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${path}`);
   return (await res.json()) as T;
@@ -45,8 +58,9 @@ export async function fetchSnapshot(signal?: AbortSignal): Promise<Snapshot> {
 
 export const TRANSFER_KEYS = borders.map((b) => flowKey(b.code));
 
-export async function fetchHistory(keys: string[], range: HistoryRange, signal?: AbortSignal): Promise<History> {
+/** [view] names the tab, for usage counts; leave it out for a second load in the same tab. */
+export async function fetchHistory(keys: string[], range: HistoryRange, view?: View, signal?: AbortSignal): Promise<History> {
   if (DEMO) return (await import('../mock/demo')).demoHistory(keys, range, new Date());
   const q = new URLSearchParams({ series: keys.join(','), range });
-  return getJson<History>(`/history?${q}`, signal);
+  return getJson<History>(`/history?${q}`, signal, view);
 }

@@ -20,7 +20,7 @@
 
   async function loadHistory(r: HistoryRange) {
     try {
-      const h = await fetchHistory(TRANSFER_KEYS, r);
+      const h = await fetchHistory(TRANSFER_KEYS, r, 'transfers');
       if (r !== range) return;
       history = h;
       if (r === '24h') history24h = h;

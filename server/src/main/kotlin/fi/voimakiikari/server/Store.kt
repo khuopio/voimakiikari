@@ -202,6 +202,9 @@ class Store(private val path: String) : AutoCloseable {
 
     override fun close() = synchronized(lock) { conn.close() }
 
+    /** Runs [block] with the connection, under the store's lock. For [UsageStats], which keeps its own tables. */
+    internal fun <T> withConnection(block: (Connection) -> T): T = synchronized(lock) { block(conn) }
+
     private fun <T> batch(sql: String, items: List<T>, bind: (PreparedStatement, T) -> Unit) {
         if (items.isEmpty()) return
         synchronized(lock) {
