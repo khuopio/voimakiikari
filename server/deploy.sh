@@ -6,6 +6,7 @@
 # 3. Restarts only the containers whose image or settings changed. A server restart takes
 #    a few seconds, and Caddy holds API requests meanwhile, so apps rarely notice.
 # 4. If the Caddyfile changed, restarts Caddy so it reads the new file (about a second).
+#    If .env changed since the last deploy, restarts the server and Caddy so they read it.
 #
 # Everything is inside main, so bash has read the whole file before git pull can change it.
 set -euo pipefail
@@ -17,6 +18,17 @@ main() {
   before=$(sha256sum Caddyfile)
   git -C .. pull --ff-only
   after=$(sha256sum Caddyfile)
+
+  # Compose does not always notice an edited .env (the server reads it as env_file), so
+  # remember its hash from the last deploy and restart both containers when it differs.
+  local env_now env_last=""
+  env_now=$(sha256sum .env | cut -d' ' -f1)
+  [[ -f .env.deployed ]] && env_last=$(cat .env.deployed)
+
+  # The server adds a missing leading slash to STATS_PATH, but Caddy matches it as written.
+  if grep -Eq '^STATS_PATH=[^/"]' .env; then
+    echo "Warning: STATS_PATH in .env should start with /, for example STATS_PATH=/my-secret-path" >&2
+  fi
 
   echo "Building images (the site and API keep running)..."
   docker compose build
@@ -30,18 +42,29 @@ main() {
     echo "Caddyfile changed: restarting Caddy..."
     docker compose up -d --force-recreate --no-deps caddy
   fi
+  if [[ "$env_now" != "$env_last" ]]; then
+    echo ".env changed since the last deploy (or no record yet): restarting the server and Caddy so they read it..."
+    docker compose up -d --force-recreate server caddy
+  fi
+  echo "$env_now" > .env.deployed
 
   docker image prune -f >/dev/null
-  echo "Waiting for the server..."
+  echo -n "Waiting for the server"
   for _ in $(seq 1 30); do
-    if docker compose exec -T caddy wget -qO- http://server:8080/health >/dev/null 2>&1; then
+    # -T 5: busybox wget would otherwise wait 15 minutes for a server that does not answer.
+    if timeout 10 docker compose exec -T caddy wget -T 5 -qO- http://server:8080/health >/dev/null 2>&1; then
+      echo
       docker compose ps
       echo "Done. Check: curl -sS https://api.voimakiikari.net/health"
       return 0
     fi
+    echo -n "."
     sleep 2
   done
-  echo "The server did not answer /health within a minute. Look at: docker compose logs --tail 50 server" >&2
+  echo
+  docker compose ps
+  docker compose logs --tail 30 server caddy
+  echo "The server did not answer /health within about a minute; see the logs above." >&2
   return 1
 }
 
