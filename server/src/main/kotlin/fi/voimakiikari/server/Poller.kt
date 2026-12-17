@@ -153,14 +153,28 @@ class Poller(
         Duration.between(since, now) > limit
     }.map { it.id }
 
+    /**
+     * Datasets whose newest stored data is older than [DataFreshness] allows, even if
+     * fetches are working. Reported separately from [staleDatasets] in /health.
+     */
+    fun staleData(now: Instant = clock.instant()): List<Int> =
+        dataFreshness(now).filterValues { it.stale }.keys.toList()
+
+    fun dataFreshness(now: Instant = clock.instant()): Map<Int, Freshness> = datasets.associate {
+        it.id to DataFreshness.check(it, store, now, everFetched = lastSuccess.containsKey(it.id))
+    }
+
     internal fun maybeLogSummary(now: Instant = clock.instant()) {
         if (Duration.between(lastSummaryAt, now) < SUMMARY_EVERY) return
         val c = counters.snapshot()
         val d = c - lastSummary
         val stale = staleDatasets(now)
+        val oldData = staleData(now)
         val line = "Fingrid last hour: ${d.ok} ok, ${d.failed} failed, ${d.rateLimited} x 429, ${d.quota} x 403, " +
-            "${d.budget} budget stops; stale datasets: ${if (stale.isEmpty()) "none" else stale.joinToString(",")}"
-        if (d.failed + d.rateLimited + d.quota + d.budget == 0L && stale.isEmpty()) log.info(line) else log.warn(line)
+            "${d.budget} budget stops; stale datasets: ${if (stale.isEmpty()) "none" else stale.joinToString(",")}; " +
+            "old data: ${if (oldData.isEmpty()) "none" else oldData.joinToString(",")}"
+        val quiet = d.failed + d.rateLimited + d.quota + d.budget == 0L && stale.isEmpty() && oldData.isEmpty()
+        if (quiet) log.info(line) else log.warn(line)
         lastSummary = c
         lastSummaryAt = now
     }

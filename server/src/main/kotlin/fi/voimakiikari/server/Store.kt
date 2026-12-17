@@ -116,6 +116,20 @@ class Store(private val path: String) : AutoCloseable {
 
     fun lastSampleTime(datasetId: Int): Instant? = latestSample(datasetId)?.start
 
+    /** Start of the furthest-ahead forecast period stored for the dataset. */
+    fun lastForecastTime(datasetId: Int): Instant? = queryPoints(
+        "SELECT start_utc, value FROM forecasts WHERE dataset_id = ? ORDER BY start_utc DESC LIMIT 1",
+        datasetId,
+    ).firstOrNull()?.start
+
+    /** End of the last price period stored for [type]. */
+    fun lastPriceEnd(type: PriceType): Instant? = synchronized(lock) {
+        conn.prepareStatement("SELECT MAX(end_utc) FROM prices WHERE type = ?").use { ps ->
+            ps.setString(1, type.db)
+            ps.executeQuery().use { rs -> if (rs.next()) rs.getLong(1).takeUnless { rs.wasNull() }?.let(Instant::ofEpochSecond) else null }
+        }
+    }
+
     fun prices(type: PriceType, from: Instant, to: Instant): List<PricePoint> = synchronized(lock) {
         conn.prepareStatement(
             "SELECT start_utc, end_utc, eur_mwh FROM prices WHERE type = ? AND start_utc >= ? AND start_utc <= ? ORDER BY start_utc",

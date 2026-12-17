@@ -101,11 +101,15 @@ Fortum publishes no machine-readable live output for Loviisa, so the units come 
 
 ### `GET /health`
 
-Always HTTP 200 while the server runs. `status` is `ok`, or `degraded` when Fingrid polling is paused (429, 403 or own budget) or a dataset has had no success for three of its intervals; an outside monitor should alert on `degraded`. Also: `startedAt`, `uptimeSeconds`, `dbSizeBytes`, and under `fingrid` the calls in the last 24 h, success and failure counts since start (429s and 403s separately), the last 429 and 403, `pausedUntil` and `staleDatasets`. Per dataset: last success, next poll and last error. Never contains keys.
+Always HTTP 200 while the server runs. `status` is `ok`, or `degraded` when Fingrid polling is paused (429, 403 or own budget), a dataset has had no successful fetch for three of its intervals (`fingrid.staleDatasets`), a dataset's newest data is too old even though fetches work (`fingrid.staleData`), or the ENTSO-E day-ahead prices do not reach far enough (`entsoe.pricesStale`); an outside monitor should alert on `degraded`. `staleDataCount` counts the last two kinds.
+
+Data age: a measured series is stale when its newest period ended more than two polling intervals plus one period plus 30 min ago (39 min for 3-minute series, 75 min for 15-minute ones, longer for the exceptions in `DataFreshness.kt`). A forecast is stale when its newest period no longer reaches ahead of now (36 h ahead for the wind, solar and production forecasts). Day-ahead prices must cover the current hour, and from 16:00 Finnish time the whole of tomorrow. Russia flow (195) is not checked. The public `serverStatus` in `/snapshot` does not use data age.
+
+Also: `startedAt`, `uptimeSeconds`, `dbSizeBytes`, under `entsoe` the last success, last error and `pricesThrough`, and under `fingrid` the calls in the last 24 h, success and failure counts since start (429s and 403s separately), the last 429 and 403, `pausedUntil`. Per dataset: last success, next poll, last error, `newestData`, `dataAgeMinutes` and `maxAgeMinutes` (forecasts: `dataAheadMinutes` and `minAheadMinutes`) and `dataStale`. Never contains keys.
 
 ## Logging
 
-Logs go to stdout; Docker keeps them with the `local` driver, rotated at 5 × 10 MB per container. The server logs failures as they happen, a dataset's recovery once, and one summary line an hour (`Fingrid last hour: … ok, … failed, … x 429, … x 403 …; stale datasets: …`), at WARN when anything went wrong. A Fingrid 403 means the daily quota is spent or the key was refused: it is logged at ERROR and all Fingrid polling pauses for 30 minutes instead of retrying every dataset. Caddy writes one JSON line per request.
+Logs go to stdout; Docker keeps them with the `local` driver, rotated at 5 × 10 MB per container. The server logs failures as they happen, a dataset's recovery once, and one summary line an hour (`Fingrid last hour: … ok, … failed, … x 429, … x 403 …; stale datasets: …; old data: …`), at WARN when anything went wrong. A Fingrid 403 means the daily quota is spent or the key was refused: it is logged at ERROR and all Fingrid polling pauses for 30 minutes instead of retrying every dataset. Caddy writes one JSON line per request.
 
 ```sh
 docker compose logs --since 2h server | grep -E "WARN|ERROR"
