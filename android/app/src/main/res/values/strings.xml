@@ -71,6 +71,9 @@
     <string name="sum_of_types">All types together</string>
     <string name="fossil_free">Fossil-free</string>
     <string name="day_range">Today %1$s–%2$s MW</string>
+    <string name="reactors_title">Nuclear reactors</string>
+    <string name="reactor_time">at %1$s</string>
+    <string name="reactors_note">Olkiluoto from TVO, updated every few minutes. Loviisa from the ENTSO-E Transparency Platform, hourly and about an hour late. Sparklines cover 24 h.</string>
     <string name="production_mix_title">Production mix</string>
     <string name="solar_estimate_note">Solar is Fingrid\'s forecast, not a measurement. Fossil-free counts nuclear, wind, hydro and solar; combined heat and power is not counted, although part of it burns biomass.</string>
 
@@ -161,5 +164,5 @@
     <string name="regulation_down">Down-regulation</string>
     <string name="regulation_quarter">Quarter hour %1$s–%2$s</string>
     <string name="tip_regulation">Balancing power Fingrid activated in the mFRR energy market to keep production and consumption in balance: up-regulation adds production or cuts consumption, down-regulation does the opposite.\n\nThe values are the largest activated power in each quarter hour, scheduled and direct activation together. Special regulation for grid needs is not included. They are published after each quarter hour, so they lag real time.</string>
-    <string name="splash_data_sources">Data: Fingrid open data (CC BY 4.0)\nDay-ahead prices: Nord Pool via ENTSO-E</string>
+    <string name="splash_data_sources">Data: Fingrid open data (CC BY 4.0)\nDay-ahead prices: Nord Pool via ENTSO-E\nReactors: TVO and ENTSO-E</string>
 </resources>

@@ -25,6 +25,7 @@ class ApplicationTest {
     private val t = Instant.parse("2026-12-05T10:45:00Z")
 
     private fun seededStore(): Store = tempStore().apply {
+        upsertSamples(900_003, listOf(Point(Instant.parse("2026-12-05T10:45:00Z"), 1565.7)))
         upsertSamples(193, listOf(Point(t, 11084.0)))
         upsertSamples(192, listOf(Point(t, 10311.0)))
         upsertSamples(194, listOf(Point(t, -768.0)))
@@ -68,6 +69,11 @@ class ApplicationTest {
         assertFalse("exportCapMw" in borders["NO"]!!.jsonObject, "borders without capacity series have no capacity fields")
         assertEquals("none", borders["RU"]!!.jsonObject["link"]!!.jsonPrimitive.content)
         assertEquals(48.2, s["prices"]!!.jsonObject["dayAheadEurMwh"]!!.jsonPrimitive.double)
+
+        val units = s["nuclearUnits"]!!.jsonObject
+        assertEquals(listOf("OL1", "OL2", "OL3", "LO1", "LO2"), units.keys.toList())
+        assertEquals(1565.7, units["OL3"]!!.jsonObject["mw"]!!.jsonPrimitive.double)
+        assertEquals(JsonNull, units["LO1"]!!.jsonObject["mw"])
     }
 
     @Test

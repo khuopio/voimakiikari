@@ -8,6 +8,9 @@ import fi.voimakiikari.app.data.HistoryRange
 import fi.voimakiikari.app.data.PowerRepository
 import fi.voimakiikari.app.domain.PRODUCTION_HISTORY_KEYS
 import fi.voimakiikari.app.domain.ProductionSummary
+import fi.voimakiikari.app.domain.REACTORS
+import fi.voimakiikari.app.domain.ReactorRow
+import fi.voimakiikari.app.domain.reactorRows
 import fi.voimakiikari.app.domain.Stacked
 import fi.voimakiikari.app.domain.Points
 import fi.voimakiikari.app.domain.parseInstant
@@ -42,6 +45,8 @@ data class ProductionUiState(
     val stacked: Stacked = Stacked(LongArray(0), emptyList(), emptyList()),
     /** Each type's own series over [range], by series key, for the enlarged graph. */
     val series: Map<String, Points> = emptyMap(),
+    /** Individual reactors; empty when the server sends none. */
+    val reactors: List<ReactorRow> = emptyList(),
 ) {
     val chartFrom: Instant get() = now.minus(Duration.ofHours(range.hours))
 }
@@ -56,7 +61,8 @@ class ProductionViewModel(
     private val clock: Clock = Clock.systemUTC(),
 ) : ViewModel() {
 
-    private val keys = PRODUCTION_HISTORY_KEYS
+    // Reactor series ride along so their 24 h sparklines need no extra request.
+    private val keys = PRODUCTION_HISTORY_KEYS + REACTORS.map { it.seriesKey }
     private val poller = SnapshotPoller(repository, clock)
     private val range = MutableStateFlow(HistoryRange.H24)
 
@@ -97,8 +103,9 @@ class ProductionViewModel(
             summary = productionSummary(snapshot?.value, h24?.value, now),
             range = r,
             // Largest steady sources at the bottom, in registry order.
-            stacked = stack(chartData, keys, now.epochSecond - r.hours * 3600),
-            series = keys.associateWith { chartData.points(it).since(now.epochSecond - r.hours * 3600) },
+            stacked = stack(chartData, PRODUCTION_HISTORY_KEYS, now.epochSecond - r.hours * 3600),
+            series = PRODUCTION_HISTORY_KEYS.associateWith { chartData.points(it).since(now.epochSecond - r.hours * 3600) },
+            reactors = reactorRows(snapshot?.value, h24?.value, now),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProductionUiState(now = clock.instant()))
 

@@ -61,6 +61,7 @@ The spec's snapshot, plus the fields the screens need. Missing values are `null`
   "boilersMw": ..., "batteryMw": ..., "batteryDischargeMw": ..., "batteryCapacityMw": ..., "windCapacityMw": ..., "kineticEnergyGws": ..., "temperatureOulu": ..., "temperatureRovaniemi": ...,
   "timestamps": {"gridState": "...", "consumptionMw": "...", ...},
   "production": {"nuclear": {"mw": 2591.0, "t": "..."}, ..., "solar": {"mw": 35.0, "t": "...", "estimate": true}},
+  "nuclearUnits": {"OL1": {"mw": 893.8, "t": "..."}, "OL2": {...}, "OL3": {...}, "LO1": {"mw": 507.0, "t": "..."}, "LO2": {...}},
   "borders": {
     "SE1": {"link": "AC", "mw": -812.0, "t": "...", "exportCapMw": 1500.0, "importCapMw": 1200.0, "capT": "..."},
     "NO": {"link": "AC", "mw": 12.0, "t": "..."}
@@ -77,7 +78,7 @@ Border flows are positive = export from Finland (the registry's sign is applied)
 
 ### Olkiluoto units (tvo.fi)
 
-Besides Fingrid, the server reads the output of Olkiluoto units 1–3 from the endpoint behind the production figures on tvo.fi (`POST https://www.tvo.fi/api/jaettu/blocks/haesahkontuotanto.srv`). It is undocumented and not an open-data service, so it is polled once every 5 minutes (288 requests a day), with a `Voimakiikari cache server` User-Agent, and can be turned off with `TVO_ENABLED=false`. The answer's `ol1`, `ol2` and `ol3` values (MW) are stored at the fetch minute as `nuclear.OL1`, `nuclear.OL2` and `nuclear.OL3` (internal ids 900001–900003, which Fingrid does not use), with the same retention as Fingrid samples. They are served only by `/history`, not by `/snapshot`. `/health` shows `tvo.lastSuccess`, `tvo.lastError` and the last values; a TVO failure never makes the server `degraded`.
+Besides Fingrid, the server reads the output of Olkiluoto units 1–3 from the endpoint behind the production figures on tvo.fi (`POST https://www.tvo.fi/api/jaettu/blocks/haesahkontuotanto.srv`). It is undocumented and not an open-data service, so it is polled once every 5 minutes (288 requests a day), with a `Voimakiikari cache server` User-Agent, and can be turned off with `TVO_ENABLED=false`. The answer's `ol1`, `ol2` and `ol3` values (MW) are stored at the fetch minute as `nuclear.OL1`, `nuclear.OL2` and `nuclear.OL3` (internal ids 900001–900003, which Fingrid does not use), with the same retention as Fingrid samples. They are served by `/history`, and their latest values by `/snapshot` under `nuclearUnits`. `/health` shows `tvo.lastSuccess`, `tvo.lastError` and the last values; a TVO failure never makes the server `degraded`.
 
 ### Loviisa units (ENTSO-E)
 

@@ -1,18 +1,20 @@
 <script lang="ts">
   import { fetchHistory } from '../lib/api';
   import { i18n, localName, t } from '../lib/i18n.svelte';
-  import { formatChange, formatMw, formatPercent } from '../lib/format';
+  import { formatChange, formatMw, formatPercent, formatTime } from '../lib/format';
   import { live } from '../lib/live.svelte';
   import type { History, HistoryRange } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
   import { productionTypes } from '../lib/registry';
-  import { productionSummary, stack } from '../lib/production';
+  import { productionSummary, reactorRows, reactors, stack } from '../lib/production';
   import DataHeader from '../components/DataHeader.svelte';
   import RangeChips from '../components/RangeChips.svelte';
   import Sparkline from '../components/Sparkline.svelte';
   import TimeChart, { type ChartLine } from '../components/TimeChart.svelte';
 
-  const KEYS = productionTypes.map((p) => p.series);
+  // Reactor series ride along so their 24 h sparklines need no extra request.
+  const KEYS = [...productionTypes.map((p) => p.series), ...reactors.map((r) => r.series)];
+  const NUCLEAR_COLOR = productionTypes.find((p) => p.key === 'nuclear')?.color ?? '#F9A825';
   const HOURS: Record<HistoryRange, number> = { '6h': 6, '24h': 24, '7d': 168 };
 
   let history24h = $state<History | null>(null);
@@ -50,7 +52,8 @@
     })),
   );
   const byKey = $derived(new Map(summary.rows.map((r) => [r.type.key, r])));
-  const anyStale = $derived(summary.rows.some((r) => r.stale));
+  const reactorList = $derived(reactorRows(live.snapshot, history24h, live.now));
+  const anyStale = $derived(summary.rows.some((r) => r.stale) || reactorList.some((r) => r.stale));
 </script>
 
 <DataHeader title={t('productionTitle')} />
@@ -96,6 +99,21 @@
         <Sparkline points={r.sparkline} color={r.type.color} />
       </article>
     {/each}
+
+    {#if reactorList.length > 0}
+      <article class="card reactors">
+        <h3>{t('reactorsTitle')}</h3>
+        {#each reactorList as r (r.reactor.code)}
+          <div class="reactor">
+            <span class="label">{localName(r.reactor)}</span>
+            <span class="muted small">{r.time ? t('asOf', formatTime(r.time, i18n.lang, live.now)) : ''}</span>
+            <span class="reactor-mw" class:stale={r.stale}>{r.mw == null ? '–' : t('mw', formatMw(r.mw, i18n.lang))}</span>
+            <Sparkline points={r.sparkline} color={NUCLEAR_COLOR} width={72} height={24} />
+          </div>
+        {/each}
+        <p class="muted small">{t('reactorsNote')}</p>
+      </article>
+    {/if}
   </section>
 
   <section class="card mix">
@@ -142,6 +160,10 @@
   .mix-row { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
   .label { flex: 1; }
   .note { margin-top: 16px; }
+  .reactors { padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .reactors p { margin: 4px 0 0; }
+  .reactor { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+  .reactor-mw { font-weight: 700; min-width: 5.5em; text-align: right; }
   @media (max-width: 800px) {
     .grid { grid-template-columns: minmax(0, 1fr); }
     .mix { position: static; }

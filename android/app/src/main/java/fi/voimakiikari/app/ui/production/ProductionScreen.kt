@@ -43,6 +43,7 @@ import fi.voimakiikari.app.R
 import fi.voimakiikari.app.VoimakiikariApp
 import fi.voimakiikari.app.data.HistoryRange
 import fi.voimakiikari.app.domain.ProductionRow
+import fi.voimakiikari.app.domain.ReactorRow
 import fi.voimakiikari.app.domain.seriesKey
 import fi.voimakiikari.app.ui.common.DataHeader
 import fi.voimakiikari.app.ui.common.TitleWithTip
@@ -53,6 +54,7 @@ import fi.voimakiikari.app.ui.common.Sparkline
 import fi.voimakiikari.app.ui.common.changeText
 import fi.voimakiikari.app.ui.common.currentLocale
 import fi.voimakiikari.app.ui.common.formatMw
+import fi.voimakiikari.app.ui.common.helsinkiClock
 import fi.voimakiikari.app.ui.common.staleAware
 import fi.voimakiikari.app.ui.transfers.parseBorderColor
 import fi.voimakiikari.registry.ProductionType
@@ -95,11 +97,12 @@ fun ProductionScreen(
                 fetchedAt = state.fetchedAt,
                 offline = state.offline,
                 refreshing = state.refreshing,
-                anyStale = state.summary.rows.any { it.stale },
+                anyStale = state.summary.rows.any { it.stale } || state.reactors.any { it.stale },
                 onRetry = viewModel::retry,
             )
             SummaryCard(state, compact = true)
             MixCard(state, colors, viewModel::selectRange, compact = true, onOpenType = { detailKey = it })
+            if (state.reactors.isNotEmpty()) ReactorsCard(state.reactors, colors["prod.nuclear"] ?: Color.Gray, compact = true)
             SourceFooter(Modifier.padding(top = 0.dp))
         }
         return
@@ -116,12 +119,15 @@ fun ProductionScreen(
                 fetchedAt = state.fetchedAt,
                 offline = state.offline,
                 refreshing = state.refreshing,
-                anyStale = state.summary.rows.any { it.stale },
+                anyStale = state.summary.rows.any { it.stale } || state.reactors.any { it.stale },
                 onRetry = viewModel::retry,
             )
         }
         item { SummaryCard(state) }
         items(state.summary.rows, key = { it.type.key }) { row -> ProductionRowCard(row) { detailKey = row.type.key } }
+        if (state.reactors.isNotEmpty()) {
+            item { ReactorsCard(state.reactors, colors["prod.nuclear"] ?: Color.Gray) }
+        }
         item { MixCard(state, colors, viewModel::selectRange) }
         item {
             Text(
@@ -210,6 +216,46 @@ private fun ProductionRowCard(row: ProductionRow, onOpen: () -> Unit) {
                 }
             }
             Sparkline(row.sparkline, color, Modifier.width(88.dp).height(36.dp))
+        }
+    }
+}
+
+/** Each reactor's output and time, with a 24 h sparkline; the note names the two sources. */
+@Composable
+private fun ReactorsCard(rows: List<ReactorRow>, color: Color, compact: Boolean = false) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(horizontal = 16.dp, vertical = if (compact) 8.dp else 12.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp),
+        ) {
+            Text(stringResource(R.string.reactors_title), style = MaterialTheme.typography.titleMedium)
+            for (row in rows) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(row.reactor.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    row.time?.let {
+                        Text(
+                            stringResource(R.string.reactor_time, it.helsinkiClock()),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+                    }
+                    Text(
+                        row.mw?.let { stringResource(R.string.mw_value, formatMw(it)) } ?: "–",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = staleAware(row.stale),
+                    )
+                    if (!compact) Sparkline(row.sparkline, color, Modifier.padding(start = 8.dp).width(64.dp).height(24.dp))
+                }
+            }
+            if (!compact) {
+                Text(
+                    stringResource(R.string.reactors_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }

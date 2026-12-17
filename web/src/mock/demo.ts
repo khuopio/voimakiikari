@@ -14,6 +14,11 @@ function production(key: string, t: number): number {
   const hourOfDay = (((h + 2) % 24) + 24) % 24; // Finnish winter time
   switch (key) {
     case 'prod.nuclear': return 4350 + 20 * Math.sin(h / 2);
+    case 'nuclear.OL1': return 885 + 4 * Math.sin(h / 2);
+    case 'nuclear.OL2': return 742 + 3 * Math.sin(h / 3);
+    case 'nuclear.OL3': return 1565 + 10 * Math.sin(h / 2);
+    case 'nuclear.LO1': return 505 + 2 * Math.sin(h / 4);
+    case 'nuclear.LO2': return 498 + 2 * Math.cos(h / 4);
     case 'prod.wind': return Math.max(150, 2600 + 1800 * Math.sin(h / 9) + 300 * Math.sin(h / 1.7));
     case 'prod.hydro': return 1500 + 500 * Math.sin(((hourOfDay - 6) / 24) * 2 * Math.PI - Math.PI / 2) + 100 * Math.sin(h);
     case 'prod.districtHeating': return 1250 + 150 * Math.sin(h / 6);
@@ -161,6 +166,13 @@ export function demoSnapshot(now: Date): Snapshot {
       reserveAndSmall: prod('reserveAndSmall', 'prod.reserveAndSmall'),
       peakLoad: prod('peakLoad', 'prod.peakLoad'),
       solar: { ...prod('solar', 'fc.solar', solarT), estimate: true },
+    },
+    nuclearUnits: {
+      OL1: prod('OL1', 'nuclear.OL1'),
+      OL2: prod('OL2', 'nuclear.OL2'),
+      OL3: prod('OL3', 'nuclear.OL3'),
+      LO1: prod('LO1', 'nuclear.LO1', t - (t % 3600) - 3600),
+      LO2: prod('LO2', 'nuclear.LO2', t - (t % 3600) - 3600),
     },
     borders: {
       SE1: border('SE1', 'AC', [1500, 2000]),

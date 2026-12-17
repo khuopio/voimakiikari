@@ -30,6 +30,8 @@ data class Snapshot(
     val timestamps: Map<String, String?> = emptyMap(),
     val production: Map<String, ProductionValue> = emptyMap(),
     val borders: Map<String, BorderValue> = emptyMap(),
+    /** Individual reactors by unit code (OL1–OL3 from TVO, LO1–LO2 from ENTSO-E); absent from older servers. */
+    val nuclearUnits: Map<String, ProductionValue>? = null,
     val source: String? = null,
     /** The server's view of its data feeds; absent from servers older than December 2026. */
     val serverStatus: ServerStatus? = null,
