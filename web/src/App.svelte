@@ -10,17 +10,17 @@
 
   type Tab = 'transfers' | 'status' | 'production' | 'system' | 'market';
   const tabs: { id: Tab; label: Key }[] = [
-    { id: 'transfers', label: 'tabTransfers' },
     { id: 'status', label: 'tabStatus' },
+    { id: 'transfers', label: 'tabTransfers' },
     { id: 'production', label: 'tabProduction' },
     { id: 'system', label: 'tabSystem' },
     { id: 'market', label: 'tabMarket' },
   ];
 
-  // Hash routing (#/transfers): works on any static host and from a file preview.
+  // Hash routing (#/status): works on any static host and from a file preview.
   const fromHash = (): Tab => {
     const id = location.hash.replace(/^#\/?/, '') as Tab;
-    return tabs.some((x) => x.id === id) ? id : 'transfers';
+    return tabs.some((x) => x.id === id) ? id : 'status';
   };
   let tab = $state<Tab>(fromHash());
 
@@ -63,10 +63,10 @@
   {#if DEMO}
     <p class="demo small">{t('demoData')}</p>
   {/if}
-  {#if tab === 'transfers'}
-    <Transfers />
-  {:else if tab === 'status'}
+  {#if tab === 'status'}
     <Status />
+  {:else if tab === 'transfers'}
+    <Transfers />
   {:else if tab === 'production'}
     <Production />
   {:else if tab === 'system'}
