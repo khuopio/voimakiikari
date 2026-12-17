@@ -47,6 +47,8 @@ services:
     environment:
       DOMAIN: ${DOMAIN:-api.voimakiikari.net}
       WEB_DOMAIN: ${WEB_DOMAIN:-voimakiikari.fi}
+      # Must match the server's STATS_PATH (both read server/.env).
+      STATS_PATH: ${STATS_PATH:-}
     ports:
       - "80:80"
       - "443:443"

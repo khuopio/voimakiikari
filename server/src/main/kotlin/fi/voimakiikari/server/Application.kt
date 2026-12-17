@@ -4,7 +4,9 @@ import fi.voimakiikari.registry.Kind
 import fi.voimakiikari.registry.Registry
 import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.withCharset
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.plugins.compression.Compression
@@ -15,7 +17,9 @@ import io.ktor.server.plugins.ratelimit.RateLimit
 import io.ktor.server.plugins.ratelimit.RateLimitName
 import io.ktor.server.plugins.ratelimit.rateLimit
 import io.ktor.server.response.cacheControl
+import io.ktor.server.response.header
 import io.ktor.server.response.respondText
+import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.JsonObject
@@ -24,7 +28,9 @@ import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import java.security.MessageDigest
 import java.time.Clock
+import java.util.Base64
 import java.time.Duration
 import java.time.Instant
 import kotlin.time.Duration.Companion.minutes
@@ -41,6 +47,10 @@ class ServerState(
     val prices: PricePoller? = null,
     val tvo: TvoPoller? = null,
     val units: EntsoeUnitPoller? = null,
+    val usage: UsageStats? = null,
+    val releases: GitHubReleases? = null,
+    val statsPath: String? = null,
+    val statsPassword: String? = null,
 ) {
     val snapshots = SnapshotBuilder(store, clock)
     val history = HistoryBuilder(store, clock)
@@ -108,10 +118,12 @@ fun Application.module(state: ServerState) {
 
     routing {
         get("/snapshot") {
+            countUsage(state, "snapshot")
             call.response.cacheControl(CacheControl.MaxAge(maxAgeSeconds = 15, visibility = CacheControl.Visibility.Public))
             call.respondText(state.snapshotJson(), ContentType.Application.Json)
         }
         rateLimit(HISTORY_LIMIT) { get("/history") {
+            countUsage(state, "history")
             val params = call.request.queryParameters.names().associateWith { call.request.queryParameters[it] }
             try {
                 val body = state.history.build(params)
@@ -120,6 +132,20 @@ fun Application.module(state: ServerState) {
             } catch (e: BadRequestException) {
                 call.respondText(error(e.message ?: "bad request").toString(), ContentType.Application.Json, HttpStatusCode.BadRequest)
             }
+        } }
+        if (state.usage != null && state.statsPath != null) rateLimit(HISTORY_LIMIT) { get(state.statsPath) {
+            call.response.header("X-Robots-Tag", "noindex, nofollow")
+            call.response.cacheControl(CacheControl.NoStore(null))
+            if (!statsAuthorized(call.request.headers[HttpHeaders.Authorization], state.statsPassword)) {
+                call.response.header(HttpHeaders.WWWAuthenticate, "Basic realm=\"Voimakiikari\", charset=\"UTF-8\"")
+                call.respondText("Login needed", status = HttpStatusCode.Unauthorized)
+                return@get
+            }
+            val days = call.request.queryParameters["days"]?.toIntOrNull()?.coerceIn(1, 366) ?: 30
+            val usage = state.usage
+            val today = usage.today()
+            val html = StatsPage.render(usage.rows(today.minusDays(days - 1L)), today, days, state.releases, "Helsinki")
+            call.respondText(html, ContentType.Text.Html.withCharset(Charsets.UTF_8))
         } }
         get("/health") {
             call.response.cacheControl(CacheControl.NoCache(null))
@@ -135,6 +161,23 @@ fun Application.module(state: ServerState) {
 }
 
 private val HISTORY_LIMIT = RateLimitName("history")
+
+private fun RoutingContext.countUsage(state: ServerState, endpoint: String) {
+    val usage = state.usage ?: return
+    val headers = call.request.headers
+    runCatching {
+        usage.record(endpoint, call.request.origin.remoteHost, headers[HttpHeaders.UserAgent], headers["X-Voimakiikari-Client"], headers["X-Voimakiikari-View"])
+    }
+}
+
+/** No password set: open (the address itself is the secret). Otherwise basic auth with any user name. */
+internal fun statsAuthorized(authorization: String?, password: String?): Boolean {
+    if (password.isNullOrEmpty()) return true
+    val encoded = authorization?.takeIf { it.startsWith("Basic ", ignoreCase = true) }?.substring(6)?.trim() ?: return false
+    val decoded = runCatching { String(Base64.getDecoder().decode(encoded), Charsets.UTF_8) }.getOrNull() ?: return false
+    val given = decoded.substringAfter(':', "")
+    return MessageDigest.isEqual(given.toByteArray(), password.toByteArray())
+}
 
 /**
  * Always answered with 200 so the container healthcheck only reflects whether the

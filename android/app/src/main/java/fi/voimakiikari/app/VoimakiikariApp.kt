@@ -1,6 +1,7 @@
 package fi.voimakiikari.app
 
 import android.app.Application
+import android.os.Build
 import androidx.room.Room
 import fi.voimakiikari.app.alerts.GridAlerts
 import fi.voimakiikari.app.data.AppDatabase
@@ -34,6 +35,10 @@ class VoimakiikariApp : Application() {
         val client = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
+            // The server counts use per app version from this (no IDs, see server Usage.kt).
+            .addNetworkInterceptor { chain ->
+                chain.proceed(chain.request().newBuilder().header("User-Agent", USER_AGENT).build())
+            }
             .build()
         val api = Retrofit.Builder()
             .baseUrl(BuildConfig.BASE_URL)
@@ -44,5 +49,10 @@ class VoimakiikariApp : Application() {
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
         PowerRepository(api, db.cache())
+    }
+
+    companion object {
+        /** For example `Voimakiikari/0.1.0-beta.7 (Android 15)`. */
+        val USER_AGENT = "Voimakiikari/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE})"
     }
 }

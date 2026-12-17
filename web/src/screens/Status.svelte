@@ -21,7 +21,7 @@
 
   async function load() {
     try {
-      history = await fetchHistory(KEYS, '24h');
+      history = await fetchHistory(KEYS, '24h', 'status');
     } catch {
       // Charts keep what they have.
     }

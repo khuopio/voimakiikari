@@ -28,12 +28,21 @@ data class Config(
     /** Poll Olkiluoto unit output from tvo.fi. */
     val tvoEnabled: Boolean = true,
     val tvoInterval: Duration = Duration.ofMinutes(5),
+    /** Count API use per day and client (see [UsageStats]). */
+    val usageStatsEnabled: Boolean = true,
+    /** Where the usage page is served, set in .env only; null means no page. */
+    val statsPath: String? = null,
+    /** If set, the usage page asks for it (HTTP basic auth, any user name). */
+    val statsPassword: String? = null,
+    /** GitHub repository whose release APK downloads the usage page shows; empty turns it off. */
+    val githubRepo: String? = "khuopio/voimakiikari",
 ) {
     override fun toString(): String =
         "Config(fingridApiKey=${mask(fingridApiKey)}, entsoeApiKey=${mask(entsoeApiKey)}, port=$port, dbPath=$dbPath, " +
             "fingridBaseUrl=$fingridBaseUrl, fingridSpacing=$fingridSpacing, fingridDailyBudget=$fingridDailyBudget, " +
             "priceSource=$priceSource, pollingEnabled=$pollingEnabled, backupDir=${resolvedBackupDir() ?: "off"}, " +
-            "backupKeep=$backupKeep, historyPerMinute=$historyPerMinute, tvoEnabled=$tvoEnabled, tvoInterval=$tvoInterval)"
+            "backupKeep=$backupKeep, historyPerMinute=$historyPerMinute, tvoEnabled=$tvoEnabled, tvoInterval=$tvoInterval, " +
+            "usageStatsEnabled=$usageStatsEnabled, statsPassword=${mask(statsPassword)}, githubRepo=${githubRepo ?: "off"})"
 
     fun resolvedBackupDir(): String? = when {
         backupDir == null -> java.io.File(dbPath).absoluteFile.parentFile?.resolve("backup")?.path
@@ -64,6 +73,10 @@ data class Config(
                 tvoEnabled = str("TVO_ENABLED")?.toBooleanStrictOrNull() ?: defaults.tvoEnabled,
                 // Never faster than every 2 minutes: this is someone else's website.
                 tvoInterval = str("TVO_POLL_MINUTES")?.toLong()?.coerceAtLeast(2)?.let { Duration.ofMinutes(it) } ?: defaults.tvoInterval,
+                usageStatsEnabled = str("USAGE_STATS")?.toBooleanStrictOrNull() ?: defaults.usageStatsEnabled,
+                statsPath = str("STATS_PATH")?.let { if (it.startsWith("/")) it else "/$it" },
+                statsPassword = str("STATS_PASSWORD"),
+                githubRepo = env["GITHUB_REPO"]?.trim()?.let { it.ifEmpty { null } } ?: defaults.githubRepo,
             )
         }
     }

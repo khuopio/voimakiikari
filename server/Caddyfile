@@ -9,6 +9,10 @@
 # server is being updated. The same answer is given on purpose while the file
 # server/maintenance/on exists on the host (mounted at /srv/maintenance), for longer breaks;
 # creating or removing it takes effect at once, without a reload.
+#
+# Usage stats: the private page at STATS_PATH (set in .env; no page when unset)
+# is served by the server on the web domain only; the API domain answers 404 for it.
+# /.stats-off is only a stand-in that the server never answers.
 
 {
 	servers {
@@ -72,6 +76,10 @@
 		@notRead not method GET HEAD
 		respond @notRead 405
 
+		# The usage page lives on the web domain only.
+		@stats path {$STATS_PATH:/.stats-off}
+		respond @stats 404
+
 		import unavailable @maintenance
 		import server_proxy
 	}
@@ -113,6 +121,13 @@
 	route {
 		@notRead not method GET HEAD
 		respond @notRead 405
+
+		# The private usage page, answered by the server (noindex, see server/README).
+		@stats path {$STATS_PATH:/.stats-off}
+		handle @stats {
+			import unavailable @maintenance
+			import server_proxy
+		}
 
 		# /api/snapshot reaches the server as /snapshot.
 		handle_path /api/* {

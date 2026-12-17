@@ -23,7 +23,7 @@
 
   async function load(r: HistoryRange) {
     try {
-      const h = await fetchHistory(KEYS, r);
+      const h = await fetchHistory(KEYS, r, 'production');
       if (r !== range) return;
       history = h;
       // Rows (change, sparkline, today's low and high) always use the last 24 h.
