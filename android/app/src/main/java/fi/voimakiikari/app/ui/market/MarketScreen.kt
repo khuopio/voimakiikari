@@ -60,7 +60,6 @@ import fi.voimakiikari.app.ui.common.SourceFooter
 import fi.voimakiikari.app.ui.common.TitleWithTip
 import fi.voimakiikari.app.ui.common.ValueChart
 import fi.voimakiikari.app.ui.common.currentLocale
-import fi.voimakiikari.app.ui.common.formatMw
 import fi.voimakiikari.app.ui.common.helsinkiClock
 import fi.voimakiikari.app.ui.common.localName
 import fi.voimakiikari.app.ui.common.scrubbable
@@ -455,7 +454,7 @@ private fun CapacityCard(state: MarketUiState) {
             val import = stringResource(R.string.cap_import)
             for (c in state.capacity) {
                 val color = parseBorderColor(c.border.color)
-                val mw = { v: Double? -> v?.let { "${formatMw(it)} MW" } ?: "–" }
+                val mw = { v: Double? -> v?.let { String.format(locale, "%,.0f MW", it) } ?: "–" }
                 val nowS = state.now.epochSecond
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
                     Text("● ", color = color, style = MaterialTheme.typography.labelLarge)
