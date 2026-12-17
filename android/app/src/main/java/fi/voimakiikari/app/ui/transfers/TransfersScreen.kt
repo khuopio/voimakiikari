@@ -256,7 +256,7 @@ private fun BorderCard(state: BorderState) {
                     color = color,
                 )
             }
-            if (state.hasCapacity) CapacityBar(state)
+            if (state.hasCapacity || state.border.linkMw != null) CapacityBar(state)
             state.time?.let {
                 Text(
                     stringResource(R.string.updated_at, it.helsinkiClock()),
@@ -270,54 +270,62 @@ private fun BorderCard(state: BorderState) {
 }
 
 /**
- * Flow against intraday capacity. The bar's centre is zero, import fills to the left
- * and export to the right, each side scaled to its own capacity.
+ * Flow against the link's size. The bar's centre is zero, import fills to the left and export
+ * to the right. Below it is what Fingrid still offers for intraday trade, as text only: that
+ * figure is what is left after the day-ahead market, so the flow is often larger.
  */
 @Composable
 private fun CapacityBar(state: BorderState) {
+    val link = state.border.linkMw
     val exportCap = state.exportCapMw
     val importCap = state.importCapMw
-    if (exportCap == null && importCap == null) return
+    val showIntraday = state.hasCapacity && !state.capStale && (exportCap != null || importCap != null)
+    if (link == null && !showIntraday) return
     val mw = state.mw ?: 0.0
-    val fraction = when {
-        mw > 0 && exportCap != null && exportCap > 0 -> (mw / exportCap).coerceIn(0.0, 1.0)
-        mw < 0 && importCap != null && importCap > 0 -> (-mw / importCap).coerceIn(0.0, 1.0)
-        else -> 0.0
-    }.toFloat()
-    val fill = if (state.stale || state.capStale) {
+    val fraction = (state.linkUse ?: 0.0).toFloat()
+    val fill = if (state.stale) {
         MaterialTheme.colorScheme.outline
     } else {
         parseBorderColor(state.border.color)
     }
     val track = MaterialTheme.colorScheme.surfaceVariant
     Column(Modifier.padding(top = 8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(track),
-        ) {
-            // Left half: import.
-            Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.End) {
-                if (mw < 0 && fraction > 0f) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(fill))
+        if (link != null) {
+            Row(
+                Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)).background(track),
+            ) {
+                // Left half: import.
+                Row(Modifier.weight(1f).fillMaxHeight(), horizontalArrangement = Arrangement.End) {
+                    if (mw < 0 && fraction > 0f) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(fill))
+                    }
+                }
+                Box(Modifier.width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
+                // Right half: export.
+                Row(Modifier.weight(1f).fillMaxHeight()) {
+                    if (mw > 0 && fraction > 0f) {
+                        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(fill))
+                    }
                 }
             }
-            Box(Modifier.width(2.dp).fillMaxHeight().background(MaterialTheme.colorScheme.outline))
-            // Right half: export.
-            Row(Modifier.weight(1f).fillMaxHeight()) {
-                if (mw > 0 && fraction > 0f) {
-                    Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).background(fill))
-                }
-            }
+            Text(
+                stringResource(R.string.link_capacity, formatMw(link.toDouble())),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
-        Text(
-            stringResource(
-                R.string.capacity_line,
-                exportCap?.let { formatMw(it) } ?: "–",
-                importCap?.let { formatMw(it) } ?: "–",
-            ),
-            style = MaterialTheme.typography.labelSmall,
-            color = valueColor(state.capStale),
-            modifier = Modifier.padding(top = 4.dp),
-        )
+        if (showIntraday) {
+            Text(
+                stringResource(
+                    R.string.capacity_line,
+                    exportCap?.let { formatMw(it) } ?: "–",
+                    importCap?.let { formatMw(it) } ?: "–",
+                ),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

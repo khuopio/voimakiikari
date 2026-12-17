@@ -28,7 +28,8 @@
     <string name="no_flow">Ei siirtoa</string>
     <string name="no_data">Ei tietoa</string>
     <string name="mw_value">%1$s MW</string>
-    <string name="capacity_line">Päivänsisäinen kapasiteetti: vienti %1$s MW, tuonti %2$s MW</string>
+    <string name="link_capacity">Yhteyden siirtokyky %1$s MW</string>
+    <string name="capacity_line">Vapaana päivänsisäiseen kauppaan: vienti %1$s MW, tuonti %2$s MW</string>
     <string name="link_ac">AC</string>
     <string name="link_dc">DC</string>
     <string name="link_none">Ei käytössä</string>
@@ -140,7 +141,7 @@
     <string name="tip_alerts">Sovellus tarkistaa sähköjärjestelmän taustalla noin 15 minuutin välein myös silloin, kun se on suljettu, ja heti aina kun se päivittyy auki ollessaan. Android voi viivästää taustatarkistuksia, kun puhelin on lepotilassa, joten hälytys voi tulla muutosta myöhemmin.\n\nTaajuushälytys tulee kerran poikkeamaa kohden. Seuraava voi tulla vasta, kun taajuus on palannut lähelle 50 Hz:ä ja vähintään 30 minuuttia on kulunut.\n\nFingrid julkaisee taajuuden kolmen minuutin arvona, joten hyvin lyhyet heilahdukset eivät näy.\n\nInertiahälytys tulee, kun pohjoismainen inertia laskee alle 150 GWs:n, ja uudelleen, jos se laskee alle 120 GWs:n. Uusi hälytys voi tulla vasta, kun inertia on noussut 10 GWs tason yläpuolelle, ja samasta tasosta enintään kerran kolmessa tunnissa. Se on oletuksena pois päältä, koska matala inertia on kesäöinä tavallista.</string>
     <string name="tip_frequency">Taajuus kertoo tuotannon ja kulutuksen tasapainosta koko pohjoismaisella synkronialueella. Kun kulutus on tuotantoa suurempi, taajuus laskee alle 50 Hz:n; kun tuotanto on suurempi, se nousee.\n\nNormaali alue on 49,9–50,1 Hz. Sen ulkopuolella reservit alkavat toimia, ja suuret poikkeamat voivat johtaa automaattiseen kulutuksen irtikytkentään.</string>
     <string name="tip_kinetic_energy">Inertia on verkkoon kytkettyjen generaattorien ja moottorien pyörivien massojen liike-energiaa. Se vastustaa äkillisiä taajuuden muutoksia.\n\nYdin-, vesi- ja lämpövoimalaitokset tuovat inertiaa; vaihtosuuntaajilla liitetty tuuli- ja aurinkovoima tuo sitä tuskin lainkaan. Fingrid rajoittaa suurinta yksittäistä vikaa, kuten Olkiluoto 3:a, kun inertia on matala.\n\nKeltainen tarkoittaa alle 150 GWs:ää ja punainen alle 120 GWs:ää. Ne ovat pohjoismaisten kantaverkkoyhtiöiden inertiaraportin mitoitustasoja: niiden alapuolella verkko nojaa enemmän nopeaan taajuusreserviin. Ne eivät ole virallisia hälytysrajoja. Inertia on usein matala kesäöinä.</string>
-    <string name="tip_transfers">Rajajohtojen siirrot. Nuolet osoittavat siirron suunnan; vienti tarkoittaa sähköä, joka lähtee Suomesta.\n\nPalkit vertaavat siirtoa Fingridin kullekin rajalle julkaisemaan päivänsisäiseen siirtokapasiteettiin.</string>
+    <string name="tip_transfers">Rajajohtojen siirrot. Nuolet osoittavat siirron suunnan; vienti tarkoittaa sähköä, joka lähtee Suomesta.\n\nPalkit vertaavat siirtoa yhteyden siirtokykyyn. Niiden alla on Fingridin päivänsisäiseen kauppaan vuorokausimarkkinan jälkeen vielä tarjoama kapasiteetti; siirto voi olla sitä suurempi.</string>
     <string name="tip_fossil_free">Ydin-, tuuli-, vesi- ja aurinkovoiman osuus tuotannosta. Yhteistuotantoa ei lasketa mukaan, vaikka osa siitä polttaa biomassaa.</string>
     <string name="tip_boilers">Suuret sähkökattilat lämmittävät kaukolämpövettä. Ne käyvät lähinnä halvan sähkön aikaan, esimerkiksi tuulisina öinä, ja voivat sammua nopeasti, kun sähköstä on pulaa.</string>
     <string name="tip_batteries">Suomen verkkoon liitetyt suuret akkuvarastot. Ne tuottavat pääasiassa taajuusreservejä: ne lataavat tai purkavat sekunneissa pitääkseen taajuuden lähellä 50 Hz:ä.</string>

@@ -47,9 +47,16 @@ data class Border(
     val flowDatasetId: Int,
     /** Multiplier that turns the published value into positive = export from Finland. */
     val sign: Int,
+    /** Fingrid's intraday capacities: what is still free for intraday trade, not the link's size. */
     val exportCapId: Int?,
     val importCapId: Int?,
     val color: String,
+    /**
+     * The most the link can carry for the market, in MW, the same in both directions. Fingrid's
+     * maximum NTC: Fenno-Skan 1+2 1,200 MW and Estlink 1+2 1,016 MW; FI-SE1 2,000 MW each way
+     * since the Aurora Line (November 2025). Null where Fingrid gives no figure.
+     */
+    val linkMw: Int? = null,
 )
 
 data class ProductionType(
@@ -127,9 +134,9 @@ object Registry {
     )
 
     val borders: List<Border> = listOf(
-        Border("SE1", "Pohjois-Ruotsi", "Northern Sweden", LinkType.AC, 87, +1, 44, 38, "#2E7D32"),
-        Border("SE3", "Keski-Ruotsi", "Central Sweden", LinkType.DC, 89, +1, 45, 39, "#1565C0"),
-        Border("EE", "Viro", "Estonia", LinkType.DC, 180, +1, 114, 111, "#6A1B9A"),
+        Border("SE1", "Pohjois-Ruotsi", "Northern Sweden", LinkType.AC, 87, +1, 44, 38, "#2E7D32", linkMw = 2000),
+        Border("SE3", "Keski-Ruotsi", "Central Sweden", LinkType.DC, 89, +1, 45, 39, "#1565C0", linkMw = 1200),
+        Border("EE", "Viro", "Estonia", LinkType.DC, 180, +1, 114, 111, "#6A1B9A", linkMw = 1016),
         Border("NO", "Norja", "Norway", LinkType.AC, 187, +1, null, null, "#C62828"),
         // Open question in the spec: whether the Åland cable is AC or DC.
         Border("AX_SE", "Ahvenanmaa–Ruotsi", "Åland–Sweden", LinkType.AC, 90, +1, null, null, "#00838F"),

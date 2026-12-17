@@ -77,6 +77,17 @@ class TransfersTest {
     }
 
     @Test
+    fun barsUseLinkSizeNotIntradayCapacity() {
+        val byCode = borderStates(snapshot, now).associateBy { it.border.code }
+        // SE1: 812 MW import on the 2,000 MW link, even though intraday import is 1,200 MW.
+        assertEquals(812.0 / 2000.0, byCode.getValue("SE1").linkUse!!, 0.001)
+        // EE: 1,044 MW is above the 1,016 MW market figure; the bar stops at full.
+        assertEquals(1.0, byCode.getValue("EE").linkUse!!, 0.0)
+        assertEquals(1000.0 / 1200.0, byCode.getValue("SE3").linkUse!!, 0.001)
+        assertNull(byCode.getValue("NO").linkUse)
+    }
+
+    @Test
     fun netPositionSumsMainlandBordersOnly() {
         val net = netPosition(borderStates(snapshot, now), snapshot.consumptionMw)!!
         // -812 - 1000 + 1044 + 0; Åland (50) is not a Finnish border flow.
