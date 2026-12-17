@@ -380,11 +380,12 @@ private fun HistoryCard(
                     labels = state.borders.associate { it.border.code to it.border.localName() },
                 )
                 Spacer(Modifier.height(8.dp))
-                // The series names in two rows, in columns of equal width so they line up.
+                // Two series names per row, in columns of equal width so they line up and the
+                // names have room.
                 val shown = state.borders.map { it.border }.filter { b -> state.chart.any { it.code == b.code } }
-                val perRow = (shown.size + 1) / 2
+                val perRow = 2
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (row in shown.chunked(perRow.coerceAtLeast(1))) {
+                    for (row in shown.chunked(perRow)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (slot in 0 until perRow) {
                                 val border = row.getOrNull(slot)
