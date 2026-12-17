@@ -49,6 +49,15 @@ fun main() {
     val pricePoller = PricePoller(priceSource, store, clock)
     scope.launch { pricePoller.run() }
 
+    val tvo = if (config.tvoEnabled) TvoPoller(TvoClient(http)::fetch, store, clock, config.tvoInterval) else null
+    tvo?.let { scope.launch { it.run() } }
+
+    val units = config.entsoeApiKey?.let { key ->
+        val client = EntsoeUnitClient(http, config.entsoeBaseUrl, key)
+        EntsoeUnitPoller(client::nuclear, store, clock)
+    }
+    units?.let { scope.launch { it.run() } }
+
     val backups = config.resolvedBackupDir()?.let { Backups(store, File(it), clock, config.backupKeep) }
     scope.launch {
         while (true) {
@@ -58,7 +67,7 @@ fun main() {
         }
     }
 
-    val state = ServerState(store, clock, poller, limiter, priceSource.name, historyPerMinute = config.historyPerMinute, prices = pricePoller)
+    val state = ServerState(store, clock, poller, limiter, priceSource.name, historyPerMinute = config.historyPerMinute, prices = pricePoller, tvo = tvo, units = units)
     val server = embeddedServer(ServerCIO, port = config.port, host = "0.0.0.0") { module(state) }
     Runtime.getRuntime().addShutdownHook(
         Thread {

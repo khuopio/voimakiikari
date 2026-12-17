@@ -25,12 +25,15 @@ data class Config(
     val backupKeep: Int = 2,
     /** /history requests allowed per client IP per minute. */
     val historyPerMinute: Int = 120,
+    /** Poll Olkiluoto unit output from tvo.fi. */
+    val tvoEnabled: Boolean = true,
+    val tvoInterval: Duration = Duration.ofMinutes(5),
 ) {
     override fun toString(): String =
         "Config(fingridApiKey=${mask(fingridApiKey)}, entsoeApiKey=${mask(entsoeApiKey)}, port=$port, dbPath=$dbPath, " +
             "fingridBaseUrl=$fingridBaseUrl, fingridSpacing=$fingridSpacing, fingridDailyBudget=$fingridDailyBudget, " +
             "priceSource=$priceSource, pollingEnabled=$pollingEnabled, backupDir=${resolvedBackupDir() ?: "off"}, " +
-            "backupKeep=$backupKeep, historyPerMinute=$historyPerMinute)"
+            "backupKeep=$backupKeep, historyPerMinute=$historyPerMinute, tvoEnabled=$tvoEnabled, tvoInterval=$tvoInterval)"
 
     fun resolvedBackupDir(): String? = when {
         backupDir == null -> java.io.File(dbPath).absoluteFile.parentFile?.resolve("backup")?.path
@@ -58,6 +61,9 @@ data class Config(
                 backupDir = env["BACKUP_DIR"]?.trim(),
                 backupKeep = str("BACKUP_KEEP")?.toInt() ?: defaults.backupKeep,
                 historyPerMinute = str("HISTORY_PER_MINUTE")?.toInt() ?: defaults.historyPerMinute,
+                tvoEnabled = str("TVO_ENABLED")?.toBooleanStrictOrNull() ?: defaults.tvoEnabled,
+                // Never faster than every 2 minutes: this is someone else's website.
+                tvoInterval = str("TVO_POLL_MINUTES")?.toLong()?.coerceAtLeast(2)?.let { Duration.ofMinutes(it) } ?: defaults.tvoInterval,
             )
         }
     }
