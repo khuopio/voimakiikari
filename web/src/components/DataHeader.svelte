@@ -16,7 +16,14 @@
   {/if}
 </div>
 
-{#if live.error}
+{#if live.maintenance}
+  <div class="card maintenance" role="status">
+    <span>
+      <strong>{t('maintenanceTitle')}</strong>
+      {live.fetchedAt ? t('maintenanceShowing', formatTime(live.fetchedAt, i18n.lang, live.now)) : t('maintenanceNoData')}
+    </span>
+  </div>
+{:else if live.error}
   <div class="card error">
     {#if live.fetchedAt}
       {t('offlineShowing', formatTime(live.fetchedAt, i18n.lang, live.now))}
@@ -35,6 +42,10 @@
   .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
   h2 { font-size: 1.15rem; }
   .error { margin-bottom: 12px; display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+  .maintenance {
+    margin-bottom: 12px;
+    background: color-mix(in srgb, #1565c0 14%, var(--surface));
+  }
   .error button {
     background: none;
     border: 1px solid var(--outline);

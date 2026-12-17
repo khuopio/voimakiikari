@@ -229,6 +229,7 @@ These figures assume one dataset per call. If the API's multi-dataset query retu
 - **App refresh:** the app fetches the snapshot every 60 seconds while in the foreground, and history only when a chart opens or its range changes.
 - **Widget refresh:** WorkManager updates the widget every 15 minutes, the shortest periodic interval Android allows.
 - **Offline:** the app shows the last Room snapshot with its age, and charts keep their cached history.
+- **Server updates:** while the cache server restarts or is in maintenance, Caddy answers the API with HTTP 503 `{"maintenance":true}`. The apps then show "the server is being updated" over their cached data instead of an error, and retry the snapshot every 15 seconds until it answers.
 
 ## Build phases and open questions
 

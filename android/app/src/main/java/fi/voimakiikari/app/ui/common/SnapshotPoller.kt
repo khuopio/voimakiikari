@@ -17,18 +17,23 @@ import java.time.Instant
 
 /**
  * Refreshes `/snapshot` every 60 seconds for as long as [ticker] is collected, which a
- * ViewModel does only while its screen is visible (spec: "App refresh").
+ * ViewModel does only while its screen is visible (spec: "App refresh"). After a failure it
+ * tries again every [retryMillis], so the data comes back soon after a server update.
  */
 class SnapshotPoller(
     private val repository: PowerRepository,
     private val clock: Clock = Clock.systemUTC(),
     private val intervalMillis: Long = 60_000L,
+    private val retryMillis: Long = 15_000L,
 ) {
     private val _refreshing = MutableStateFlow(false)
     private val _offline = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
-    /** True when the last refresh failed; the cached snapshot is still shown. */
+    /**
+     * True when the last refresh failed; the cached snapshot is still shown. Not set while the
+     * server is being updated: the app-wide maintenance note covers that.
+     */
     val offline: StateFlow<Boolean> = _offline.asStateFlow()
 
     /** The current time, emitted before and after each refresh. */
@@ -37,13 +42,16 @@ class SnapshotPoller(
             emit(clock.instant())
             refresh()
             emit(clock.instant())
-            delay(intervalMillis)
+            delay(if (failed) retryMillis else intervalMillis)
         }
     }
 
+    private var failed = false
+
     suspend fun refresh() {
         _refreshing.value = true
-        _offline.value = repository.refreshSnapshot().isFailure
+        failed = repository.refreshSnapshot().isFailure
+        _offline.value = failed && !repository.maintenance.value
         _refreshing.value = false
     }
 }

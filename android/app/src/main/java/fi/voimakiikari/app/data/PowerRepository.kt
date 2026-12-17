@@ -1,12 +1,17 @@
 package fi.voimakiikari.app.data
 
+import fi.voimakiikari.app.domain.isMaintenanceResponse
 import fi.voimakiikari.registry.Registry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import retrofit2.HttpException
 import java.time.Clock
 import java.time.Instant
 
@@ -23,6 +28,14 @@ class PowerRepository(
     private val json: Json = AppJson,
     private val clock: Clock = Clock.systemUTC(),
 ) {
+    private val _maintenance = MutableStateFlow(false)
+
+    /**
+     * True while the last request got the server's "being updated" answer, until the next
+     * request gets through (or fails some other way).
+     */
+    val maintenance: StateFlow<Boolean> = _maintenance.asStateFlow()
+
     val snapshot: Flow<Cached<Snapshot>?> = observe(SNAPSHOT_KEY) { json.decodeFromString<Snapshot>(it) }
 
     fun borderHistory(range: HistoryRange): Flow<Cached<History>?> = history(BORDER_KEYS, range)
@@ -61,10 +74,13 @@ class PowerRepository(
             try {
                 val body = download()
                 dao.put(CachedResponse(key, body, clock.millis()))
+                _maintenance.value = false
                 Result.success(Unit)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                _maintenance.value = e is HttpException &&
+                    isMaintenanceResponse(e.code(), runCatching { e.response()?.errorBody()?.string() }.getOrNull())
                 Result.failure(e)
             }
         }

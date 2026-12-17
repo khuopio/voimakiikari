@@ -14,7 +14,10 @@ import androidx.compose.ui.unit.dp
 import fi.voimakiikari.app.R
 import fi.voimakiikari.app.domain.FeedNotice
 
-/** A slim note above every screen when the server reports trouble with its data feeds. */
+/**
+ * A slim note above every screen when the server is being updated or reports trouble with
+ * its data feeds.
+ */
 @Composable
 fun FeedStatusNote(notices: List<FeedNotice>, modifier: Modifier = Modifier) {
     if (notices.isEmpty()) return
@@ -27,6 +30,7 @@ fun FeedStatusNote(notices: List<FeedNotice>, modifier: Modifier = Modifier) {
             for (notice in notices) {
                 Text(
                     when (notice) {
+                        FeedNotice.ServerMaintenance -> stringResource(R.string.server_maintenance)
                         is FeedNotice.FingridPaused -> notice.until
                             ?.let { stringResource(R.string.feed_fingrid_paused_until, it.helsinkiClock()) }
                             ?: stringResource(R.string.feed_fingrid_paused)
