@@ -49,21 +49,26 @@ main() {
   echo "$env_now" > .env.deployed
 
   docker image prune -f >/dev/null
+  # Asks Caddy on this host for /health over HTTPS (curl gives up after 5 s), so the whole
+  # path is checked. While the server is still starting Caddy answers 503, and curl -f
+  # retries. No docker exec here: under `timeout` it could stop on the terminal and hang.
+  local domain
+  domain=$(sed -n 's/^DOMAIN=//p' .env | tr -d '"' | tail -n 1)
+  domain=${domain:-api.voimakiikari.net}
   echo -n "Waiting for the server"
   for _ in $(seq 1 30); do
-    # -T 5: busybox wget would otherwise wait 15 minutes for a server that does not answer.
-    if timeout 10 docker compose exec -T caddy wget -T 5 -qO- http://server:8080/health >/dev/null 2>&1; then
+    if curl -fsS -m 5 --resolve "$domain:443:127.0.0.1" "https://$domain/health" -o /dev/null </dev/null 2>/dev/null; then
       echo
-      docker compose ps
-      echo "Done. Check: curl -sS https://api.voimakiikari.net/health"
+      docker compose ps </dev/null
+      echo "Done. Check: curl -sS https://$domain/health"
       return 0
     fi
     echo -n "."
     sleep 2
   done
   echo
-  docker compose ps
-  docker compose logs --tail 30 server caddy
+  docker compose ps </dev/null
+  docker compose logs --tail 30 server caddy </dev/null
   echo "The server did not answer /health within about a minute; see the logs above." >&2
   return 1
 }
