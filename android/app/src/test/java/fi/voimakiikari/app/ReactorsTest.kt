@@ -7,7 +7,6 @@ import fi.voimakiikari.app.data.Snapshot
 import fi.voimakiikari.app.domain.reactorRows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
@@ -29,11 +28,11 @@ class ReactorsTest {
         val t = now.epochSecond
         val history = History(series = mapOf("nuclear.OL3" to HistorySeries(t = listOf(t - 600, t - 300), v = listOf(1560.0, 1565.7))))
         val rows = reactorRows(snapshot, history, now)
-        assertEquals(listOf("OL1", "OL2", "OL3", "LO1", "LO2"), rows.map { it.reactor.code })
+        // LO2 has never had a value, so it is left out.
+        assertEquals(listOf("OL1", "OL2", "OL3", "LO1"), rows.map { it.reactor.code })
         assertFalse(rows[0].stale)
         assertTrue("90 minutes old, TVO updates every 5", rows[1].stale)
         assertFalse("Loviisa: hourly and an hour late is normal", rows[3].stale)
-        assertNull(rows[4].mw)
         assertEquals(2, rows[2].sparkline.size)
     }
 

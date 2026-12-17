@@ -72,7 +72,8 @@
     <string name="day_range">Tänään %1$s–%2$s MW</string>
     <string name="reactors_title">Ydinreaktorit</string>
     <string name="reactor_time">klo %1$s</string>
-    <string name="reactors_note">Olkiluoto TVO:lta muutaman minuutin välein. Loviisa ENTSO-E:n avoimen datan palvelusta tunneittain, noin tunnin viiveellä. Käyrät kattavat 24 tuntia.</string>
+    <string name="reactors_note">Olkiluoto TVO:lta muutaman minuutin välein. Käyrät kattavat 24 tuntia.</string>
+    <string name="reactors_note_loviisa">Loviisa ENTSO-E:n avoimen datan palvelusta tunneittain, noin tunnin viiveellä.</string>
     <string name="production_mix_title">Tuotantorakenne</string>
     <string name="solar_estimate_note">Aurinkovoima on Fingridin ennuste, ei mittaus. Fossiilittomaan lasketaan ydin-, tuuli-, vesi- ja aurinkovoima; yhteistuotantoa ei lasketa, vaikka osa siitä käyttää biomassaa.</string>
 

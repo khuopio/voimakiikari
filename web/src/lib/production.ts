@@ -138,12 +138,15 @@ export interface ReactorRow {
   sparkline: Points;
 }
 
-/** One row per reactor in plant order, or an empty list when the server sends no reactor data. */
+/**
+ * One row per reactor in plant order. A reactor the server has never had a value for is left
+ * out (ENTSO-E publishes no per-unit data for Finland, so Loviisa stays empty for now).
+ */
 export function reactorRows(snapshot: Snapshot | null, history24h: History | null, now: Date): ReactorRow[] {
   const units = snapshot?.nuclearUnits;
   if (!units) return [];
   const nowS = Math.floor(now.getTime() / 1000);
-  return reactors.map((reactor) => {
+  return reactors.filter((reactor) => units[reactor.code]?.mw != null || units[reactor.code]?.t != null).map((reactor) => {
     const time = parseTime(units[reactor.code]?.t);
     return {
       reactor,

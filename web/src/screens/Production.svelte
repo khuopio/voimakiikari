@@ -111,7 +111,10 @@
             <Sparkline points={r.sparkline} color={NUCLEAR_COLOR} width={72} height={24} />
           </div>
         {/each}
-        <p class="muted small">{t('reactorsNote')}</p>
+        <p class="muted small">
+          {t('reactorsNote')}
+          {#if reactorList.some((r) => r.reactor.code.startsWith('LO'))}{t('reactorsNoteLoviisa')}{/if}
+        </p>
       </article>
     {/if}
   </section>

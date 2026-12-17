@@ -32,10 +32,13 @@ data class ReactorRow(
     val sparkline: Points,
 )
 
-/** One row per reactor in plant order, or an empty list when the server sends no reactor data. */
+/**
+ * One row per reactor in plant order. A reactor the server has never had a value for is left
+ * out (ENTSO-E publishes no per-unit data for Finland, so Loviisa stays empty for now).
+ */
 fun reactorRows(snapshot: Snapshot?, history24h: History?, now: Instant): List<ReactorRow> {
     val units = snapshot?.nuclearUnits ?: return emptyList()
-    return REACTORS.map { reactor ->
+    return REACTORS.filter { units[it.code]?.let { v -> v.mw != null || v.t != null } == true }.map { reactor ->
         val value = units[reactor.code]
         val time = parseInstant(value?.t)
         val stale = time != null && Duration.between(
