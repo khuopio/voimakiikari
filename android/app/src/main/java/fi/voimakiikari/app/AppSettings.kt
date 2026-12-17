@@ -23,6 +23,25 @@ class AppSettings(context: Context) {
         _startPage.value = route
     }
 
+    private val _priceInCents = MutableStateFlow(prefs.getBoolean(KEY_PRICE_CENTS, true))
+    private val _priceWithVat = MutableStateFlow(prefs.getBoolean(KEY_PRICE_VAT, true))
+
+    /** Market page: prices in c/kWh (true) or €/MWh (false). */
+    val priceInCents: StateFlow<Boolean> = _priceInCents.asStateFlow()
+
+    /** Market page: prices with VAT 25.5 %. */
+    val priceWithVat: StateFlow<Boolean> = _priceWithVat.asStateFlow()
+
+    fun setPriceInCents(on: Boolean) {
+        prefs.edit().putBoolean(KEY_PRICE_CENTS, on).apply()
+        _priceInCents.value = on
+    }
+
+    fun setPriceWithVat(on: Boolean) {
+        prefs.edit().putBoolean(KEY_PRICE_VAT, on).apply()
+        _priceWithVat.value = on
+    }
+
     fun setCompactLayout(on: Boolean) {
         prefs.edit().putBoolean(KEY_COMPACT, on).apply()
         _compactLayout.value = on
@@ -31,5 +50,7 @@ class AppSettings(context: Context) {
     private companion object {
         const val KEY_COMPACT = "compact_layout"
         const val KEY_START = "start_page"
+        const val KEY_PRICE_CENTS = "price_cents"
+        const val KEY_PRICE_VAT = "price_vat"
     }
 }
