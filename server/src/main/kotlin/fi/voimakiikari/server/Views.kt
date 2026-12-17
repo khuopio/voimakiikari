@@ -132,7 +132,7 @@ class BadRequestException(message: String) : Exception(message)
 /**
  * Builds `/history`. Query parameters:
  * - `series`: comma-separated registry keys or Fingrid IDs (`flow.SE1,flow.SE3` or `87,89`), at most 40.
- *   `price.dayAhead` selects the ENTSO-E day-ahead price, and `nuclear.OL1`…`nuclear.OL3` the Olkiluoto units (from tvo.fi).
+ *   `price.dayAhead` selects the ENTSO-E day-ahead price, `nuclear.OL1`…`nuclear.OL3` the Olkiluoto units (tvo.fi) and `nuclear.LO1`, `nuclear.LO2` the Loviisa units (ENTSO-E).
  * - `range`: `6h`, `24h`, `48h`, `7d` or `30d` (default `24h`), or `from` and `to` as ISO-8601 instants.
  * - `resolution`: `full`, `15m` or `auto` (default). `auto` is full within the last 48 h and 15-minute beyond.
  *
@@ -163,8 +163,8 @@ class HistoryBuilder(private val store: Store, private val clock: Clock) {
                         putJsonObject(key) { dayAhead(from, to) }
                         continue
                     }
-                    val ds = (key.toIntOrNull()?.let { Registry.dataset(it) ?: TvoSeries.dataset(it) }
-                        ?: Registry.dataset(key) ?: TvoSeries.dataset(key))
+                    val ds = (key.toIntOrNull()?.let { Registry.dataset(it) ?: ExtraSeries.dataset(it) }
+                        ?: Registry.dataset(key) ?: ExtraSeries.dataset(key))
                         ?: throw BadRequestException("unknown series: $key")
                     putJsonObject(key) { series(ds, from, to, resolution) }
                 }

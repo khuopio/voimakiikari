@@ -39,6 +39,7 @@ class ServerState(
     val historyPerMinute: Int = 120,
     val prices: PricePoller? = null,
     val tvo: TvoPoller? = null,
+    val units: EntsoeUnitPoller? = null,
 ) {
     val snapshots = SnapshotBuilder(store, clock)
     val history = HistoryBuilder(store, clock)
@@ -174,6 +175,13 @@ internal suspend fun ServerState.healthJson(): JsonObject {
             put("lastSuccess", tvo?.lastSuccess?.toString())
             put("lastError", tvo?.lastError)
             putJsonObject("lastMw") { tvo?.lastValues?.forEach { (unit, mw) -> put(unit, mw) } }
+        }
+        // Loviisa units from ENTSO-E; reported here, never changes the top-level status.
+        putJsonObject("entsoeUnits") {
+            put("enabled", units != null)
+            put("lastSuccess", units?.lastSuccess?.toString())
+            put("lastError", units?.lastError)
+            putJsonArray("unitsSeen") { units?.unitsSeen?.forEach { add(it) } }
         }
         // Kept at the top level for anything that already reads it.
         put("fingridCallsLast24h", limiter?.callsInLast24h())

@@ -79,11 +79,15 @@ Border flows are positive = export from Finland (the registry's sign is applied)
 
 Besides Fingrid, the server reads the output of Olkiluoto units 1–3 from the endpoint behind the production figures on tvo.fi (`POST https://www.tvo.fi/api/jaettu/blocks/haesahkontuotanto.srv`). It is undocumented and not an open-data service, so it is polled once every 5 minutes (288 requests a day), with a `Voimakiikari cache server` User-Agent, and can be turned off with `TVO_ENABLED=false`. The answer's `ol1`, `ol2` and `ol3` values (MW) are stored at the fetch minute as `nuclear.OL1`, `nuclear.OL2` and `nuclear.OL3` (internal ids 900001–900003, which Fingrid does not use), with the same retention as Fingrid samples. They are served only by `/history`, not by `/snapshot`. `/health` shows `tvo.lastSuccess`, `tvo.lastError` and the last values; a TVO failure never makes the server `degraded`.
 
+### Loviisa units (ENTSO-E)
+
+Fortum publishes no machine-readable live output for Loviisa, so the units come from the ENTSO-E Transparency Platform's "Actual generation per generation unit" (16.1.A: `documentType=A73`, `processType=A16`, `psrType=B14` nuclear, Finland). When `ENTSOE_API_KEY` is set, the server asks once an hour for yesterday and today (two requests, one UTC day each, as ENTSO-E allows) and stores the units whose name matches Loviisa 1 or 2 as `nuclear.LO1` and `nuclear.LO2` (ids 900011–900012) at each period start. ENTSO-E publishes these up to about an hour after the period, so they lag the tvo.fi values. `/health` shows `entsoeUnits.lastSuccess`, `lastError` and `unitsSeen` (the unit names in the last answer, to spot a rename); a failure never makes the server `degraded`.
+
 ### `GET /history`
 
 | Parameter | Example | Meaning |
 | --- | --- | --- |
-| `series` | `flow.SE1,flow.SE3` or `87,89` | Registry keys or Fingrid IDs, at most 40. `price.dayAhead` is the ENTSO-E price; `nuclear.OL1`…`nuclear.OL3` are the Olkiluoto units. |
+| `series` | `flow.SE1,flow.SE3` or `87,89` | Registry keys or Fingrid IDs, at most 40. `price.dayAhead` is the ENTSO-E price; `nuclear.OL1`…`nuclear.OL3` are the Olkiluoto units (tvo.fi), `nuclear.LO1`, `nuclear.LO2` the Loviisa units (ENTSO-E). |
 | `range` | `6h`, `24h` (default), `48h`, `7d`, `30d` | Back from now; forecasts also include the next 48 h |
 | `from`, `to` | ISO-8601 instants | Instead of `range`, at most 32 days |
 | `resolution` | `auto` (default), `full`, `15m` | `auto` is full within 48 h and 15-minute averages beyond |

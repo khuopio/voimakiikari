@@ -67,7 +67,7 @@ class EntsoePriceSource(
 
     companion object {
         const val FINLAND_AREA = "10YFI-1--------U"
-        private val PERIOD_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMddHHmm").withZone(ZoneOffset.UTC)
+        internal val PERIOD_FORMAT: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMddHHmm").withZone(ZoneOffset.UTC)
 
         /**
          * Parses a Publication_MarketDocument. Handles both curve types: A01 lists
@@ -75,12 +75,7 @@ class EntsoePriceSource(
          * so gaps are filled forward up to the end of the period.
          */
         fun parseA44(xml: String): List<PricePoint> {
-            val factory = DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = false
-                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                isExpandEntityReferences = false
-            }
-            val doc = factory.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray()))
+            val doc = parseEntsoeXml(xml)
             if (doc.documentElement.tagName.endsWith("Acknowledgement_MarketDocument")) return emptyList()
             val result = sortedMapOf<Instant, PricePoint>()
             for (series in doc.documentElement.childElements("TimeSeries")) {
@@ -108,22 +103,33 @@ class EntsoePriceSource(
             return result.values.toList()
         }
 
-        /** ENTSO-E writes times like `2026-12-04T23:00Z`, without seconds. */
-        private fun normalise(t: String): String =
-            if (Regex("""T\d\d:\d\dZ$""").containsMatchIn(t)) t.replace("Z", ":00Z") else t
-
-        private fun Element.childElements(localName: String): List<Element> {
-            val out = mutableListOf<Element>()
-            val nodes = childNodes
-            for (i in 0 until nodes.length) {
-                val n = nodes.item(i)
-                if (n.nodeType == Node.ELEMENT_NODE && n.nodeName.substringAfter(':') == localName) out += n as Element
-            }
-            return out
-        }
-
-        private fun Element.childText(localName: String): String? = childElements(localName).firstOrNull()?.textContent?.trim()
     }
+}
+
+/** ENTSO-E writes times like `2026-12-04T23:00Z`, without seconds. */
+internal fun normalise(t: String): String =
+    if (Regex("""T\d\d:\d\dZ$""").containsMatchIn(t)) t.replace("Z", ":00Z") else t
+
+internal fun Element.childElements(localName: String): List<Element> {
+    val out = mutableListOf<Element>()
+    val nodes = childNodes
+    for (i in 0 until nodes.length) {
+        val n = nodes.item(i)
+        if (n.nodeType == Node.ELEMENT_NODE && n.nodeName.substringAfter(':') == localName) out += n as Element
+    }
+    return out
+}
+
+internal fun Element.childText(localName: String): String? = childElements(localName).firstOrNull()?.textContent?.trim()
+
+/** Parses ENTSO-E XML safely (no DTDs, no entity expansion). */
+internal fun parseEntsoeXml(xml: String): org.w3c.dom.Document {
+    val factory = DocumentBuilderFactory.newInstance().apply {
+        isNamespaceAware = false
+        setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+        isExpandEntityReferences = false
+    }
+    return factory.newDocumentBuilder().parse(ByteArrayInputStream(xml.toByteArray()))
 }
 
 /** Fetches yesterday, today and tomorrow (Helsinki days) every [interval]. */
