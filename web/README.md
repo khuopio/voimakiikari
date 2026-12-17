@@ -26,7 +26,7 @@ npm run build    # production files in dist/
 ## How it fits together
 
 - **Same origin.** The page and the API are both served from voimakiikari.fi: Caddy serves the files and passes `/api/*` to the cache server with the prefix removed (`server/Caddyfile`). So the browser needs no CORS, and the Content-Security-Policy can allow `'self'` only.
-- **Deploy.** `web/Dockerfile` builds the site and copies it into the Caddy image, so the usual `docker compose up -d --build` in `server/` deploys both. DNS for voimakiikari.fi and www.voimakiikari.fi must point at the host before the first start; `WEB_DOMAIN` in `server/.env` changes the name.
+- **Deploy.** `web/Dockerfile` builds the site and copies it into the Caddy image, so `server/deploy.sh` deploys both. DNS for voimakiikari.fi and www.voimakiikari.fi must point at the host before the first start; `WEB_DOMAIN` in `server/.env` changes the name.
 - **Demo build.** `VITE_DATA=mock` builds a version with generated data that makes no requests. The Web workflow uploads one as the `voimakiikari-web-demo` artifact on every pull request.
 - **Shared with the app.** The map outline is the Android app's `android/app/src/main/assets/map_base.txt`. Border names, colours and the stale and dead-band rules mirror `shared/registry` and the app's `domain/Transfers.kt`; keep them in step when those change.
 - **Languages.** Finnish and English strings are in `src/lib/i18n.svelte.ts`. The first visit follows the browser language; the choice is kept in local storage. Times are shown in Finnish time (Europe/Helsinki).

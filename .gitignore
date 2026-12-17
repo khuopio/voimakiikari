@@ -42,3 +42,6 @@ google-services.json
 
 # Cache server local database
 server/data/
+
+# Manual maintenance switch on the server host
+server/maintenance/on

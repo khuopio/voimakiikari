@@ -3,6 +3,12 @@
 # DOMAIN can be set in server/.env; it defaults to api.voimakiikari.net. WEB_DOMAIN (default
 # voimakiikari.fi) serves the web app, whose files are built into the Caddy image (web/Dockerfile).
 # Per-client rate limiting is done in the server (/history), because stock Caddy has no rate-limit module.
+#
+# Maintenance: while the server container restarts, Caddy holds API requests for up to 10 s and
+# then answers 503 with {"maintenance":true} instead of a bare 502, so the apps can say the
+# server is being updated. The same answer is given on purpose while the file
+# server/maintenance/on exists on the host (mounted at /srv/maintenance), for longer breaks;
+# creating or removing it takes effect at once, without a reload.
 
 {
 	servers {
@@ -12,6 +18,30 @@
 			write 30s
 			idle 2m
 		}
+	}
+}
+
+# The API's "being updated" answer. {args[0]} is the matcher it applies to.
+(unavailable) {
+	header {args[0]} Content-Type "application/json; charset=utf-8"
+	header {args[0]} Cache-Control "no-store"
+	header {args[0]} Retry-After "30"
+	respond {args[0]} `{"maintenance":true,"retryAfterSeconds":30}` 503
+}
+
+# Matches while the manual maintenance switch is on.
+(maintenance_matcher) {
+	@maintenance file {
+		root /srv/maintenance
+		try_files /on
+	}
+}
+
+# Proxies to the server, waiting out a restart for up to 10 s before giving up.
+(server_proxy) {
+	reverse_proxy server:8080 {
+		lb_try_duration 10s
+		lb_try_interval 250ms
 	}
 }
 
@@ -29,16 +59,27 @@
 		-Server
 	}
 
-	# The API is read-only.
-	@notRead not method GET HEAD
-	respond @notRead 405
-
 	# The API takes no request bodies.
 	request_body {
 		max_size 1KB
 	}
 
-	reverse_proxy server:8080
+	import maintenance_matcher
+
+	# route keeps the order as written: 405, then the maintenance switch, then the server.
+	route {
+		# The API is read-only.
+		@notRead not method GET HEAD
+		respond @notRead 405
+
+		import unavailable @maintenance
+		import server_proxy
+	}
+
+	# The server is down or restarting: say so in a form the apps understand.
+	handle_errors 502 503 504 {
+		import unavailable *
+	}
 
 	# One JSON line per request on stdout; Docker rotates it (see docker-compose.yml).
 	log {
@@ -66,6 +107,8 @@
 		max_size 1KB
 	}
 
+	import maintenance_matcher
+
 	# route keeps the order as written, so the 405 comes before the handlers.
 	route {
 		@notRead not method GET HEAD
@@ -73,7 +116,8 @@
 
 		# /api/snapshot reaches the server as /snapshot.
 		handle_path /api/* {
-			reverse_proxy server:8080
+			import unavailable @maintenance
+			import server_proxy
 		}
 
 		handle {
@@ -85,6 +129,11 @@
 			header @page Cache-Control "no-cache"
 			file_server
 		}
+	}
+
+	# Only the API proxy can fail this way; the page itself stays up and shows a notice.
+	handle_errors 502 503 504 {
+		import unavailable *
 	}
 
 	log {

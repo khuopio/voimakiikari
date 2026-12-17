@@ -53,6 +53,9 @@ services:
       - "443:443/udp"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Manual maintenance switch: Caddy answers the API with "being updated" while
+      # maintenance/on exists (see the Caddyfile and README).
+      - ./maintenance:/srv/maintenance:ro
       - caddy-data:/data
       - caddy-config:/config
     logging: *logging

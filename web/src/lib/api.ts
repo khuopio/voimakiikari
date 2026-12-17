@@ -9,8 +9,31 @@ import { borders, flowKey } from './registry';
 const BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? './api';
 export const DEMO = import.meta.env.VITE_DATA === 'mock';
 
+/**
+ * The server is being updated or restarted: Caddy answers 503 with {"maintenance":true}
+ * while the cache server is down, or while the manual maintenance switch is on.
+ */
+export class MaintenanceError extends Error {
+  constructor() {
+    super('Server maintenance');
+    this.name = 'MaintenanceError';
+  }
+}
+
+/** True for Caddy's "being updated" answer (see server/Caddyfile). */
+export async function isMaintenanceResponse(res: Response): Promise<boolean> {
+  if (res.status !== 503) return false;
+  try {
+    const body = (await res.json()) as { maintenance?: unknown };
+    return body?.maintenance === true;
+  } catch {
+    return false;
+  }
+}
+
 async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(`${BASE}${path}`, { signal, headers: { Accept: 'application/json' } });
+  if (await isMaintenanceResponse(res)) throw new MaintenanceError();
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${path}`);
   return (await res.json()) as T;
 }

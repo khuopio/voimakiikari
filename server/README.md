@@ -120,9 +120,23 @@ docker compose logs server | grep "last hour"
 ## Deploy (Hetzner)
 
 ```sh
-cd ~/voimakiikari/server
-docker compose up -d --build
+~/voimakiikari/server/deploy.sh
 ```
+
+`deploy.sh` pulls the code, builds the new images while the old containers keep serving, and then restarts only what changed (Caddy only when the web app or the Caddyfile changed). The API is away for the few seconds the server takes to restart, and Caddy holds requests for up to 10 s meanwhile, so most users see nothing. `docker compose up -d --build` still works, but it does not notice a change to the Caddyfile alone.
+
+### Updating the server: what users see
+
+If the server is down for longer than Caddy waits (10 s), or crashed, Caddy answers API requests with HTTP 503 and `{"maintenance":true,"retryAfterSeconds":30}` instead of an error page. The web app keeps the last data on screen with a "the server is being updated" banner and tries again every 15 seconds; the Android app does the same over its cached data. Both go back to normal on the first good answer.
+
+For a longer planned break (a database repair, moving hosts, anything where the server is stopped on purpose), turn the notice on yourself first. It takes effect at once, without restarting anything:
+
+```sh
+touch ~/voimakiikari/server/maintenance/on     # on: API answers "being updated"
+rm ~/voimakiikari/server/maintenance/on        # off
+```
+
+The website itself stays up in both cases, because Caddy keeps running. Only a restart of the whole host (or of Caddy) takes the site away, for as long as the restart lasts.
 
 `docker-compose.yml` runs two services: the app, reachable only inside the compose network, and Caddy (`Caddyfile`), which is the only public entry point on ports 80 and 443. The Caddy image is built by `web/Dockerfile` and also serves the web app on `voimakiikari.fi` (set `WEB_DOMAIN` in `.env` to change it), with the same API under `voimakiikari.fi/api/`; `www.` redirects there. Point DNS for both names at the host before deploying; until then Caddy keeps retrying their certificates and the API carries on as before. Caddy gets and renews a Let's Encrypt certificate for `api.voimakiikari.net` by itself (set `DOMAIN` in `.env` to use another name), redirects HTTP to HTTPS, adds security headers, compresses JSON with gzip or zstd and answers 405 to anything but GET and HEAD. Certificates live in the `caddy-data` volume. DNS for the domain must point at the host and ports 80 and 443 must be open before the first start.
 
@@ -134,7 +148,7 @@ Both containers run with a read-only root filesystem (writable: the volumes and 
 
 The server writes a `VACUUM INTO` snapshot of the database to `/data/backup` once a day and keeps two. They protect against a corrupted file, not against losing the disk. To copy one off the host: `docker compose cp server:/data/backup ./db-backup`.
 
-After `docker compose up -d --build`, check memory with `docker stats --no-stream`. Update the base images about once a month: `docker compose pull && docker compose build --pull && docker compose up -d`.
+After a deploy, check memory with `docker stats --no-stream`. Update the base images about once a month: `docker compose pull && docker compose build --pull && docker compose up -d`.
 
 ### Host hardening (run once on the server)
 

@@ -63,7 +63,8 @@ fun AppNavigation() {
     val current = backStack?.destination
     val repository = (LocalContext.current.applicationContext as VoimakiikariApp).repository
     val snapshot by repository.snapshot.collectAsStateWithLifecycle(initialValue = null)
-    val notices = feedNotices(snapshot?.value?.serverStatus)
+    val maintenance by repository.maintenance.collectAsStateWithLifecycle()
+    val notices = feedNotices(snapshot?.value?.serverStatus, maintenance)
     val navigateToTab: (Tab) -> Unit = { tab ->
         navController.navigate(tab.route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }

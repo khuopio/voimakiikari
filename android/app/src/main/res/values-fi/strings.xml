@@ -13,6 +13,7 @@
     <string name="data_time">Tiedot ajalta %1$s</string>
     <string name="offline_showing">Palvelimeen ei saatu yhteyttä. Näytetään klo %1$s haetut tiedot.</string>
     <string name="loading">Ladataan…</string>
+    <string name="server_maintenance">Palvelinta päivitetään. Näytetään viimeisimmät tiedot, ja uudet tulevat näkyviin itsestään hetken päästä.</string>
     <string name="error_no_data">Tietoja ei voitu hakea palvelimelta.</string>
     <string name="retry">Yritä uudelleen</string>
     <string name="stale_hint">Harmaat arvot ovat vanhentuneita.</string>
