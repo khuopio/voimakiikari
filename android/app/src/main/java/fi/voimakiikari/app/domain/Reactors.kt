@@ -10,17 +10,24 @@ import java.time.Instant
  * ENTSO-E, hourly and about an hour late, so its values are older without being stale.
  * Same list and rules as the web app's lib/production.ts.
  */
-data class Reactor(val code: String, val name: String, val periodMin: Long, val pollMin: Long) {
+data class Reactor(
+    val code: String,
+    val name: String,
+    val periodMin: Long,
+    val pollMin: Long,
+    /** Line colour in the reactor chart, as on the web. */
+    val color: String,
+) {
     /** The server's `/history` key. */
     val seriesKey: String get() = "nuclear.$code"
 }
 
 val REACTORS: List<Reactor> = listOf(
-    Reactor("OL1", "Olkiluoto 1", 1, 5),
-    Reactor("OL2", "Olkiluoto 2", 1, 5),
-    Reactor("OL3", "Olkiluoto 3", 1, 5),
-    Reactor("LO1", "Loviisa 1", 60, 60),
-    Reactor("LO2", "Loviisa 2", 60, 60),
+    Reactor("OL1", "Olkiluoto 1", 1, 5, "#F9A825"),
+    Reactor("OL2", "Olkiluoto 2", 1, 5, "#EF6C00"),
+    Reactor("OL3", "Olkiluoto 3", 1, 5, "#C62828"),
+    Reactor("LO1", "Loviisa 1", 60, 60, "#1E88E5"),
+    Reactor("LO2", "Loviisa 2", 60, 60, "#6A1B9A"),
 )
 
 data class ReactorRow(
