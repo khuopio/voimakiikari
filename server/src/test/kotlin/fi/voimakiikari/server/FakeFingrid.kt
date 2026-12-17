@@ -19,6 +19,9 @@ class FakeFingrid(private val valueOf: (Int) -> Double = { it.toDouble() }) {
     val calls = mutableListOf<Call>()
     var failWith: HttpStatusCode? = null
 
+    /** Datasets that Fingrid has stopped publishing: no values start after this time. */
+    val publishedUntil = mutableMapOf<Int, Instant>()
+
     val client = HttpClient(
         MockEngine { req ->
             val id = Regex("""/datasets/(\d+)/data""").find(req.url.encodedPath)!!.groupValues[1].toInt()
@@ -28,8 +31,9 @@ class FakeFingrid(private val valueOf: (Int) -> Double = { it.toDouble() }) {
             failWith?.let { return@MockEngine respond("", it) }
             val period = (Registry.dataset(id)?.periodMin ?: 3) * 60L
             var t = (start.epochSecond + period - 1) / period * period
+            val last = minOf(end.epochSecond, publishedUntil[id]?.epochSecond ?: Long.MAX_VALUE)
             val rows = buildList {
-                while (t <= end.epochSecond) {
+                while (t <= last) {
                     add("""{"datasetId":$id,"startTime":"${Instant.ofEpochSecond(t)}","endTime":"${Instant.ofEpochSecond(t + period)}","value":${valueOf(id)}}""")
                     t += period
                 }

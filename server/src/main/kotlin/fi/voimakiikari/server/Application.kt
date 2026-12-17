@@ -1,5 +1,6 @@
 package fi.voimakiikari.server
 
+import fi.voimakiikari.registry.Kind
 import fi.voimakiikari.registry.Registry
 import io.ktor.http.CacheControl
 import io.ktor.http.ContentType
@@ -135,16 +136,25 @@ private val HISTORY_LIMIT = RateLimitName("history")
 
 /**
  * Always answered with 200 so the container healthcheck only reflects whether the
- * server is up; `status` is `degraded` when Fingrid polling is paused or a dataset
- * has gone stale, which is what an outside monitor should alert on.
+ * server is up; `status` is `degraded` when Fingrid polling is paused, a dataset's
+ * fetches keep failing (`fingrid.staleDatasets`), a dataset's newest data is too old
+ * although fetches work (`fingrid.staleData`, see [DataFreshness]), or the day-ahead
+ * prices do not reach far enough (`entsoe.pricesStale`). That is what an outside
+ * monitor should alert on; `staleDataCount` sums the last two.
  */
 internal suspend fun ServerState.healthJson(): JsonObject {
     val now = clock.instant()
     val stale = poller?.staleDatasets(now) ?: emptyList()
     val paused = poller?.pausedUntil?.takeIf { it.isAfter(now) }
     val counts = poller?.counters?.snapshot()
+    val freshness = poller?.dataFreshness(now) ?: emptyMap()
+    val oldData = freshness.filterValues { it.stale }.keys.toList()
+    val priceFreshness = prices?.takeIf { it.configured }?.let { DataFreshness.checkPrices(store, now) }
+    val pricesStale = priceFreshness?.stale == true
+    val healthy = stale.isEmpty() && paused == null && oldData.isEmpty() && !pricesStale
     return buildJsonObject {
-        put("status", if (stale.isEmpty() && paused == null) "ok" else "degraded")
+        put("status", if (healthy) "ok" else "degraded")
+        put("staleDataCount", oldData.size + if (pricesStale) 1 else 0)
         put("time", now.toString())
         put("startedAt", startedAt.toString())
         put("uptimeSeconds", Duration.between(startedAt, now).seconds)
@@ -154,6 +164,8 @@ internal suspend fun ServerState.healthJson(): JsonObject {
         putJsonObject("entsoe") {
             put("lastSuccess", prices?.lastSuccess?.toString())
             put("lastError", prices?.lastError)
+            put("pricesThrough", priceFreshness?.newest?.toString())
+            put("pricesStale", priceFreshness?.stale)
         }
         putJsonObject("fingrid") {
             put("callsLast24h", limiter?.callsInLast24h())
@@ -166,6 +178,7 @@ internal suspend fun ServerState.healthJson(): JsonObject {
             put("last429", poller?.lastRateLimitAt?.toString())
             put("last403", poller?.lastQuotaAt?.toString())
             putJsonArray("staleDatasets") { stale.forEach { add(it) } }
+            putJsonArray("staleData") { oldData.forEach { add(it) } }
         }
         // Kept at the top level for anything that already reads it.
         put("fingridCallsLast24h", limiter?.callsInLast24h())
@@ -176,6 +189,13 @@ internal suspend fun ServerState.healthJson(): JsonObject {
                     put("lastSuccess", s.lastSuccess?.toString())
                     put("nextDue", s.nextDue?.toString())
                     put("lastError", s.lastError)
+                    freshness[id]?.let { f ->
+                        val forecast = Registry.dataset(id)?.kind == Kind.FORECAST
+                        put("newestData", f.newest?.toString())
+                        put(if (forecast) "dataAheadMinutes" else "dataAgeMinutes", f.minutes)
+                        put(if (forecast) "minAheadMinutes" else "maxAgeMinutes", f.limitMinutes)
+                        put("dataStale", f.stale)
+                    }
                 }
             }
         }
