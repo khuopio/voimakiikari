@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { helsinkiMidnight, productionSummary, stack } from './production';
+import { helsinkiMidnight, productionSummary, reactorRows, stack } from './production';
 import { netImportSeries, statusSummary } from './status';
 import type { History, Snapshot } from './model';
 
@@ -85,5 +85,31 @@ describe('status', () => {
     expect(s.production.stale).toBe(true);
     expect(s.netImport.mw).toBe(500);
     expect(s.netImport.changeMw).toBe(100);
+  });
+});
+
+describe('reactorRows', () => {
+  it('lists reactors in plant order and marks old values stale by each source', () => {
+    const snap: Snapshot = {
+      nuclearUnits: {
+        OL1: { mw: 893.8, t: '2026-12-16T10:25:00Z' },
+        OL2: { mw: 742.9, t: '2026-12-16T09:00:00Z' },
+        OL3: { mw: 1565.7, t: '2026-12-16T10:25:00Z' },
+        LO1: { mw: 507, t: '2026-12-16T08:00:00Z' },
+        LO2: { mw: null, t: null },
+      },
+    };
+    const h: History = { series: { 'nuclear.OL3': { t: [t0 - 600, t0], v: [1560, 1565.7] } } };
+    const rows = reactorRows(snap, h, now);
+    expect(rows.map((r) => r.reactor.code)).toEqual(['OL1', 'OL2', 'OL3', 'LO1', 'LO2']);
+    expect(rows[0].stale).toBe(false);
+    expect(rows[1].stale).toBe(true); // 90 min old, TVO updates every 5 min
+    expect(rows[3].stale).toBe(false); // Loviisa: hourly and an hour late is normal
+    expect(rows[4].mw).toBeNull();
+    expect(rows[2].sparkline.v).toEqual([1560, 1565.7]);
+  });
+
+  it('is empty when the server sends no reactor data', () => {
+    expect(reactorRows(snapshot, null, now)).toEqual([]);
   });
 });

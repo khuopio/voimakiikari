@@ -107,3 +107,50 @@ export function stack(history: History | null, from: number, to: number): Stacke
   }
   return { t: times, tops, own };
 }
+
+/**
+ * Finland's reactors. Olkiluoto comes from TVO's website every few minutes; Loviisa from
+ * ENTSO-E, hourly and about an hour late, so its values are older without being stale.
+ * Same list and rules as the app's domain/Reactors.kt.
+ */
+export interface Reactor {
+  code: string;
+  series: string;
+  nameFi: string;
+  nameEn: string;
+  periodMin: number;
+  pollMin: number;
+}
+
+export const reactors: Reactor[] = [
+  { code: 'OL1', series: 'nuclear.OL1', nameFi: 'Olkiluoto 1', nameEn: 'Olkiluoto 1', periodMin: 1, pollMin: 5 },
+  { code: 'OL2', series: 'nuclear.OL2', nameFi: 'Olkiluoto 2', nameEn: 'Olkiluoto 2', periodMin: 1, pollMin: 5 },
+  { code: 'OL3', series: 'nuclear.OL3', nameFi: 'Olkiluoto 3', nameEn: 'Olkiluoto 3', periodMin: 1, pollMin: 5 },
+  { code: 'LO1', series: 'nuclear.LO1', nameFi: 'Loviisa 1', nameEn: 'Loviisa 1', periodMin: 60, pollMin: 60 },
+  { code: 'LO2', series: 'nuclear.LO2', nameFi: 'Loviisa 2', nameEn: 'Loviisa 2', periodMin: 60, pollMin: 60 },
+];
+
+export interface ReactorRow {
+  reactor: Reactor;
+  mw: number | null;
+  time: Date | null;
+  stale: boolean;
+  sparkline: Points;
+}
+
+/** One row per reactor in plant order, or an empty list when the server sends no reactor data. */
+export function reactorRows(snapshot: Snapshot | null, history24h: History | null, now: Date): ReactorRow[] {
+  const units = snapshot?.nuclearUnits;
+  if (!units) return [];
+  const nowS = Math.floor(now.getTime() / 1000);
+  return reactors.map((reactor) => {
+    const time = parseTime(units[reactor.code]?.t);
+    return {
+      reactor,
+      mw: units[reactor.code]?.mw ?? null,
+      time,
+      stale: isStale(time, reactor.periodMin, reactor.pollMin, now),
+      sparkline: between(points(history24h, reactor.series), nowS - 24 * 3600, nowS),
+    };
+  });
+}

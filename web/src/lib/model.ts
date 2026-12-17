@@ -39,6 +39,8 @@ export interface Snapshot {
   prices?: Prices | null;
   timestamps?: Record<string, string | null>;
   production?: Record<string, { mw?: number | null; t?: string | null; estimate?: boolean }>;
+  /** Individual reactors by unit code (OL1–OL3 from TVO, LO1–LO2 from ENTSO-E); absent from older servers. */
+  nuclearUnits?: Record<string, { mw?: number | null; t?: string | null }> | null;
   borders?: Record<string, BorderValue>;
   source?: string | null;
   serverStatus?: { status?: string | null; fingrid?: FeedStatus | null; entsoe?: FeedStatus | null } | null;

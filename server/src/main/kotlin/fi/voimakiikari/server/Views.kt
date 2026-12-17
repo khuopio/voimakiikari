@@ -91,6 +91,16 @@ class SnapshotBuilder(private val store: Store, private val clock: Clock) {
                     }
                 }
             }
+            // Individual reactors: Olkiluoto from tvo.fi (minutes old), Loviisa from ENTSO-E (hourly, about an hour late).
+            putJsonObject("nuclearUnits") {
+                for (ds in ExtraSeries.datasets.filter { it.key.startsWith("nuclear.") }) {
+                    val p = store.latestSample(ds.id)
+                    putJsonObject(ds.key.removePrefix("nuclear.")) {
+                        put("mw", p?.value)
+                        put("t", p?.start?.toString())
+                    }
+                }
+            }
             putJsonObject("borders") {
                 for (border in Registry.borders) {
                     val flow = store.latestSample(border.flowDatasetId)
