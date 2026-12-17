@@ -34,7 +34,7 @@ import fi.voimakiikari.app.ui.common.AppIcons
 import fi.voimakiikari.app.ui.common.LocalOpenOptions
 import fi.voimakiikari.app.ui.options.OptionsScreen
 import androidx.compose.runtime.CompositionLocalProvider
-import fi.voimakiikari.app.ui.common.PlaceholderScreen
+import fi.voimakiikari.app.ui.market.MarketScreen
 import fi.voimakiikari.app.ui.consumption.ConsumptionScreen
 import fi.voimakiikari.app.ui.production.ProductionScreen
 import fi.voimakiikari.app.ui.system.SystemScreen
@@ -108,7 +108,7 @@ fun AppNavigation() {
                     composable(Tab.Production.route) { ProductionScreen() }
                     composable(Tab.Consumption.route) { ConsumptionScreen() }
                     composable(Tab.System.route) { SystemScreen() }
-                    composable(Tab.Market.route) { PlaceholderScreen(Tab.Market.label) }
+                    composable(Tab.Market.route) { MarketScreen() }
                     composable(OPTIONS_ROUTE) { OptionsScreen(onBack = { navController.popBackStack() }) }
                 }
             }

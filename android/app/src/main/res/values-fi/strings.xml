@@ -164,4 +164,32 @@
     <string name="regulation_quarter">Vartti %1$s–%2$s</string>
     <string name="tip_regulation">Säätösähkö, jonka Fingrid on aktivoinut mFRR-energiamarkkinalla tuotannon ja kulutuksen tasapainottamiseksi: ylössäätö lisää tuotantoa tai vähentää kulutusta, alassäätö päinvastoin.\n\nArvot ovat kunkin vartin suurin aktivoitu teho, ajastettu ja suora aktivointi yhteensä. Verkon tarpeisiin tehty erikoissäätö ei ole mukana. Arvot julkaistaan kunkin vartin jälkeen, joten ne ovat jäljessä reaaliajasta.</string>
     <string name="splash_data_sources">Tietolähde: Fingridin avoin data (CC BY 4.0)\nVuorokausimarkkinan hinnat: Nord Pool ENTSO-E:n kautta\nReaktorit: TVO ja ENTSO-E</string>
+    <!-- Markkina -->
+    <string name="market_title">Sähkömarkkina</string>
+    <string name="day_ahead_title">Pörssisähkön hinta</string>
+    <string name="day_ahead_today">Tänään</string>
+    <string name="day_ahead_tomorrow">Huomenna</string>
+    <string name="day_ahead_now">Nyt</string>
+    <string name="day_ahead_low">Alin</string>
+    <string name="day_ahead_high">Ylin</string>
+    <string name="day_ahead_average">Keskiarvo</string>
+    <string name="day_ahead_missing">Pörssisähkön hintoja ei vielä ole saatavilla: palvelimelle ei ole vielä asetettu hintalähdettä (ENTSO-E).</string>
+    <string name="day_ahead_failing">ENTSO-E:n pörssisähkön hinnat eivät päivity.</string>
+    <string name="tomorrow_pending">Huomisen hinnat julkaistaan noin klo 14.</string>
+    <string name="unit_eur_mwh">€/MWh</string>
+    <string name="unit_c_kwh">c/kWh</string>
+    <string name="with_vat" formatted="false">Sis. alv 25,5 %</string>
+    <string name="price_source">Pörssisähkön hinnat: Nord Pool ENTSO-E:n kautta</string>
+    <string name="price_period">%1$s–%2$s: %3$s</string>
+    <string name="price_tap_hint">Kosketa pylvästä nähdäksesi hinnan.</string>
+    <string name="fcrn_title">Säätöenergian hinta (FCR-N)</string>
+    <string name="fcrn_up">Ylössäätö</string>
+    <string name="fcrn_down">Alassäätö</string>
+    <string name="tip_fcrn">Hinta, jonka Fingrid maksaa FCR-N-ylössäätöenergiasta ja perii alassäätöenergiasta, varteittain. Molemmat perustuvat epätasapainohintaan: ylössäädön hinta ei ole koskaan pörssihintaa alempi eikä alassäädön hinta sitä korkeampi.</string>
+    <string name="capacity_title">Päivänsisäinen siirtokapasiteetti</string>
+    <string name="tip_capacity">Fingridin julkaisema päivänsisäiseen kauppaan jäljellä oleva kapasiteetti vuorokausimarkkinan jälkeen. Yhtenäinen viiva: vienti, katkoviiva: tuonti. Katkoviivainen pystyviiva näyttää nykyhetken; sen jälkeiset arvot koskevat tulevia vartteja.</string>
+    <string name="cap_export">Vienti</string>
+    <string name="cap_import">Tuonti</string>
+    <string name="cap_now">Vienti %1$s · Tuonti %2$s</string>
+    <string name="next_24_hours">6 tuntia taakse, 24 tuntia eteen</string>
 </resources>

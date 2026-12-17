@@ -167,4 +167,32 @@
     <string name="regulation_quarter">Quarter hour %1$s–%2$s</string>
     <string name="tip_regulation">Balancing power Fingrid activated in the mFRR energy market to keep production and consumption in balance: up-regulation adds production or cuts consumption, down-regulation does the opposite.\n\nThe values are the largest activated power in each quarter hour, scheduled and direct activation together. Special regulation for grid needs is not included. They are published after each quarter hour, so they lag real time.</string>
     <string name="splash_data_sources">Data: Fingrid open data (CC BY 4.0)\nDay-ahead prices: Nord Pool via ENTSO-E\nReactors: TVO and ENTSO-E</string>
+    <!-- Market screen -->
+    <string name="market_title">Electricity market</string>
+    <string name="day_ahead_title">Day-ahead price</string>
+    <string name="day_ahead_today">Today</string>
+    <string name="day_ahead_tomorrow">Tomorrow</string>
+    <string name="day_ahead_now">Now</string>
+    <string name="day_ahead_low">Low</string>
+    <string name="day_ahead_high">High</string>
+    <string name="day_ahead_average">Average</string>
+    <string name="day_ahead_missing">Day-ahead prices are not available yet: the server does not have its price source (ENTSO-E) set up.</string>
+    <string name="day_ahead_failing">Day-ahead prices from ENTSO-E are not updating.</string>
+    <string name="tomorrow_pending">Tomorrow’s prices are published around 14:00 Finnish time.</string>
+    <string name="unit_eur_mwh">€/MWh</string>
+    <string name="unit_c_kwh">c/kWh</string>
+    <string name="with_vat" formatted="false">VAT 25.5 %</string>
+    <string name="price_source">Day-ahead prices: Nord Pool via ENTSO-E</string>
+    <string name="price_period">%1$s–%2$s: %3$s</string>
+    <string name="price_tap_hint">Touch a bar to see its price.</string>
+    <string name="fcrn_title">Balancing energy price (FCR-N)</string>
+    <string name="fcrn_up">Up-regulation</string>
+    <string name="fcrn_down">Down-regulation</string>
+    <string name="tip_fcrn">What Fingrid pays for FCR-N up-regulation energy and charges for down-regulation energy, per quarter hour. Both come from the imbalance price: the up price is never below the day-ahead price and the down price never above it.</string>
+    <string name="capacity_title">Intraday transfer capacity</string>
+    <string name="tip_capacity">Capacity left for intraday trading after the day-ahead market, published by Fingrid. Solid line: export, dashed line: import. The dashed vertical line marks now; values after it are for coming quarter hours.</string>
+    <string name="cap_export">Export</string>
+    <string name="cap_import">Import</string>
+    <string name="cap_now">Export %1$s · Import %2$s</string>
+    <string name="next_24_hours">6 hours back, 24 hours ahead</string>
 </resources>

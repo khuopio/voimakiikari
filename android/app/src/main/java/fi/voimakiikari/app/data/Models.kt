@@ -32,6 +32,8 @@ data class Snapshot(
     val borders: Map<String, BorderValue> = emptyMap(),
     /** Individual reactors by unit code (OL1–OL3 from TVO, LO1–LO2 from ENTSO-E); absent from older servers. */
     val nuclearUnits: Map<String, ProductionValue>? = null,
+    /** Day-ahead (ENTSO-E) and FCR-N balancing energy prices; absent from older servers. */
+    val prices: Prices? = null,
     val source: String? = null,
     /** The server's view of its data feeds; absent from servers older than December 2026. */
     val serverStatus: ServerStatus? = null,
@@ -51,6 +53,22 @@ data class FeedStatus(
     val staleDatasets: Int? = null,
     val pausedUntil: String? = null,
     val lastSuccess: String? = null,
+)
+
+@Serializable
+data class Prices(
+    val dayAheadEurMwh: Double? = null,
+    val dayAheadT: String? = null,
+    /** FCR-N balancing energy down-regulation price (Fingrid 420). */
+    val imbalance420: PriceValue? = null,
+    /** FCR-N balancing energy up-regulation price (Fingrid 421). */
+    val imbalance421: PriceValue? = null,
+)
+
+@Serializable
+data class PriceValue(
+    val eurMwh: Double? = null,
+    val t: String? = null,
 )
 
 @Serializable
