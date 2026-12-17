@@ -51,6 +51,18 @@ data class BorderState(
 ) {
     val direction: FlowDirection get() = direction(mw)
     val hasCapacity: Boolean get() = border.exportCapId != null || border.importCapId != null
+
+    /**
+     * Share (0–1) of the link's size that the flow uses, or null. Fingrid's intraday capacity is
+     * not used here: it is only what is left for intraday trade, so the flow often exceeds it.
+     */
+    val linkUse: Double?
+        get() {
+            val link = border.linkMw ?: return null
+            val flow = mw ?: return null
+            if (link <= 0) return null
+            return (abs(flow) / link).coerceIn(0.0, 1.0)
+        }
 }
 
 fun borderStates(snapshot: Snapshot?, now: Instant): List<BorderState> =
@@ -63,8 +75,9 @@ fun borderStates(snapshot: Snapshot?, now: Instant): List<BorderState> =
             mw = value?.mw,
             time = t,
             stale = isStale(border.flowDatasetId, t, now),
-            exportCapMw = value?.exportCapMw,
-            importCapMw = value?.importCapMw,
+            // Fingrid publishes some directions as negative numbers (EE export is -1016 MW).
+            exportCapMw = value?.exportCapMw?.let(::abs),
+            importCapMw = value?.importCapMw?.let(::abs),
             capStale = border.exportCapId?.let { isStale(it, capT, now) } ?: false,
         )
     }

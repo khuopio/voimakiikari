@@ -31,7 +31,8 @@
     <string name="no_flow">No flow</string>
     <string name="no_data">No data</string>
     <string name="mw_value">%1$s MW</string>
-    <string name="capacity_line">Intraday capacity: export %1$s MW, import %2$s MW</string>
+    <string name="link_capacity">Link capacity %1$s MW</string>
+    <string name="capacity_line">Free for intraday trade: export %1$s MW, import %2$s MW</string>
     <string name="link_ac">AC</string>
     <string name="link_dc">DC</string>
     <string name="link_none">Not in use</string>
@@ -143,7 +144,7 @@
     <string name="tip_alerts">The app checks the power system in the background about every 15 minutes, also when it is closed, and right away whenever it refreshes while open. Android may delay background checks when the phone is idle, so an alert can come later than the change.\n\nA frequency alert comes once per deviation. The next one can come only after the frequency has returned close to 50 Hz and at least 30 minutes have passed.\n\nFingrid publishes frequency as a three-minute value, so very short swings are not seen.\n\nThe inertia alert comes when Nordic inertia falls below 150 GWs, and again if it falls below 120 GWs. It can come again only after inertia has risen 10 GWs above the level, and at most once in three hours for the same level. It is off by default, because low inertia is common on summer nights.</string>
     <string name="tip_frequency">Frequency shows the balance of production and consumption across the Nordic synchronous area. When consumption exceeds production the frequency drops below 50 Hz; when production exceeds consumption it rises.\n\nThe normal range is 49.9–50.1 Hz. Reserves start to act outside it, and large deviations can lead to automatic load shedding.</string>
     <string name="tip_kinetic_energy">Inertia is the kinetic energy stored in the rotating masses of generators and motors connected to the grid. It resists sudden frequency changes.\n\nNuclear, hydro and thermal plants add inertia; wind and solar connected through inverters add almost none. Fingrid limits the largest single loss, such as Olkiluoto 3, when inertia is low.\n\nYellow means under 150 GWs and red under 120 GWs. These are design levels in the Nordic grid operators\' inertia report: below them the grid relies more on fast frequency reserve. They are not official alarm limits. Inertia is often low on summer nights.</string>
-    <string name="tip_transfers">Flows on the cross-border lines. Arrows point in the direction of the flow; export means power leaving Finland.\n\nThe bars compare each flow with the intraday transfer capacity Fingrid publishes for that border.</string>
+    <string name="tip_transfers">Flows on the cross-border lines. Arrows point in the direction of the flow; export means power leaving Finland.\n\nThe bars compare each flow with the size of the link. Below them is what Fingrid still offers for intraday trade after the day-ahead market; the flow can be larger than that.</string>
     <string name="tip_fossil_free">Share of production from nuclear, wind, hydro and solar. Combined heat and power is not counted, although part of it burns biomass.</string>
     <string name="tip_boilers">Large electric boilers heat district heating water. They run mostly when electricity is cheap, for example on windy nights, and can switch off quickly when power is short.</string>
     <string name="tip_batteries">Grid-scale batteries connected to the Finnish grid. They mainly provide frequency reserves: they charge or discharge within seconds to keep frequency near 50 Hz.</string>

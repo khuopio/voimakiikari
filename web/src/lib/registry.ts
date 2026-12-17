@@ -12,14 +12,17 @@ export interface Border {
   link: LinkType;
   /** Fingrid dataset of the flow; all flows are 3-minute series polled every 3 minutes. */
   flowId: number;
+  /** Has Fingrid intraday capacities: what is still free for intraday trade, not the link's size. */
   hasCapacity: boolean;
   color: string;
+  /** Most the link carries for the market, MW, both directions (Kotlin registry `linkMw`). */
+  linkMw?: number;
 }
 
 export const borders: Border[] = [
-  { code: 'SE1', nameFi: 'Pohjois-Ruotsi', nameEn: 'Northern Sweden', link: 'AC', flowId: 87, hasCapacity: true, color: '#2E7D32' },
-  { code: 'SE3', nameFi: 'Keski-Ruotsi', nameEn: 'Central Sweden', link: 'DC', flowId: 89, hasCapacity: true, color: '#1565C0' },
-  { code: 'EE', nameFi: 'Viro', nameEn: 'Estonia', link: 'DC', flowId: 180, hasCapacity: true, color: '#6A1B9A' },
+  { code: 'SE1', nameFi: 'Pohjois-Ruotsi', nameEn: 'Northern Sweden', link: 'AC', flowId: 87, hasCapacity: true, color: '#2E7D32', linkMw: 2000 },
+  { code: 'SE3', nameFi: 'Keski-Ruotsi', nameEn: 'Central Sweden', link: 'DC', flowId: 89, hasCapacity: true, color: '#1565C0', linkMw: 1200 },
+  { code: 'EE', nameFi: 'Viro', nameEn: 'Estonia', link: 'DC', flowId: 180, hasCapacity: true, color: '#6A1B9A', linkMw: 1016 },
   { code: 'NO', nameFi: 'Norja', nameEn: 'Norway', link: 'AC', flowId: 187, hasCapacity: false, color: '#C62828' },
   { code: 'AX_SE', nameFi: 'Ahvenanmaa–Ruotsi', nameEn: 'Åland–Sweden', link: 'AC', flowId: 90, hasCapacity: false, color: '#00838F' },
   { code: 'RU', nameFi: 'Venäjä', nameEn: 'Russia', link: 'NONE', flowId: 195, hasCapacity: false, color: '#757575' },

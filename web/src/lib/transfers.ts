@@ -88,10 +88,12 @@ export function quietBorders(states: BorderState[], history24h: History | null):
   return quiet;
 }
 
-/** Fraction (0–1) of the capacity in the flow's direction that the flow uses, or null. */
+/**
+ * Fraction (0–1) of the link's size that the flow uses, or null. Fingrid's intraday capacity is
+ * not used here: it is only what is left for intraday trade, so the flow often exceeds it.
+ */
 export function capacityUse(s: BorderState): number | null {
-  if (s.mw == null) return null;
-  const cap = s.mw >= 0 ? s.exportCapMw : s.importCapMw;
-  if (cap == null || cap <= 0) return null;
-  return Math.min(1, Math.abs(s.mw) / cap);
+  const link = s.border.linkMw;
+  if (s.mw == null || link == null || link <= 0) return null;
+  return Math.min(1, Math.abs(s.mw) / link);
 }

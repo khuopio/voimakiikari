@@ -48,9 +48,14 @@ describe('transfers', () => {
     expect(net.stale).toBe(true);
   });
 
-  it('measures capacity use in the flow direction', () => {
+  it('measures capacity use against the link size, not the intraday capacity', () => {
     const se1 = borderStates(snapshot, now)[0];
+    // 800 MW import on the 2,000 MW link; the 2,000 MW intraday import figure plays no part.
     expect(capacityUse(se1)).toBeCloseTo(0.4);
+    const se3 = borderStates({ borders: { SE3: { mw: 1194, exportCapMw: 309, importCapMw: 1200 } } }, now)[1];
+    expect(capacityUse(se3)).toBeCloseTo(1194 / 1200);
+    const no = borderStates(snapshot, now)[3];
+    expect(capacityUse(no)).toBeNull();
   });
 
   it('finds borders that were quiet all day', () => {
