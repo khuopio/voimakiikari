@@ -1,7 +1,6 @@
 package fi.voimakiikari.app.ui.transfers
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -34,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -108,12 +107,12 @@ fun TransfersContent(
                 }
             }
         }
+        item { HistoryCard(state, onRange, onLegend) }
         state.net?.let { net -> item { NetPositionCard(net) } }
         items(state.activeBorders, key = { it.border.code }) { BorderCard(it) }
         if (state.quietBorders.isNotEmpty()) {
             item { QuietRow(state.quietBorders) }
         }
-        item { HistoryCard(state, onRange, onLegend) }
         item { SourceFooter() }
     }
 }
@@ -381,23 +380,32 @@ private fun HistoryCard(
                     labels = state.borders.associate { it.border.code to it.border.localName() },
                 )
                 Spacer(Modifier.height(8.dp))
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    for (border in state.borders.map { it.border }) {
-                        if (state.chart.none { it.code == border.code }) continue
-                        FilterChip(
-                            selected = state.isolated == border.code,
-                            onClick = { onLegend(border.code) },
-                            label = { Text(border.localName()) },
-                            leadingIcon = {
-                                Box(
-                                    Modifier.size(10.dp).clip(CircleShape)
-                                        .background(colors[border.code] ?: Color.Gray),
+                // The series names in two rows, in columns of equal width so they line up.
+                val shown = state.borders.map { it.border }.filter { b -> state.chart.any { it.code == b.code } }
+                val perRow = (shown.size + 1) / 2
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (row in shown.chunked(perRow.coerceAtLeast(1))) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (slot in 0 until perRow) {
+                                val border = row.getOrNull(slot)
+                                if (border == null) {
+                                    Spacer(Modifier.weight(1f))
+                                    continue
+                                }
+                                FilterChip(
+                                    selected = state.isolated == border.code,
+                                    onClick = { onLegend(border.code) },
+                                    label = { Text(border.localName(), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                    leadingIcon = {
+                                        Box(
+                                            Modifier.size(10.dp).clip(CircleShape)
+                                                .background(colors[border.code] ?: Color.Gray),
+                                        )
+                                    },
+                                    modifier = Modifier.weight(1f),
                                 )
-                            },
-                        )
+                            }
+                        }
                     }
                 }
                 Text(
