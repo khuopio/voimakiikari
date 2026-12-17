@@ -2,6 +2,11 @@ package fi.voimakiikari.app.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -23,8 +28,6 @@ import fi.voimakiikari.app.VoimakiikariApp
 import fi.voimakiikari.app.domain.feedNotices
 import fi.voimakiikari.app.ui.common.FeedStatusNote
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -52,24 +55,33 @@ enum class Tab(val route: String, @StringRes val label: Int, val icon: ImageVect
 }
 
 private const val OPTIONS_ROUTE = "options"
+private const val TABS_ROUTE = "tabs"
 
 @Composable
 fun AppNavigation() {
     val navController = rememberNavController()
     val settings = (LocalContext.current.applicationContext as VoimakiikariApp).settings
     // Read once: changing the option takes effect the next time the app starts.
-    val startRoute = remember { Tab.entries.firstOrNull { it.route == settings.startPage.value }?.route ?: Tab.Transfers.route }
+    val startPage = remember {
+        Tab.entries.indexOfFirst { it.route == settings.startPage.value }.takeIf { it >= 0 } ?: Tab.Transfers.ordinal
+    }
+    // The tabs sit side by side in a pager, so a sideways swipe moves to the next or previous tab.
+    // Charts keep their own sideways drag for the time marker.
+    val pagerState = rememberPagerState(initialPage = startPage) { Tab.entries.size }
+    val scope = rememberCoroutineScope()
     val backStack by navController.currentBackStackEntryAsState()
-    val current = backStack?.destination
+    val onTabs = backStack?.destination?.route != OPTIONS_ROUTE
     val repository = (LocalContext.current.applicationContext as VoimakiikariApp).repository
     val snapshot by repository.snapshot.collectAsStateWithLifecycle(initialValue = null)
     val maintenance by repository.maintenance.collectAsStateWithLifecycle()
     val notices = feedNotices(snapshot?.value?.serverStatus, maintenance)
     val navigateToTab: (Tab) -> Unit = { tab ->
-        navController.navigate(tab.route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
+        if (onTabs) {
+            scope.launch { pagerState.animateScrollToPage(tab.ordinal) }
+        } else {
+            // The pager is not laid out under Options, so jump there on its next layout.
+            pagerState.requestScrollToPage(tab.ordinal)
+            navController.popBackStack(TABS_ROUTE, inclusive = false)
         }
     }
 
@@ -78,7 +90,7 @@ fun AppNavigation() {
             NavigationBar {
                 for (tab in Tab.entries) {
                     NavigationBarItem(
-                        selected = current?.hierarchy?.any { it.route == tab.route } == true,
+                        selected = onTabs && pagerState.targetPage == tab.ordinal,
                         onClick = { navigateToTab(tab) },
                         icon = { Icon(tab.icon, contentDescription = null) },
                         label = {
@@ -100,15 +112,25 @@ fun AppNavigation() {
                 FeedStatusNote(notices)
                 NavHost(
                     navController = navController,
-                    startDestination = startRoute,
+                    startDestination = TABS_ROUTE,
                     modifier = Modifier.weight(1f),
                 ) {
-                    composable(Tab.Status.route) { StatusScreen(onOpenProduction = { navigateToTab(Tab.Production) }) }
-                    composable(Tab.Transfers.route) { TransfersScreen() }
-                    composable(Tab.Production.route) { ProductionScreen() }
-                    composable(Tab.Consumption.route) { ConsumptionScreen() }
-                    composable(Tab.System.route) { SystemScreen() }
-                    composable(Tab.Market.route) { MarketScreen() }
+                    composable(TABS_ROUTE) {
+                        HorizontalPager(
+                            state = pagerState,
+                            key = { Tab.entries[it].route },
+                            modifier = Modifier.fillMaxSize(),
+                        ) { page ->
+                            when (Tab.entries[page]) {
+                                Tab.Status -> StatusScreen(onOpenProduction = { navigateToTab(Tab.Production) })
+                                Tab.Transfers -> TransfersScreen()
+                                Tab.Production -> ProductionScreen()
+                                Tab.Consumption -> ConsumptionScreen()
+                                Tab.System -> SystemScreen()
+                                Tab.Market -> MarketScreen()
+                            }
+                        }
+                    }
                     composable(OPTIONS_ROUTE) { OptionsScreen(onBack = { navController.popBackStack() }) }
                 }
             }

@@ -26,6 +26,16 @@ class TvoTest {
         </response>
     """.trimIndent()
 
+    // The start of the live answer as /health showed it on 17.12.2026; the unit pairs follow the stamps.
+    private val live = """
+
+<?xml version="1.0" encoding="UTF-8" ?><Stato Version="8.0"><Card Style="ServiceCard" Name="service" Id="WO8yryvrg" PubStatus="5" Type="1"><ExtraData><Key>TimeCreated</Key><Value>1797544014903</Value><Key>TimeModified</Key><Value>1797544014903</Value><Key>Modifier</Key><Value></Value></ExtraData><ExtraData><Key>ol3</Key><Value>1565.7</Value><Key>ol2</Key><Value>742.9</Value><Key>ol1</Key><Value>893.8</Value></ExtraData></Card></Stato>"""
+
+    @Test
+    fun parsesTheLiveKeyValueFormat() {
+        assertEquals(mapOf("ol3" to 1565.7, "ol2" to 742.9, "ol1" to 893.8), TvoClient.parse(live))
+    }
+
     @Test
     fun parsesUnitsFromXml() {
         assertEquals(mapOf("ol3" to 1565.7, "ol2" to 742.9, "ol1" to 893.8), TvoClient.parse(sample))

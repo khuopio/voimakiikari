@@ -28,7 +28,7 @@ import kotlin.coroutines.coroutineContext
  * its own, so it is polled gently, identifies itself, and can be switched off
  * with `TVO_ENABLED=false` without touching anything else.
  *
- * The answer is XML with one element per unit (`ol1`, `ol2`, `ol3`, gross MW) plus
+ * The answer is XML with Key/Value pairs per unit (`ol1`, `ol2`, `ol3`, gross MW) plus
  * TimeCreated/TimeModified stamps that are simply the time of the request, so the
  * fetch time (to the minute) is used as the sample time.
  *
@@ -75,15 +75,20 @@ class TvoClient(
         const val DEFAULT_URL = "https://www.tvo.fi/api/jaettu/blocks/haesahkontuotanto.srv"
         const val USER_AGENT = "Voimakiikari cache server (+https://voimakiikari.fi)"
 
-        // Matches <ol1>893.8</ol1> (with or without attributes) and, in case the
-        // endpoint ever answers JSON instead, "ol1": 893.8 or "ol1": "893,8".
+        // The live answer (seen 17.12.2026) is a <Stato> document whose <ExtraData> holds
+        // <Key>ol1</Key><Value>893.8</Value> pairs. Also accepted, in case it changes:
+        // <ol1>893.8</ol1> (with or without attributes) and JSON "ol1": 893.8 or "ol1": "893,8".
+        private val KEY_VALUE_UNIT = Regex(
+            """<Key\b[^>]*>\s*(ol[1-9])\s*</Key\s*>\s*<Value\b[^>]*>\s*(-?\d+(?:[.,]\d+)?)\s*</Value\s*>""",
+            RegexOption.IGNORE_CASE,
+        )
         private val XML_UNIT = Regex("""<(ol[1-9])\b[^>]*>\s*(-?\d+(?:[.,]\d+)?)\s*</\1\s*>""", RegexOption.IGNORE_CASE)
         private val JSON_UNIT = Regex(""""(ol[1-9])"\s*:\s*"?(-?\d+(?:[.,]\d+)?)""", RegexOption.IGNORE_CASE)
 
         /** Parses the answer; throws when no known unit is in it, so a format change shows up as an error. */
         fun parse(body: String): Map<String, Double> {
             val out = linkedMapOf<String, Double>()
-            for (re in listOf(XML_UNIT, JSON_UNIT)) {
+            for (re in listOf(KEY_VALUE_UNIT, XML_UNIT, JSON_UNIT)) {
                 for (m in re.findAll(body)) {
                     val unit = m.groupValues[1].lowercase()
                     if (unit !in TvoSeries.units) continue
