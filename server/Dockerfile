@@ -1,13 +1,13 @@
 # Build from the repository root, because the server uses shared/registry:
 #   docker build -f server/Dockerfile -t voimakiikari-server .
-FROM eclipse-temurin:21-jdk AS build
+FROM eclipse-temurin:25-jdk AS build
 WORKDIR /src
 COPY shared/registry shared/registry
 COPY server server
 WORKDIR /src/server
 RUN ./gradlew --no-daemon -q installDist
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN useradd --system --uid 10001 --home /app voimakiikari && mkdir -p /data && chown voimakiikari /data
 COPY --from=build /src/server/build/install/voimakiikari-server /app
 USER voimakiikari
