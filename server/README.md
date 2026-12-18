@@ -157,6 +157,17 @@ The website itself stays up in both cases, because Caddy keeps running. Only a r
 
 Check it with `curl -sS https://api.voimakiikari.net/health`. Logs: `docker compose logs -f caddy` or `docker compose logs -f server`. Keep the `.env` file on the host only.
 
+### Behind Cloudflare Tunnel
+
+Caddy can sit behind a Cloudflare Tunnel, so the host needs no open web ports. Two lines in `.env` switch it, and `deploy.sh` picks them up:
+
+```sh
+SITE_SCHEME=http://
+TRUSTED_PROXIES=private_ranges
+```
+
+With `SITE_SCHEME=http://` Caddy serves the same sites as plain HTTP on port 80 to the tunnel. Cloudflare holds the certificates, and Caddy stops requesting them from Let's Encrypt. `TRUSTED_PROXIES` lets Caddy take the visitor's address from Cloudflare's `CF-Connecting-IP`, so the `/history` rate limit and the usage counts see real visitors and not the tunnel. Caddy always passes the server exactly one address in `X-Forwarded-For`, so a made-up header can't get around the rate limit. Leave both lines out for direct HTTPS, which is the default.
+
 ### Container hardening (in `docker-compose.yml`)
 
 Both containers run with a read-only root filesystem (writable: the volumes and a small `/tmp`), all Linux capabilities dropped (Caddy keeps only `NET_BIND_SERVICE`), `no-new-privileges`, and memory, CPU and process limits (server 768 MB, Caddy 256 MB). The server runs as a non-root user and its JVM heap is 70 % of the memory limit; an out-of-memory error exits and Docker restarts it. Caddy limits request headers and bodies and times out slow clients. `/history` is rate limited per client IP inside the server, because stock Caddy has no rate-limit module. `deploy.sh` builds with `--pull`, so every deploy also picks up the newest Caddy and Java base images and their security fixes.
