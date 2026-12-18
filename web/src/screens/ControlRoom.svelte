@@ -351,7 +351,8 @@
 
     <!-- Column 2: the transfer map -->
     <div class="col">
-      <WallTile title={t('transfersTitle')}>
+      <!-- The map is drawn 23 rem wide and its column fits it (see .grid). -->
+      <WallTile title={t('transfersTitle')} bodyHeight="36.6rem">
         {#snippet headline()}
           {#if net}
             <span class="hl-label muted">{net.mw >= 0.5 ? t('netExport') : net.mw <= -0.5 ? t('netImport') : t('netBalanced')}</span>
@@ -581,7 +582,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr) minmax(0, 1.15fr) minmax(0, 1.15fr);
+    grid-template-columns: 23rem 24.9rem minmax(0, 1fr) minmax(0, 1fr);
     gap: 0.6rem;
   }
   .col { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; min-width: 0; }
@@ -656,6 +657,7 @@
   .wall:not(.fit) .col { gap: 0.6rem; }
   .wall:not(.fit) :global(.tile) { flex: none; height: 18rem; }
   .wall:not(.fit) .col:nth-child(2) :global(.tile) { height: 32rem; }
+  .wall:not(.fit) :global(.tile.fixed) { height: auto; }
   .wall:not(.fit) .topbar { flex-wrap: wrap; }
   .wall:not(.fit) .types { flex: none; }
   .wall:not(.fit) .type-rows { gap: 0.4rem; }
