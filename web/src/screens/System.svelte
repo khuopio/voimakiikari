@@ -3,7 +3,7 @@
   import { i18n, t } from '../lib/i18n.svelte';
   import { formatMw, formatNumber } from '../lib/format';
   import { live } from '../lib/live.svelte';
-  import type { History } from '../lib/model';
+  import type { History, HistoryRange } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
   import { FORECAST_KEYS, REGULATION_KEYS, SERIES } from '../lib/registry';
   import { between, points } from '../lib/series';
@@ -11,6 +11,7 @@
   import { parseTime } from '../lib/transfers';
   import DataHeader from '../components/DataHeader.svelte';
   import Panel from '../components/Panel.svelte';
+  import RangeChips from '../components/RangeChips.svelte';
   import TimeChart, { type ChartLine } from '../components/TimeChart.svelte';
 
   const KEYS = [
@@ -35,15 +36,24 @@
     rovaniemi: '#7E57C2',
   };
 
+  const HOURS: Record<HistoryRange, number> = { '6h': 6, '24h': 24, '7d': 168 };
+
+  // One range for every chart on the page. The frequency chart is the exception at 24 h: it
+  // keeps its 6 h close-up there, as before, and follows the 7 d choice.
+  let range = $state<HistoryRange>('24h');
   let history = $state<History | null>(null);
-  async function load() {
+  async function load(r: HistoryRange) {
     try {
-      history = await fetchHistory(KEYS, '24h', 'system');
+      const h = await fetchHistory(KEYS, r, 'system');
+      if (r === range) history = h;
     } catch {
       // Keep what is shown.
     }
   }
-  $effect(() => pollWhileVisible(load, 3 * 60_000));
+  $effect(() => {
+    const r = range;
+    return pollWhileVisible(() => load(r), 3 * 60_000);
+  });
 
   const now = $derived(live.now);
   const nowS = $derived(Math.floor(now.getTime() / 1000));
@@ -73,8 +83,8 @@
     const p = between(points(history, key), from, to);
     return { key, label, color, t: p.t, v: p.v, dashed };
   };
-  const day = $derived(nowS - 24 * 3600);
-  const sixHours = $derived(nowS - 6 * 3600);
+  const day = $derived(nowS - HOURS[range] * 3600);
+  const sixHours = $derived(nowS - (range === '7d' ? 168 : 6) * 3600);
   const ahead = $derived(nowS + 12 * 3600);
   const quarter = $derived(parseTime(live.snapshot?.timestamps?.regulationUpMw));
   const clock = (d: Date) =>
@@ -86,10 +96,14 @@
     { value: INERTIA_LOW_GWS, color: '--warn' },
     { value: INERTIA_VERY_LOW_GWS, color: '--import' },
   ];
-  const anyStale = $derived([freq, kinetic, co2c, boilers, consumption].some((x) => x.stale));
+  const anyStale = $derived([freq, kinetic, co2c, boilers, charging, consumption].some((x) => x.stale));
 </script>
 
 <DataHeader title={t('systemTitle')} />
+
+<div class="range">
+  <RangeChips bind:range label={t('systemRange')} />
+</div>
 
 <div class="grid">
   <Panel
@@ -228,19 +242,34 @@
   </Panel>
 
   <Panel
-    title={t('boilersAndBatteries')}
+    title={t('electricBoilers')}
     {now}
     time={boilers.time}
+    values={[{ text: mw(boilers.value), stale: boilers.stale }]}
+    note={t('boilersNote')}
+  >
+    <TimeChart
+      lines={[line(SERIES.boilers.key, t('electricBoilers'), COLORS.boilers, day)]}
+      from={day}
+      to={nowS}
+      yMin={0}
+      legend={false}
+      height={200}
+    />
+  </Panel>
+
+  <Panel
+    title={t('batteries')}
+    {now}
+    time={charging.time}
     values={[
-      { label: t('electricBoilers'), color: COLORS.boilers, text: mw(boilers.value), stale: boilers.stale },
       { label: t('batteryCharging'), color: COLORS.charging, text: mw(charging.value), stale: charging.stale },
       { label: t('batteryDischarging'), color: COLORS.discharging, text: mw(discharging.value), stale: discharging.stale },
     ]}
-    note={(live.snapshot?.batteryCapacityMw ? t('batteryCapacity', formatMw(live.snapshot.batteryCapacityMw, lang)) + '. ' : '') + t('boilersNote')}
+    note={(live.snapshot?.batteryCapacityMw ? t('batteryCapacity', formatMw(live.snapshot.batteryCapacityMw, lang)) + '. ' : '') + t('batteriesNote')}
   >
     <TimeChart
       lines={[
-        line(SERIES.boilers.key, t('electricBoilers'), COLORS.boilers, day),
         line(SERIES.charging.key, t('batteryCharging'), COLORS.charging, day),
         line(SERIES.discharging.key, t('batteryDischarging'), COLORS.discharging, day),
       ]}
@@ -283,6 +312,7 @@
 <style>
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .quarter { margin-bottom: 6px; }
+  .range { display: flex; justify-content: flex-end; margin-bottom: 12px; }
   @media (max-width: 800px) {
     .grid { grid-template-columns: minmax(0, 1fr); }
   }
