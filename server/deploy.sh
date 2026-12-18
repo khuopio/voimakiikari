@@ -59,7 +59,9 @@ main() {
   echo "Server $SERVER_VERSION, web $WEB_VERSION"
 
   echo "Building images (the site and API keep running)..."
-  docker compose build
+  # --pull fetches the newest base images (Caddy, Java runtime) each time, so their security
+  # fixes reach the server. Without it Docker keeps reusing the copy it pulled first.
+  docker compose build --pull
 
   echo "Restarting changed containers..."
   docker compose up -d --remove-orphans
