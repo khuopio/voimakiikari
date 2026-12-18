@@ -35,6 +35,7 @@
     minRange = 0,
     stepped = false,
     thresholds = [],
+    fontPx = 0,
   }: {
     lines: ChartLine[];
     /** X range in epoch seconds; defaults to the data. */
@@ -62,6 +63,8 @@
     stepped?: boolean;
     /** Dashed horizontal lines at alert levels, always inside the y range. A color may be a CSS variable name such as '--warn'. */
     thresholds?: { value: number; color: string }[];
+    /** Axis label size in px, for big screens; 0 keeps uPlot's default. */
+    fontPx?: number;
   } = $props();
 
   const fmt = (v: number, lang: string) => (format ? format(v, lang) : formatMw(v, lang as 'fi' | 'en'));
@@ -145,7 +148,13 @@
     const mq = matchMedia('(prefers-color-scheme: dark)');
     const onChange = () => scheme++;
     mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
+    // A view can also switch the theme with data-theme on <html>.
+    const mo = new MutationObserver(onChange);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => {
+      mq.removeEventListener('change', onChange);
+      mo.disconnect();
+    };
   });
 
   const fillOf = (color: string) => color + 'D9';
@@ -162,6 +171,8 @@
     const shown = shownCols;
     const visible = drawn.map((l) => only == null || only === l.key);
     const h = height || Math.max(200, Math.min(340, width * 0.42));
+    const font = fontPx ? { font: `${fontPx}px system-ui, sans-serif` } : {};
+    const scale = fontPx ? fontPx / 12 : 1;
     const opts: Options = {
       width,
       height: h,
@@ -201,15 +212,15 @@
         },
       },
       axes: [
-        { stroke: muted, grid, ticks: { show: false }, values: (_, vals) => timeLabels(vals, lang, hi - lo) },
-        { stroke: muted, grid, ticks: { show: false }, size: 60, values: (_, vals) => vals.map((v) => fmt(v, lang)) },
+        { ...font, stroke: muted, grid, ticks: { show: false }, size: 50 * scale, space: 50 * scale, values: (_, vals) => timeLabels(vals, lang, hi - lo) },
+        { ...font, stroke: muted, grid, ticks: { show: false }, size: 60 * scale, space: 30 * scale, values: (_, vals) => vals.map((v) => fmt(v, lang)) },
       ],
       series: [
         {},
         ...drawn.map((l, i) => ({
           label: l.label,
           stroke: l.color,
-          width: stacked ? 1 : 2,
+          width: (stacked ? 1 : 2) * scale,
           fill: stacked ? fillOf(l.color) : undefined,
           dash: l.dashed ? [6, 4] : undefined,
           show: visible[i],

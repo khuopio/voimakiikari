@@ -1,0 +1,621 @@
+<script lang="ts">
+  import { DEMO, fetchHistory } from '../lib/api';
+  import { i18n, localName, setLang, t, type Key } from '../lib/i18n.svelte';
+  import { formatChange, formatMw, formatNumber, formatPercent, formatTime } from '../lib/format';
+  import { live } from '../lib/live.svelte';
+  import { convertPrice, currentPeriod, loadPriceSettings, priceDays } from '../lib/market';
+  import type { History } from '../lib/model';
+  import { pollWhileVisible } from '../lib/poll';
+  import { CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, SERIES, productionTypes } from '../lib/registry';
+  import { productionSummary, reactorRows, stack } from '../lib/production';
+  import { between, points } from '../lib/series';
+  import { statusSummary } from '../lib/status';
+  import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading } from '../lib/system';
+  import { borderStates, netPosition, parseTime } from '../lib/transfers';
+  import { MAP_H, MAP_W } from '../lib/map';
+  import { WALL_MIN_WIDTH, fitBox, loadWallTheme, saveWallTheme, wallFontPx, type WallTheme } from '../lib/control';
+  import PriceBars from '../components/PriceBars.svelte';
+  import TimeChart, { type ChartLine } from '../components/TimeChart.svelte';
+  import TransferMap from '../components/TransferMap.svelte';
+  import WallTile from '../components/WallTile.svelte';
+
+  const COLORS = {
+    consumption: '#E65100',
+    production: '#1565C0',
+    frequency: '#00838F',
+    kinetic: '#5E35B1',
+    wind: '#0288D1',
+  };
+  const KEYS = [
+    CONSUMPTION_KEY,
+    PRODUCTION_KEY,
+    FORECAST_KEYS.consumption,
+    FORECAST_KEYS.wind,
+    SERIES.frequency.key,
+    SERIES.kinetic.key,
+    PRICE_KEYS.dayAhead,
+    ...productionTypes.map((p) => p.series),
+  ];
+
+  // One history load for every panel, every 3 minutes like the other views.
+  let history = $state<History | null>(null);
+  async function load() {
+    try {
+      history = await fetchHistory(KEYS, '24h', 'control');
+    } catch {
+      // Panels keep what they have; the top bar shows a dead server.
+    }
+  }
+  $effect(() => pollWhileVisible(load, 3 * 60_000));
+
+  // Screen size: the page is laid out for 1920 × 1080 and scaled with the root font size.
+  let vw = $state(window.innerWidth);
+  let vh = $state(window.innerHeight);
+  const fontPx = $derived(wallFontPx(vw, vh));
+  const fit = $derived(vw >= WALL_MIN_WIDTH);
+  $effect(() => {
+    const onResize = () => {
+      vw = window.innerWidth;
+      vh = window.innerHeight;
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  });
+  $effect(() => {
+    const root = document.documentElement;
+    root.style.fontSize = `${fontPx}px`;
+    root.classList.toggle('wall-fit', fit);
+    return () => {
+      root.style.fontSize = '';
+      root.classList.remove('wall-fit');
+    };
+  });
+
+  // Dark by default; the choice is kept.
+  let theme = $state<WallTheme>(loadWallTheme());
+  $effect(() => {
+    document.documentElement.dataset.theme = theme;
+    saveWallTheme(theme);
+    return () => delete document.documentElement.dataset.theme;
+  });
+
+  // A clock that ticks every second, and the screen kept awake where the browser allows it.
+  let clock = $state(new Date());
+  $effect(() => {
+    const id = setInterval(() => (clock = new Date()), 1000);
+    return () => clearInterval(id);
+  });
+  $effect(() => {
+    let lock: WakeLockSentinel | null = null;
+    let gone = false;
+    const request = async () => {
+      if (document.visibilityState !== 'visible' || !('wakeLock' in navigator)) return;
+      try {
+        const l = await navigator.wakeLock.request('screen');
+        if (gone) void l.release();
+        else lock = l;
+      } catch {
+        // Not allowed (battery saver, iframe): the screen may sleep.
+      }
+    };
+    void request();
+    document.addEventListener('visibilitychange', request);
+    return () => {
+      gone = true;
+      document.removeEventListener('visibilitychange', request);
+      void lock?.release();
+    };
+  });
+
+  // The buttons and the pointer fade out when the mouse has not moved for a while.
+  let idle = $state(false);
+  $effect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const wake = () => {
+      idle = false;
+      clearTimeout(timer);
+      timer = setTimeout(() => (idle = true), 4000);
+    };
+    wake();
+    window.addEventListener('pointermove', wake);
+    window.addEventListener('keydown', wake);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pointermove', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  });
+
+  let fullscreen = $state(!!document.fullscreenElement);
+  $effect(() => {
+    const onChange = () => (fullscreen = !!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  });
+  function toggleFullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+
+  const lang = $derived(i18n.lang);
+  const now = $derived(live.now);
+  const nowS = $derived(Math.floor(now.getTime() / 1000));
+  const day = $derived(nowS - 24 * 3600);
+  const sixHours = $derived(nowS - 6 * 3600);
+  const ahead = $derived(nowS + 8 * 3600);
+
+  const status = $derived(statusSummary(live.snapshot, history, now));
+  const production = $derived(productionSummary(live.snapshot, history, now));
+  const reactorList = $derived(reactorRows(live.snapshot, null, now));
+  const states = $derived(borderStates(live.snapshot, now));
+  const net = $derived(netPosition(states, live.snapshot?.consumptionMw));
+  const freq = $derived(reading(live.snapshot, SERIES.frequency, now));
+  const kinetic = $derived(reading(live.snapshot, SERIES.kinetic, now));
+  const co2 = $derived(reading(live.snapshot, SERIES.co2Consumed, now));
+  const wind = $derived(live.snapshot?.production?.wind?.mw ?? null);
+  const inertia = $derived(inertiaLevel(kinetic.value));
+  const freqOutside = $derived(freq.value != null && (freq.value < NORMAL_FREQUENCY[0] || freq.value > NORMAL_FREQUENCY[1]));
+  const dataTime = $derived(parseTime(live.snapshot?.time));
+
+  const gridStates: Record<string, { label: Key; color: string }> = {
+    normal: { label: 'gridNormal', color: '#2E7D32' },
+    endangered: { label: 'gridEndangered', color: '#F9A825' },
+    disturbance: { label: 'gridDisturbance', color: '#EF6C00' },
+    blackout: { label: 'gridBlackout', color: '#C62828' },
+    restoring: { label: 'gridRestoring', color: '#1565C0' },
+  };
+  const grid = $derived(gridStates[status.gridState ?? ''] ?? { label: 'gridUnknown' as Key, color: '#757575' });
+
+  // Prices in the unit chosen on the Market view (c/kWh with VAT unless changed there).
+  const priceSettings = loadPriceSettings();
+  const priceUnit = $derived(priceSettings.unit === 'cKwh' ? t('unitCKwh') : t('unitEurMwh'));
+  const priceDecimals = priceSettings.unit === 'cKwh' ? 2 : 1;
+  const convert = (v: number) => convertPrice(v, priceSettings.unit, priceSettings.vat);
+  const days = $derived(priceDays(points(history, PRICE_KEYS.dayAhead), now));
+  const currentPrice = $derived(currentPeriod(days.today, now)?.eurMwh ?? live.snapshot?.prices?.dayAheadEurMwh ?? null);
+  // Today and tomorrow share one y scale so their bars compare.
+  const priceMax = $derived(Math.max(0, ...[...days.today.periods, ...days.tomorrow.periods].map((p) => convert(p.eurMwh))));
+  const price = (v: number | null | undefined) => (v == null ? '–' : formatNumber(convert(v), lang, priceDecimals));
+
+  const mw = (v: number | null | undefined) => (v == null ? '–' : formatMw(v, lang));
+  const line = (key: string, label: string, color: string, from: number, to = nowS, dashed = false): ChartLine => {
+    const p = between(points(history, key), from, to);
+    return { key, label, color, t: p.t, v: p.v, dashed };
+  };
+
+  const kpis = $derived([
+    { label: t('consumption'), value: mw(status.consumption.mw), unit: 'MW', stale: status.consumption.stale, sub: status.consumption.changeMw },
+    { label: t('production'), value: mw(status.production.mw), unit: 'MW', stale: status.production.stale, sub: status.production.changeMw },
+    {
+      label: (status.netImport.mw ?? 0) < 0 ? t('netExport') : t('netImport'),
+      value: mw(status.netImport.mw == null ? null : Math.abs(status.netImport.mw)),
+      unit: 'MW',
+      stale: status.netImport.stale,
+      sub: status.netImport.changeMw == null ? null : (status.netImport.mw ?? 0) < 0 ? -status.netImport.changeMw : status.netImport.changeMw,
+    },
+    {
+      label: t('fossilFree'),
+      value: production.fossilFreePct == null ? '–' : formatPercent(production.fossilFreePct, lang),
+      unit: '%',
+      stale: production.rows.some((r) => r.stale && (r.mw ?? 0) > 0),
+      sub: null,
+    },
+    { label: t('controlCo2'), value: co2.value == null ? '–' : formatNumber(co2.value, lang, 0), unit: t('co2Unit'), stale: co2.stale, sub: null },
+    {
+      label: t('controlPriceNow'),
+      value: price(currentPrice),
+      unit: priceUnit,
+      stale: false,
+      sub: null,
+    },
+  ]);
+
+  const consProd = $derived([
+    line(CONSUMPTION_KEY, t('consumption'), COLORS.consumption, day),
+    line(PRODUCTION_KEY, t('production'), COLORS.production, day),
+    line(FORECAST_KEYS.consumption, t('forecast'), COLORS.consumption + '99', nowS - 3600, ahead, true),
+  ]);
+  const stacked = $derived(stack(history, day, nowS));
+  const mixLines = $derived(
+    productionTypes.map((p, i): ChartLine => ({
+      key: p.key,
+      label: localName(p),
+      color: p.color,
+      t: stacked.t,
+      v: stacked.tops[i],
+      shown: stacked.own[i],
+    })),
+  );
+  const windLines = $derived([
+    line('prod.wind', t('measured'), COLORS.wind, day),
+    line(FORECAST_KEYS.wind, t('forecast'), COLORS.wind + '99', nowS - 3600, ahead, true),
+  ]);
+  const inertiaThresholds = [
+    { value: INERTIA_LOW_GWS, color: '--warn' },
+    { value: INERTIA_VERY_LOW_GWS, color: '--import' },
+  ];
+  const axisPx = $derived(Math.round(fontPx * 0.75));
+  const maxShare = $derived(Math.max(1, ...production.rows.map((r) => r.sharePct ?? 0)));
+  const hhmmss = $derived(
+    clock.toLocaleTimeString(lang === 'fi' ? 'fi-FI' : 'en-GB', { timeZone: 'Europe/Helsinki', hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+  );
+  const date = $derived(
+    clock.toLocaleDateString(lang === 'fi' ? 'fi-FI' : 'en-GB', { timeZone: 'Europe/Helsinki', weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric' }),
+  );
+</script>
+
+<div class="wall" class:fit class:idle>
+  <header class="topbar">
+    <div class="brand">
+      <img src="./favicon.svg" alt="" />
+      <div>
+        <h1>{t('appName')}</h1>
+        <div class="muted">{t('controlRoom')}</div>
+      </div>
+    </div>
+
+    <div class="state" style:background={status.gridStateStale ? '#757575' : grid.color}>
+      {t('gridStateLabel', t(grid.label))}
+    </div>
+
+    <div class="notes">
+      {#if live.maintenance}
+        <span class="pill info">{t('controlMaintenance')}</span>
+      {:else if live.error}
+        <span class="pill alert">
+          {live.fetchedAt ? t('controlOffline', formatTime(live.fetchedAt, lang, live.now)) : t('controlNoData')}
+        </span>
+      {:else if !live.snapshot}
+        <span class="pill">{t('loading')}</span>
+      {/if}
+      {#if live.snapshot?.serverStatus?.fingrid?.state === 'degraded' || live.snapshot?.serverStatus?.fingrid?.state === 'paused'}
+        <span class="pill warn">{live.snapshot.serverStatus.fingrid.state === 'paused' ? t('feedPaused') : t('feedDegraded')}</span>
+      {/if}
+      {#if DEMO}<span class="pill warn">{t('demoData')}</span>{/if}
+    </div>
+
+    <div class="controls">
+      <button onclick={() => setLang(lang === 'fi' ? 'en' : 'fi')}>{lang === 'fi' ? 'EN' : 'FI'}</button>
+      <button onclick={() => (theme = theme === 'dark' ? 'light' : 'dark')}>
+        {theme === 'dark' ? t('controlThemeLight') : t('controlThemeDark')}
+      </button>
+      {#if document.fullscreenEnabled}
+        <button onclick={toggleFullscreen} aria-pressed={fullscreen}>{t('controlFullscreen')}</button>
+      {/if}
+      <a href="#/status">{t('controlExit')}</a>
+    </div>
+
+    <div class="clock">
+      <div class="time">{hhmmss}</div>
+      <div class="muted">
+        {date}{#if dataTime} · {t('dataTime', formatTime(dataTime, lang, live.now))}{/if}
+      </div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- Column 1: headline numbers, production by type, reactors -->
+    <div class="col">
+      <section class="kpis">
+        {#each kpis as k (k.label)}
+          <div class="kpi">
+            <div class="kpi-label">{k.label}</div>
+            <div class="kpi-value" class:stale={k.stale}>{k.value}<span class="unit">{k.unit}</span></div>
+            {#if k.sub != null}
+              <div class="kpi-sub muted">{t('changePerPeriod', formatChange(k.sub, lang))}</div>
+            {/if}
+          </div>
+        {/each}
+      </section>
+
+      <section class="panel types">
+        <h3>{t('productionByType')}</h3>
+        <div class="type-rows">
+        {#each production.rows as r (r.type.key)}
+          <div class="type" class:none={r.mw == null || r.mw < 0.5}>
+            <span class="swatch" style:background={r.type.color}></span>
+            <span class="name">{localName(r.type)}</span>
+            <span class="mw" class:stale={r.stale}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
+            <span class="share muted">{r.sharePct == null ? '' : `${formatPercent(r.sharePct, lang)} %`}</span>
+            <span class="bar"><i style:width="{((r.sharePct ?? 0) / maxShare) * 100}%" style:background={r.type.color}></i></span>
+          </div>
+        {/each}
+        </div>
+      </section>
+
+      {#if reactorList.length > 0}
+        <section class="panel reactors">
+          <h3>{t('reactorsTitle')}</h3>
+          <div class="reactor-grid">
+            {#each reactorList as r (r.reactor.code)}
+              <div class="reactor">
+                <span class="swatch" style:background={r.reactor.color}></span>
+                <span class="name">{localName(r.reactor)}</span>
+                <span class="mw" class:stale={r.stale}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
+              </div>
+            {/each}
+          </div>
+        </section>
+      {/if}
+    </div>
+
+    <!-- Column 2: the transfer map -->
+    <div class="col">
+      <WallTile title={t('transfersTitle')}>
+        {#snippet headline()}
+          {#if net}
+            <span class="hl-label muted">{net.mw >= 0.5 ? t('netExport') : net.mw <= -0.5 ? t('netImport') : t('netBalanced')}</span>
+            <span class="hl" class:stale={net.stale}>{t('mw', formatMw(Math.abs(net.mw), lang))}</span>
+          {/if}
+        {/snippet}
+        {#snippet children(w, h)}
+          {@const box = fitBox(w, h, MAP_W / MAP_H)}
+          <div class="map-box">
+            <div class="map" style:width="{box.width}px">
+              <TransferMap {states} />
+            </div>
+          </div>
+        {/snippet}
+      </WallTile>
+    </div>
+
+    <!-- Column 3: consumption, production mix, wind -->
+    <div class="col">
+      <WallTile
+        title={t('controlConsProd')}
+        legend={[
+          { label: t('consumption'), color: COLORS.consumption },
+          { label: t('production'), color: COLORS.production },
+          { label: t('forecast'), color: COLORS.consumption, dashed: true },
+        ]}
+      >
+        {#snippet children(_w, h)}
+          <TimeChart lines={consProd} from={day} to={ahead} nowLine={nowS} legend={false} height={h} fontPx={axisPx} />
+        {/snippet}
+      </WallTile>
+      <WallTile title={t('controlMix')}>
+        {#snippet headline()}
+          {#if production.totalMw != null}<span class="hl">{t('mw', formatMw(production.totalMw, lang))}</span>{/if}
+        {/snippet}
+        {#snippet children(_w, h)}
+          <TimeChart lines={mixLines} from={day} to={nowS} stacked legend={false} height={h} fontPx={axisPx} />
+        {/snippet}
+      </WallTile>
+      <WallTile
+        title={t('controlWind')}
+        legend={[
+          { label: t('measured'), color: COLORS.wind },
+          { label: t('forecast'), color: COLORS.wind, dashed: true },
+        ]}
+      >
+        {#snippet headline()}
+          {#if wind != null}
+            {#if production.windOfCapacityPct != null}
+              <span class="hl-label muted">{t('controlOfCapacity', formatPercent(production.windOfCapacityPct, lang))}</span>
+            {/if}
+            <span class="hl">{t('mw', formatMw(wind, lang))}</span>
+          {/if}
+        {/snippet}
+        {#snippet children(_w, h)}
+          <TimeChart lines={windLines} from={day} to={ahead} nowLine={nowS} yMin={0} legend={false} height={h} fontPx={axisPx} />
+        {/snippet}
+      </WallTile>
+    </div>
+
+    <!-- Column 4: frequency, inertia, prices -->
+    <div class="col">
+      <WallTile title={t('controlFrequency')}>
+        {#snippet headline()}
+          <span class="hl" class:stale={freq.stale} class:alert={freqOutside && !freq.stale}>
+            {freq.value == null ? '–' : `${formatNumber(freq.value, lang, 3)} Hz`}
+          </span>
+        {/snippet}
+        {#snippet children(_w, h)}
+          <TimeChart
+            lines={[line(SERIES.frequency.key, t('frequency'), COLORS.frequency, sixHours)]}
+            from={sixHours}
+            to={nowS}
+            unit="Hz"
+            format={(v, l) => formatNumber(v, l as 'fi', 2)}
+            band={NORMAL_FREQUENCY}
+            minRange={0.2}
+            legend={false}
+            height={h}
+            fontPx={axisPx}
+          />
+        {/snippet}
+      </WallTile>
+      <WallTile title={t('controlInertia')}>
+        {#snippet headline()}
+          {#if inertia === 'veryLow' || inertia === 'low'}
+            <span class="hl-label" class:alert={inertia === 'veryLow'} class:warn={inertia === 'low'}>
+              {inertia === 'veryLow' ? t('inertiaVeryLow') : t('inertiaLow')}
+            </span>
+          {/if}
+          <span class="hl" class:stale={kinetic.stale} class:alert={inertia === 'veryLow' && !kinetic.stale} class:warn={inertia === 'low' && !kinetic.stale}>
+            {kinetic.value == null ? '–' : `${formatNumber(kinetic.value, lang, 0)} GWs`}
+          </span>
+        {/snippet}
+        {#snippet children(_w, h)}
+          <TimeChart
+            lines={[line(SERIES.kinetic.key, t('kineticEnergy'), COLORS.kinetic, day)]}
+            from={day}
+            to={nowS}
+            unit="GWs"
+            minRange={20}
+            thresholds={inertiaThresholds}
+            legend={false}
+            height={h}
+            fontPx={axisPx}
+          />
+        {/snippet}
+      </WallTile>
+      <WallTile title={t('dayAheadTitle')}>
+        {#snippet headline()}
+          {#if days.today.periods.length}
+            <span class="hl-label muted">
+              {t('dayAheadLow')} {price(days.today.low)} · {t('dayAheadHigh')} {price(days.today.high)}
+            </span>
+            <span class="hl now">{price(currentPrice)} {priceUnit}</span>
+          {/if}
+        {/snippet}
+        {#snippet children(w, h)}
+          {#if days.today.periods.length || days.tomorrow.periods.length}
+            {@const both = days.tomorrow.periods.length > 0}
+            <div class="days" class:both>
+              <div>
+                <div class="day-label muted">{t('dayAheadToday')}</div>
+                <PriceBars day={days.today} {now} {convert} unit={priceUnit} decimals={priceDecimals} height={h - fontPx * 1.4} fontPx={axisPx} readout={false} scaleMax={priceMax} />
+              </div>
+              {#if both}
+                <div>
+                  <div class="day-label muted">
+                    {t('dayAheadTomorrow')} · {t('dayAheadAverage')} {price(days.tomorrow.average)}
+                  </div>
+                  <PriceBars day={days.tomorrow} {now} {convert} unit={priceUnit} decimals={priceDecimals} height={h - fontPx * 1.4} fontPx={axisPx} readout={false} scaleMax={priceMax} />
+                </div>
+              {/if}
+            </div>
+          {:else}
+            <p class="muted" style:max-width="{w}px">{t('controlNoPrices')}</p>
+          {/if}
+        {/snippet}
+      </WallTile>
+    </div>
+  </div>
+</div>
+
+<style>
+  :global(html.wall-fit),
+  :global(html.wall-fit body) {
+    height: 100%;
+    overflow: hidden;
+  }
+  .wall {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    padding: 0.6rem 0.8rem 0.8rem;
+    min-height: 100vh;
+  }
+  .wall.fit { height: 100vh; }
+  .wall.idle { cursor: none; }
+
+  .topbar { display: flex; align-items: center; gap: 1.2rem; min-height: 3.4rem; }
+  .brand { display: flex; align-items: center; gap: 0.6rem; }
+  .brand img { width: 2.4rem; height: 2.4rem; border-radius: 0.5rem; }
+  h1 { font-size: 1.3rem; line-height: 1.1; }
+  .brand .muted { font-size: 0.85rem; }
+  .state {
+    color: #fff;
+    font-weight: 700;
+    font-size: 1.15rem;
+    padding: 0.45rem 1.1rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .notes { flex: 1; display: flex; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
+  .pill { padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.85rem; background: color-mix(in srgb, var(--muted) 18%, transparent); }
+  .pill.alert { background: #c62828; color: #fff; font-weight: 600; }
+  .pill.warn { background: color-mix(in srgb, #f9a825 28%, transparent); }
+  .pill.info { background: color-mix(in srgb, #1565c0 30%, transparent); }
+  .controls { display: flex; gap: 0.4rem; transition: opacity 0.4s; }
+  .idle .controls { opacity: 0; }
+  .controls button,
+  .controls a {
+    background: none;
+    border: 1px solid var(--outline);
+    border-radius: 999px;
+    padding: 0.3rem 0.8rem;
+    font-size: 0.8rem;
+    cursor: pointer;
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .controls button[aria-pressed='true'] { background: var(--primary); color: var(--on-primary); }
+  .clock { text-align: right; }
+  .clock .time { font-size: 2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  .clock .muted { font-size: 0.8rem; margin-top: 0.2rem; white-space: nowrap; }
+
+  .grid {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.35fr) minmax(0, 1.15fr) minmax(0, 1.15fr);
+    gap: 0.6rem;
+  }
+  .col { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; min-width: 0; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--outline);
+    border-radius: 0.6rem;
+    padding: 0.6rem 0.8rem;
+    min-height: 0;
+    overflow: hidden;
+  }
+  h3 { font-size: 0.95rem; font-weight: 600; color: var(--muted); margin-bottom: 0.4rem; }
+
+  .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--outline);
+    border-radius: 0.6rem;
+    padding: 0.55rem 0.8rem;
+    min-width: 0;
+  }
+  .kpi-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpi-value { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; }
+  .unit { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-left: 0.3rem; }
+  .kpi-sub { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+
+  .types { flex: 1 1 0; display: flex; flex-direction: column; }
+  .type-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; }
+  .type {
+    display: grid;
+    grid-template-columns: 0.3rem minmax(0, 1fr) 4.4rem 3.4rem;
+    grid-template-rows: auto 0.25rem;
+    column-gap: 0.5rem;
+    align-items: center;
+    row-gap: 0.15rem;
+    font-size: 1.05rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .type.none { opacity: 0.55; }
+  .type .swatch { grid-row: 1 / 3; align-self: stretch; border-radius: 2px; }
+  .type .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .type .mw { text-align: right; font-weight: 700; }
+  .type .share { text-align: right; font-size: 0.8rem; }
+  .type .bar { grid-column: 2 / 5; grid-row: 2; height: 0.25rem; background: color-mix(in srgb, var(--muted) 12%, transparent); border-radius: 2px; overflow: hidden; }
+  .type .bar i { display: block; height: 100%; border-radius: 2px; }
+
+  .reactors { flex: none; }
+  .reactor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 1rem; }
+  .reactor { display: flex; align-items: center; gap: 0.45rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+  .reactor .swatch { width: 0.55rem; height: 0.55rem; border-radius: 50%; flex: none; }
+  .reactor .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .reactor .mw { font-weight: 700; }
+
+  .map-box { height: 100%; display: flex; align-items: center; justify-content: center; }
+  .map { --chip-font: clamp(0.7rem, 2.9cqi, 1rem); }
+  .hl { font-size: 1.5rem; font-weight: 700; color: var(--on-surface); }
+  .hl-label { font-size: 0.8rem; margin-right: 0.5rem; font-weight: 600; }
+  .hl.now { color: #e08e00; }
+  .stale { color: var(--faint) !important; }
+  .alert { color: var(--import); }
+  .warn { color: var(--warn); }
+
+  .days { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; height: 100%; }
+  .days.both { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .day-label { font-size: 0.75rem; height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Narrow screens: the panels stack and the page scrolls. */
+  .wall:not(.fit) .grid { grid-template-columns: minmax(0, 1fr); }
+  .wall:not(.fit) .col { gap: 0.6rem; }
+  .wall:not(.fit) :global(.tile) { flex: none; height: 18rem; }
+  .wall:not(.fit) .col:nth-child(2) :global(.tile) { height: 32rem; }
+  .wall:not(.fit) .topbar { flex-wrap: wrap; }
+  .wall:not(.fit) .types { flex: none; }
+  .wall:not(.fit) .type-rows { gap: 0.4rem; }
+</style>

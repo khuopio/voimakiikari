@@ -4,6 +4,32 @@ import { VAT } from './registry';
 
 export type PriceUnit = 'eurMwh' | 'cKwh';
 
+/** The price unit and VAT choice from the Market view, also used by the control room. */
+export interface PriceSettings {
+  unit: PriceUnit;
+  vat: boolean;
+}
+
+const PRICE_STORAGE = 'voimakiikari.price';
+
+export function loadPriceSettings(): PriceSettings {
+  try {
+    const s = JSON.parse(localStorage.getItem(PRICE_STORAGE) ?? '');
+    if ((s.unit === 'eurMwh' || s.unit === 'cKwh') && typeof s.vat === 'boolean') return { unit: s.unit, vat: s.vat };
+  } catch {
+    // First visit or private mode.
+  }
+  return { unit: 'cKwh', vat: true };
+}
+
+export function savePriceSettings(s: PriceSettings) {
+  try {
+    localStorage.setItem(PRICE_STORAGE, JSON.stringify(s));
+  } catch {
+    // Not kept.
+  }
+}
+
 /** Converts a €/MWh price for display: c/kWh is €/MWh ÷ 10, and VAT is added on request. */
 export function convertPrice(eurMwh: number, unit: PriceUnit, withVat: boolean): number {
   const base = unit === 'cKwh' ? eurMwh / 10 : eurMwh;

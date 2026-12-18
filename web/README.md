@@ -4,6 +4,8 @@ The Voimakiikari web app for voimakiikari.fi: the same views as the Android app,
 
 Status: all five views are done: Transfers, Status, Production, System (frequency, inertia, mFRR regulation, emissions, consumption and wind with forecasts, boilers and batteries, temperatures) and Market (day-ahead prices once the server has an ENTSO-E key, FCR-N balancing energy prices, intraday border capacities). Charts show values under the pointer.
 
+Control room view (`#/control`, "Valvomonäkymä" link in the header): the whole system on one screen with no scrolling, for a wall display or wide monitor. Laid out for 1920 × 1080 and scaled with the screen (4K shows the same page twice as big). Dark by default with a light option, a ticking clock, full screen button, and the screen kept awake where the browser allows it; the buttons and pointer fade out after a few seconds without mouse movement. Prices follow the unit chosen on the Market view. Below 1000 px wide the panels stack and scroll.
+
 ## Run locally
 
 Node 22 or newer.

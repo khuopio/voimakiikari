@@ -7,8 +7,11 @@
   import Production from './screens/Production.svelte';
   import System from './screens/System.svelte';
   import Market from './screens/Market.svelte';
+  import ControlRoom from './screens/ControlRoom.svelte';
 
   type Tab = 'transfers' | 'status' | 'production' | 'system' | 'market';
+  /** The control room is a page of its own (#/control), not one of the tabs. */
+  type Route = Tab | 'control';
   const tabs: { id: Tab; label: Key }[] = [
     { id: 'status', label: 'tabStatus' },
     { id: 'transfers', label: 'tabTransfers' },
@@ -18,11 +21,11 @@
   ];
 
   // Hash routing (#/status): works on any static host and from a file preview.
-  const fromHash = (): Tab => {
-    const id = location.hash.replace(/^#\/?/, '') as Tab;
-    return tabs.some((x) => x.id === id) ? id : 'status';
+  const fromHash = (): Route => {
+    const id = location.hash.replace(/^#\/?/, '') as Route;
+    return id === 'control' || tabs.some((x) => x.id === id) ? id : 'status';
   };
-  let tab = $state<Tab>(fromHash());
+  let tab = $state<Route>(fromHash());
 
   // One snapshot poll for every view.
   $effect(() => startLive());
@@ -38,10 +41,13 @@
 
   $effect(() => {
     document.documentElement.lang = i18n.lang;
-    document.title = `${t('appName')} – ${t(tabs.find((x) => x.id === tab)!.label)}`;
+    document.title = `${t('appName')} – ${tab === 'control' ? t('controlRoom') : t(tabs.find((x) => x.id === tab)!.label)}`;
   });
 </script>
 
+{#if tab === 'control'}
+  <ControlRoom />
+{:else}
 <header>
   <div class="brand">
     <img src="./favicon.svg" alt="" width="32" height="32" />
@@ -50,7 +56,10 @@
       <div class="muted small">{t('tagline')}</div>
     </div>
   </div>
-  <button class="lang" onclick={() => setLang(i18n.lang === 'fi' ? 'en' : 'fi')}>{t('language')}</button>
+  <div class="actions">
+    <a class="wall-link" href="#/control" title={t('controlRoomTip')}>{t('controlRoomOpen')}</a>
+    <button class="lang" onclick={() => setLang(i18n.lang === 'fi' ? 'en' : 'fi')}>{t('language')}</button>
+  </div>
 </header>
 
 <nav aria-label={t('appName')}>
@@ -84,6 +93,7 @@
     <a href="https://github.com/khuopio/voimakiikari" rel="noopener">{t('sourceCode')}</a>
   </p>
 </footer>
+{/if}
 
 <style>
   header {
@@ -98,6 +108,19 @@
   .brand { display: flex; align-items: center; gap: 10px; }
   .brand img { border-radius: 8px; }
   h1 { font-size: 1.3rem; }
+  .actions { display: flex; gap: 8px; align-items: center; }
+  .wall-link {
+    color: var(--primary);
+    text-decoration: none;
+    border: 1px solid var(--outline);
+    border-radius: 999px;
+    padding: 6px 14px;
+    white-space: nowrap;
+  }
+  /* The control room is meant for big screens; phones do not get the link. */
+  @media (max-width: 900px) {
+    .wall-link { display: none; }
+  }
   .lang {
     background: none;
     border: 1px solid var(--outline);

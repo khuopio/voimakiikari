@@ -3,7 +3,7 @@
   import { i18n, t } from '../lib/i18n.svelte';
   import { formatMw, formatNumber } from '../lib/format';
   import { live } from '../lib/live.svelte';
-  import { convertPrice, currentPeriod, priceDays, type PriceUnit } from '../lib/market';
+  import { convertPrice, currentPeriod, loadPriceSettings, priceDays, savePriceSettings, type PriceUnit } from '../lib/market';
   import type { History } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
   import { borders, CAPACITY_BORDERS, capKey, PRICE_KEYS } from '../lib/registry';
@@ -30,26 +30,10 @@
   }
   $effect(() => pollWhileVisible(load, 3 * 60_000));
 
-  const STORAGE = 'voimakiikari.price';
-  function saved(): { unit: PriceUnit; vat: boolean } {
-    try {
-      const s = JSON.parse(localStorage.getItem(STORAGE) ?? '');
-      if ((s.unit === 'eurMwh' || s.unit === 'cKwh') && typeof s.vat === 'boolean') return s;
-    } catch {
-      // First visit or private mode.
-    }
-    return { unit: 'cKwh', vat: true };
-  }
-  const initial = saved();
+  const initial = loadPriceSettings();
   let unit = $state<PriceUnit>(initial.unit);
   let vat = $state(initial.vat);
-  $effect(() => {
-    try {
-      localStorage.setItem(STORAGE, JSON.stringify({ unit, vat }));
-    } catch {
-      // Not kept.
-    }
-  });
+  $effect(() => savePriceSettings({ unit, vat }));
 
   const now = $derived(live.now);
   const nowS = $derived(Math.floor(now.getTime() / 1000));
