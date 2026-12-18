@@ -15,6 +15,8 @@ services:
     build:
       context: ..
       dockerfile: server/Dockerfile
+      args:
+        VOIMAKIIKARI_VERSION: ${SERVER_VERSION:-dev}
     restart: unless-stopped
     env_file: .env
     expose:
@@ -41,6 +43,8 @@ services:
     build:
       context: ..
       dockerfile: web/Dockerfile
+      args:
+        VOIMAKIIKARI_VERSION: ${WEB_VERSION:-dev}
     restart: unless-stopped
     depends_on:
       - server

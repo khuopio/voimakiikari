@@ -44,6 +44,8 @@ export interface Snapshot {
   borders?: Record<string, BorderValue>;
   source?: string | null;
   serverStatus?: { status?: string | null; fingrid?: FeedStatus | null; entsoe?: FeedStatus | null } | null;
+  /** Such as `0.1.0+a1b2c3d (2026-12-18)`; `dev` for a server built outside deploy.sh. */
+  serverVersion?: string | null;
 }
 
 export interface PriceValue {

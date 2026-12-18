@@ -13,6 +13,10 @@ RUN useradd --system --uid 10001 --home /app voimakiikari && mkdir -p /data && c
 COPY --from=build /src/server/build/install/voimakiikari-server /app
 USER voimakiikari
 ENV PORT=8080 DB_PATH=/data/voimakiikari.db
+# Set by deploy.sh: Gradle version + last commit that changed the server. Only changes with the server code,
+# so a deploy that changes only the web app does not restart the server.
+ARG VOIMAKIIKARI_VERSION=dev
+ENV VOIMAKIIKARI_VERSION=$VOIMAKIIKARI_VERSION
 # Heap follows the container's memory limit; an out-of-memory error exits so Docker restarts the container.
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError"
 VOLUME /data

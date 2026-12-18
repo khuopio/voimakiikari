@@ -166,6 +166,7 @@ const en = {
   controlPriceNow: 'Day-ahead now',
   controlOfCapacity: '{0} % of capacity',
   controlNoPrices: 'No day-ahead prices.',
+  versionLine: 'Version: web {0} · server {1}',
   sourceCode: 'Source code on GitHub',
   language: 'Suomeksi',
 };
@@ -333,6 +334,7 @@ const fi: Record<Key, string> = {
   controlPriceNow: 'Pörssisähkö nyt',
   controlOfCapacity: '{0} % kapasiteetista',
   controlNoPrices: 'Ei pörssihintoja.',
+  versionLine: 'Versio: verkkosivu {0} · palvelin {1}',
   sourceCode: 'Lähdekoodi GitHubissa',
   language: 'In English',
 };

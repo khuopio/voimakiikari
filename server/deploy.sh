@@ -11,6 +11,13 @@
 # Everything is inside main, so bash has read the whole file before git pull can change it.
 set -euo pipefail
 
+# "0.1.0+a1b2c3d (2026-12-18)": a version and the last commit touching the given paths.
+version_of() {
+  local version=$1
+  shift
+  echo "${version:-0}+$(git -C .. log -1 --format='%h (%cs)' -- "$@")"
+}
+
 main() {
   cd "$(dirname "$(readlink -f "$0")")"
 
@@ -29,6 +36,13 @@ main() {
   if grep -Eq '^STATS_PATH=[^/"]' .env; then
     echo "Warning: STATS_PATH in .env should start with /, for example STATS_PATH=/my-secret-path" >&2
   fi
+
+  # Versions shown on the site: each part's own version plus the last commit that changed
+  # it, so an image (and its container) only changes when its own code does.
+  export SERVER_VERSION WEB_VERSION
+  SERVER_VERSION=$(version_of "$(sed -n 's/^version = "\(.*\)"/\1/p' build.gradle.kts)" server shared)
+  WEB_VERSION=$(version_of "$(sed -n 's/^  "version": "\(.*\)",/\1/p' ../web/package.json)" web android/app/src/main/assets/map_base.txt)
+  echo "Server $SERVER_VERSION, web $WEB_VERSION"
 
   echo "Building images (the site and API keep running)..."
   docker compose build

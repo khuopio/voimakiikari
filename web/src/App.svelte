@@ -8,6 +8,7 @@
   import System from './screens/System.svelte';
   import Market from './screens/Market.svelte';
   import ControlRoom from './screens/ControlRoom.svelte';
+  import Credits from './components/Credits.svelte';
 
   type Tab = 'transfers' | 'status' | 'production' | 'system' | 'market';
   /** The control room is a page of its own (#/control), not one of the tabs. */
@@ -86,12 +87,7 @@
 </main>
 
 <footer class="muted small">
-  <p>{t('dataSources')}</p>
-  <p>
-    <!-- Same line as the Android app's splash (strings.xml "copyright"). -->
-    © 2026 Kauto Huopio ·
-    <a href="https://github.com/khuopio/voimakiikari" rel="noopener">{t('sourceCode')}</a>
-  </p>
+  <Credits />
 </footer>
 {/if}
 
@@ -153,8 +149,7 @@
     background: color-mix(in srgb, #f9a825 20%, transparent);
   }
   footer { max-width: 1100px; margin: 16px auto 0; padding: 8px 16px 32px; border-top: 1px solid var(--outline); }
-  footer p { margin: 4px 0; }
-  footer a { color: inherit; }
+  footer { display: flex; flex-direction: column; gap: 4px; }
 
   /* On phones the tabs move to a bar at the bottom, like the app. */
   @media (max-width: 640px) {

@@ -23,6 +23,7 @@ import io.ktor.server.routing.RoutingContext
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.put
@@ -61,7 +62,7 @@ class ServerState(
     fun snapshotJson(): String {
         val now = clock.instant()
         cached?.let { (at, body) -> if (Duration.between(at, now) < SNAPSHOT_TTL) return body }
-        val body = JsonObject(snapshots.build() + ("serverStatus" to feedStatus(now))).toString()
+        val body = JsonObject(snapshots.build() + ("serverStatus" to feedStatus(now)) + ("serverVersion" to JsonPrimitive(Version.current))).toString()
         cached = now to body
         return body
     }
@@ -199,6 +200,7 @@ internal suspend fun ServerState.healthJson(): JsonObject {
     val healthy = stale.isEmpty() && paused == null && oldData.isEmpty() && !pricesStale
     return buildJsonObject {
         put("status", if (healthy) "ok" else "degraded")
+        put("version", Version.current)
         put("staleDataCount", oldData.size + if (pricesStale) 1 else 0)
         put("time", now.toString())
         put("startedAt", startedAt.toString())
