@@ -6,11 +6,11 @@
   import { convertPrice, currentPeriod, loadPriceSettings, priceDays } from '../lib/market';
   import type { History } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
-  import { borders, flowKey, CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, SERIES, productionTypes } from '../lib/registry';
+  import { borders, flowKey, CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, REGULATION_KEYS, SERIES, productionTypes } from '../lib/registry';
   import { productionSummary, reactorRows, reactors } from '../lib/production';
   import { between, points } from '../lib/series';
   import { statusSummary } from '../lib/status';
-  import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading } from '../lib/system';
+  import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading, regulation } from '../lib/system';
   import { borderStates, netPosition, parseTime } from '../lib/transfers';
   import { MAP_H, MAP_W } from '../lib/map';
   import { WALL_MIN_WIDTH, fitBox, loadWallTheme, saveWallTheme, wallFontPx, type WallTheme } from '../lib/control';
@@ -27,6 +27,8 @@
     kinetic: '#5E35B1',
     wind: '#0288D1',
     boilers: '#D84315',
+    up: '#2E7D32',
+    down: '#C62828',
     charging: '#3949AB',
     discharging: '#00897B',
   };
@@ -42,6 +44,9 @@
     SERIES.charging.key,
     SERIES.discharging.key,
     ...TRANSFER_KEYS,
+    ...Object.values(REGULATION_KEYS),
+    PRICE_KEYS.fcrnUp,
+    PRICE_KEYS.fcrnDown,
     ...reactors.map((r) => r.series),
     ...productionTypes.map((p) => p.series),
   ];
@@ -225,6 +230,22 @@
     line(PRODUCTION_KEY, t('production'), COLORS.production, day),
     line(FORECAST_KEYS.consumption, t('forecast'), COLORS.consumption + '99', nowS - 3600, ahead, true),
   ]);
+  // mFRR activations and FCR-N balancing energy prices, as on the System and Market views.
+  const regUp = $derived(reading(live.snapshot, SERIES.regulationUp, now));
+  const regDown = $derived(reading(live.snapshot, { ...SERIES.regulationUp, field: 'regulationDownMw' }, now));
+  const reg = $derived(regulation(history));
+  const regLines = $derived<ChartLine[]>([
+    { key: 'up', label: t('regulationUp'), color: COLORS.up, ...between(reg.up, sixHours) },
+    { key: 'down', label: t('regulationDown'), color: COLORS.down, ...between(reg.down, sixHours) },
+  ]);
+  const fcrnLines = $derived.by((): ChartLine[] => {
+    const up = between(points(history, PRICE_KEYS.fcrnUp), sixHours, nowS);
+    const down = between(points(history, PRICE_KEYS.fcrnDown), sixHours, nowS);
+    return [
+      { key: 'up', label: t('fcrnUp'), color: COLORS.up, t: up.t, v: up.v.map(convert) },
+      { key: 'down', label: t('fcrnDown'), color: COLORS.down, t: down.t, v: down.v.map(convert) },
+    ];
+  });
   const boilers = $derived(reading(live.snapshot, SERIES.boilers, now));
   const charging = $derived(reading(live.snapshot, SERIES.charging, now));
   const discharging = $derived(reading(live.snapshot, SERIES.discharging, now));
@@ -370,18 +391,57 @@
     <!-- Column 2: the transfer map -->
     <div class="col">
       <!-- The map is drawn 23 rem wide and its column fits it (see .grid). -->
+      <!-- The map sits at the left; net position and the two balancing charts fill the space beside it. -->
       <WallTile title={t('transfersTitle')} bodyHeight="36.6rem">
-        {#snippet headline()}
-          {#if net}
-            <span class="hl-label muted">{net.mw >= 0.5 ? t('netExport') : net.mw <= -0.5 ? t('netImport') : t('netBalanced')}</span>
-            <span class="hl" class:stale={net.stale}>{t('mw', formatMw(Math.abs(net.mw), lang))}</span>
-          {/if}
-        {/snippet}
         {#snippet children(w, h)}
           {@const box = fitBox(w, h, MAP_W / MAP_H)}
-          <div class="map-box">
+          {@const sideH = Math.max(60, (h - fontPx * 10.6) / 2)}
+          <div class="map-row">
             <div class="map" style:width="{box.width}px">
               <TransferMap {states} />
+            </div>
+            <div class="side">
+              {#if net}
+                <div class="net">
+                  <div class="hl-label muted">{net.mw >= 0.5 ? t('netExport') : net.mw <= -0.5 ? t('netImport') : t('netBalanced')}</div>
+                  <div class="hl" class:stale={net.stale}>{t('mw', formatMw(Math.abs(net.mw), lang))}</div>
+                </div>
+              {/if}
+              <div class="mini">
+                <div class="mini-head">
+                  <div class="muted">{t('controlRegulation')}</div>
+                  <div>
+                    <b class:stale={regUp.stale} style:color={COLORS.up}>{mw(regUp.value)}</b>
+                    <b class:stale={regDown.stale} style:color={COLORS.down}>{mw(regDown.value)}</b>
+                  </div>
+                </div>
+                <TimeChart lines={regLines} from={sixHours} to={nowS} yMin={0} minRange={50} stepped legend={false} height={sideH} fontPx={axisPx} />
+              </div>
+              <div class="mini">
+                <div class="mini-head">
+                  <div class="muted">{t('controlFcrnPrice')}</div>
+                  <div>
+                    <b style:color={COLORS.up}>{price(live.snapshot?.prices?.imbalance421?.eurMwh)}</b>
+                    <b style:color={COLORS.down}>{price(live.snapshot?.prices?.imbalance420?.eurMwh)}</b>
+                  </div>
+                </div>
+                <TimeChart
+                  lines={fcrnLines}
+                  from={sixHours}
+                  to={nowS}
+                  unit={priceUnit}
+                  format={(v, l) => formatNumber(v, l as 'fi', priceSettings.unit === 'cKwh' ? 1 : 0)}
+                  stepped
+                  zeroLine
+                  legend={false}
+                  height={sideH}
+                  fontPx={axisPx}
+                />
+              </div>
+              <div class="mini-legend muted">
+                <span><i style:background={COLORS.up}></i>{t('regulationUp')}</span>
+                <span><i style:background={COLORS.down}></i>{t('regulationDown')}</span>
+              </div>
             </div>
           </div>
         {/snippet}
@@ -658,7 +718,15 @@
   .reactor .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .reactor .mw { font-weight: 700; }
 
-  .map-box { height: 100%; display: flex; align-items: center; justify-content: center; }
+  .map-row { height: 100%; display: flex; gap: 0.6rem; }
+  .map-row .map { flex: none; }
+  .side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+  .net { text-align: right; }
+  .net .hl-label { margin-right: 0; }
+  .mini-head { font-size: 0.75rem; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .mini-head b + b { margin-left: 0.4rem; }
+  .mini-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; font-size: 0.7rem; }
+  .mini-legend i { display: inline-block; width: 0.8rem; height: 0.18rem; margin-right: 0.3rem; vertical-align: middle; }
   .map { --chip-font: clamp(0.7rem, 2.9cqi, 1rem); }
   .hl { font-size: 1.5rem; font-weight: 700; color: var(--on-surface); }
   .hl-label { font-size: 0.8rem; margin-right: 0.5rem; font-weight: 600; }
