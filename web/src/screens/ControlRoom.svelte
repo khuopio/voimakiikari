@@ -18,6 +18,7 @@
   import TimeChart, { type ChartLine } from '../components/TimeChart.svelte';
   import TransferMap from '../components/TransferMap.svelte';
   import WallTile from '../components/WallTile.svelte';
+  import Credits from '../components/Credits.svelte';
 
   const COLORS = {
     consumption: '#E65100',
@@ -271,8 +272,7 @@
     </div>
 
     <div class="credits">
-      <div>{t('dataSources')}</div>
-      <div>© 2026 Kauto Huopio</div>
+      <Credits link={false} />
     </div>
 
     <div class="notes">
