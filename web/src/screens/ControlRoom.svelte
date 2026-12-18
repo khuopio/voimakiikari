@@ -6,11 +6,11 @@
   import { convertPrice, currentPeriod, loadPriceSettings, priceDays } from '../lib/market';
   import type { History } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
-  import { borders, flowKey, CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, SERIES, productionTypes } from '../lib/registry';
+  import { borders, flowKey, CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, REGULATION_KEYS, SERIES, productionTypes } from '../lib/registry';
   import { productionSummary, reactorRows, reactors } from '../lib/production';
   import { between, points } from '../lib/series';
   import { statusSummary } from '../lib/status';
-  import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading } from '../lib/system';
+  import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading, regulation } from '../lib/system';
   import { borderStates, netPosition, parseTime } from '../lib/transfers';
   import { MAP_H, MAP_W } from '../lib/map';
   import { WALL_MIN_WIDTH, fitBox, loadWallTheme, saveWallTheme, wallFontPx, type WallTheme } from '../lib/control';
@@ -27,6 +27,8 @@
     kinetic: '#5E35B1',
     wind: '#0288D1',
     boilers: '#D84315',
+    up: '#2E7D32',
+    down: '#C62828',
     charging: '#3949AB',
     discharging: '#00897B',
   };
@@ -42,6 +44,9 @@
     SERIES.charging.key,
     SERIES.discharging.key,
     ...TRANSFER_KEYS,
+    ...Object.values(REGULATION_KEYS),
+    PRICE_KEYS.fcrnUp,
+    PRICE_KEYS.fcrnDown,
     ...reactors.map((r) => r.series),
     ...productionTypes.map((p) => p.series),
   ];
@@ -225,6 +230,22 @@
     line(PRODUCTION_KEY, t('production'), COLORS.production, day),
     line(FORECAST_KEYS.consumption, t('forecast'), COLORS.consumption + '99', nowS - 3600, ahead, true),
   ]);
+  // mFRR activations and FCR-N balancing energy prices, as on the System and Market views.
+  const regUp = $derived(reading(live.snapshot, SERIES.regulationUp, now));
+  const regDown = $derived(reading(live.snapshot, { ...SERIES.regulationUp, field: 'regulationDownMw' }, now));
+  const reg = $derived(regulation(history));
+  const regLines = $derived<ChartLine[]>([
+    { key: 'up', label: t('regulationUp'), color: COLORS.up, ...between(reg.up, day) },
+    { key: 'down', label: t('regulationDown'), color: COLORS.down, ...between(reg.down, day) },
+  ]);
+  const fcrnLines = $derived.by((): ChartLine[] => {
+    const up = between(points(history, PRICE_KEYS.fcrnUp), day, nowS);
+    const down = between(points(history, PRICE_KEYS.fcrnDown), day, nowS);
+    return [
+      { key: 'up', label: t('fcrnUp'), color: COLORS.up, t: up.t, v: up.v.map(convert) },
+      { key: 'down', label: t('fcrnDown'), color: COLORS.down, t: down.t, v: down.v.map(convert) },
+    ];
+  });
   const boilers = $derived(reading(live.snapshot, SERIES.boilers, now));
   const charging = $derived(reading(live.snapshot, SERIES.charging, now));
   const discharging = $derived(reading(live.snapshot, SERIES.discharging, now));
@@ -359,7 +380,7 @@
               yMin={0}
               minRange={100}
               legend={false}
-              height={h - fontPx * 1.35 * Math.ceil(reactorList.length / 2) - 4}
+              height={h - fontPx * 0.9 * 1.35 * reactorList.length - 8}
               fontPx={axisPx}
             />
           {/snippet}
@@ -370,18 +391,57 @@
     <!-- Column 2: the transfer map -->
     <div class="col">
       <!-- The map is drawn 23 rem wide and its column fits it (see .grid). -->
+      <!-- The map sits at the left; net position and the two balancing charts fill the space beside it. -->
       <WallTile title={t('transfersTitle')} bodyHeight="36.6rem">
-        {#snippet headline()}
-          {#if net}
-            <span class="hl-label muted">{net.mw >= 0.5 ? t('netExport') : net.mw <= -0.5 ? t('netImport') : t('netBalanced')}</span>
-            <span class="hl" class:stale={net.stale}>{t('mw', formatMw(Math.abs(net.mw), lang))}</span>
-          {/if}
-        {/snippet}
         {#snippet children(w, h)}
           {@const box = fitBox(w, h, MAP_W / MAP_H)}
-          <div class="map-box">
+          {@const sideH = Math.max(60, (h - fontPx * 10.6) / 2)}
+          <div class="map-row">
             <div class="map" style:width="{box.width}px">
               <TransferMap {states} />
+            </div>
+            <div class="side">
+              {#if net}
+                <div class="net">
+                  <div class="hl-label muted">{net.mw >= 0.5 ? t('netExport') : net.mw <= -0.5 ? t('netImport') : t('netBalanced')}</div>
+                  <div class="hl" class:stale={net.stale}>{t('mw', formatMw(Math.abs(net.mw), lang))}</div>
+                </div>
+              {/if}
+              <div class="mini">
+                <div class="mini-head">
+                  <div class="muted">{t('controlRegulation')}</div>
+                  <div>
+                    <b class:stale={regUp.stale} style:color={COLORS.up}>{mw(regUp.value)}</b>
+                    <b class:stale={regDown.stale} style:color={COLORS.down}>{mw(regDown.value)}</b>
+                  </div>
+                </div>
+                <TimeChart lines={regLines} from={day} to={nowS} yMin={0} minRange={50} stepped legend={false} height={sideH} fontPx={axisPx} />
+              </div>
+              <div class="mini">
+                <div class="mini-head">
+                  <div class="muted">{t('controlFcrnPrice')}</div>
+                  <div>
+                    <b style:color={COLORS.up}>{price(live.snapshot?.prices?.imbalance421?.eurMwh)}</b>
+                    <b style:color={COLORS.down}>{price(live.snapshot?.prices?.imbalance420?.eurMwh)}</b>
+                  </div>
+                </div>
+                <TimeChart
+                  lines={fcrnLines}
+                  from={day}
+                  to={nowS}
+                  unit={priceUnit}
+                  format={(v, l) => formatNumber(v, l as 'fi', priceSettings.unit === 'cKwh' ? 1 : 0)}
+                  stepped
+                  zeroLine
+                  legend={false}
+                  height={sideH}
+                  fontPx={axisPx}
+                />
+              </div>
+              <div class="mini-legend muted">
+                <span><i style:background={COLORS.up}></i>{t('regulationUp')}</span>
+                <span><i style:background={COLORS.down}></i>{t('regulationDown')}</span>
+              </div>
             </div>
           </div>
         {/snippet}
@@ -603,7 +663,7 @@
     display: grid;
     /* Columns 3 and 4 with the gap between them take exactly the right half of the screen. */
     --half: calc(50vw - 0.8rem - 0.3rem);
-    grid-template-columns: 24rem minmax(0, 1fr) calc((var(--half) - 0.6rem) / 2) calc((var(--half) - 0.6rem) / 2);
+    grid-template-columns: 19.5rem minmax(0, 1fr) calc((var(--half) - 0.6rem) / 2) calc((var(--half) - 0.6rem) / 2);
     gap: 0.6rem;
   }
   .col { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; min-width: 0; }
@@ -627,15 +687,15 @@
     min-width: 0;
   }
   .kpi-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kpi-value { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; }
-  .unit { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-left: 0.3rem; }
+  .kpi-value { font-size: 1.65rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; }
+  .unit { font-size: 0.75rem; font-weight: 600; color: var(--muted); margin-left: 0.3rem; }
   .kpi-sub { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
   .types { flex: none; display: flex; flex-direction: column; }
   .type-rows { display: flex; flex-direction: column; gap: 0.3rem; }
   .type {
     display: grid;
-    grid-template-columns: 0.3rem minmax(0, 1fr) 4.4rem 3.4rem;
+    grid-template-columns: 0.3rem minmax(0, 1fr) 3.6rem 2.9rem;
     grid-template-rows: auto 0.25rem;
     column-gap: 0.5rem;
     align-items: center;
@@ -646,19 +706,27 @@
   }
   .type.none { opacity: 0.55; }
   .type .swatch { grid-row: 1 / 3; align-self: stretch; border-radius: 2px; }
-  .type .name { overflow-wrap: anywhere; }
+  .type .name { overflow-wrap: break-word; hyphens: auto; }
   .type .mw { text-align: right; font-weight: 700; align-self: end; }
   .type .share { text-align: right; font-size: 0.8rem; align-self: end; }
   .type .bar { grid-column: 2 / 5; grid-row: 2; height: 0.25rem; background: color-mix(in srgb, var(--muted) 12%, transparent); border-radius: 2px; overflow: hidden; }
   .type .bar i { display: block; height: 100%; border-radius: 2px; }
 
-  .reactor-grid { height: auto; margin-bottom: 4px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 1rem; }
+  .reactor-grid { height: auto; margin-bottom: 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
   .reactor { display: flex; align-items: center; gap: 0.45rem; font-size: 0.9rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
   .reactor .swatch { width: 0.55rem; height: 0.55rem; border-radius: 50%; flex: none; }
   .reactor .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .reactor .mw { font-weight: 700; }
 
-  .map-box { height: 100%; display: flex; align-items: center; justify-content: center; }
+  .map-row { height: 100%; display: flex; gap: 0.6rem; }
+  .map-row .map { flex: none; }
+  .side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+  .net { text-align: right; }
+  .net .hl-label { margin-right: 0; }
+  .mini-head { font-size: 0.75rem; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  .mini-head b + b { margin-left: 0.4rem; }
+  .mini-legend { display: flex; flex-wrap: wrap; gap: 0.2rem 0.8rem; font-size: 0.7rem; }
+  .mini-legend i { display: inline-block; width: 0.8rem; height: 0.18rem; margin-right: 0.3rem; vertical-align: middle; }
   .map { --chip-font: clamp(0.7rem, 2.9cqi, 1rem); }
   .hl { font-size: 1.5rem; font-weight: 700; color: var(--on-surface); }
   .hl-label { font-size: 0.8rem; margin-right: 0.5rem; font-weight: 600; }
