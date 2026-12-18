@@ -1,6 +1,7 @@
 # Build from the repository root, because the server uses shared/registry:
 #   docker build -f server/Dockerfile -t voimakiikari-server .
-FROM eclipse-temurin:25-jdk AS build
+# Build JDK must match jvmToolchain(21) in server/ and shared/registry; the runtime JRE can be newer.
+FROM eclipse-temurin:21-jdk AS build
 WORKDIR /src
 COPY shared/registry shared/registry
 COPY server server
