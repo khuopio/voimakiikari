@@ -9,11 +9,14 @@
     title,
     legend = [],
     headline,
+    bodyHeight,
     children,
   }: {
     title: string;
     legend?: { label: string; color: string; dashed?: boolean }[];
     headline?: Snippet;
+    /** A fixed body height (CSS length) instead of sharing the column's height. */
+    bodyHeight?: string;
     children: Snippet<[number, number]>;
   } = $props();
 
@@ -21,7 +24,7 @@
   let height = $state(0);
 </script>
 
-<section class="tile">
+<section class="tile" class:fixed={bodyHeight} style:--body-h={bodyHeight}>
   <div class="head">
     <h3>{title}</h3>
     {#if headline}<div class="headline">{@render headline()}</div>{/if}
@@ -62,4 +65,6 @@
   .legend i.dashed { border-top-style: dashed; }
   .body { position: relative; flex: 1 1 0; min-height: 0; margin-top: 0.3rem; }
   .inner { position: absolute; inset: 0; }
+  .tile.fixed { flex: none; }
+  .tile.fixed .body { flex: none; height: var(--body-h); }
 </style>
