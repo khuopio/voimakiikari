@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { DEMO, fetchHistory } from '../lib/api';
-  import { i18n, localName, setLang, t, type Key } from '../lib/i18n.svelte';
+  import { DEMO, fetchHistory, TRANSFER_KEYS } from '../lib/api';
+  import { borderName, i18n, localName, setLang, t, type Key } from '../lib/i18n.svelte';
   import { formatChange, formatMw, formatNumber, formatPercent, formatTime } from '../lib/format';
   import { live } from '../lib/live.svelte';
   import { convertPrice, currentPeriod, loadPriceSettings, priceDays } from '../lib/market';
   import type { History } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
-  import { CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, SERIES, productionTypes } from '../lib/registry';
+  import { borders, flowKey, CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, SERIES, productionTypes } from '../lib/registry';
   import { productionSummary, reactorRows } from '../lib/production';
   import { between, points } from '../lib/series';
   import { statusSummary } from '../lib/status';
@@ -40,6 +40,7 @@
     SERIES.boilers.key,
     SERIES.charging.key,
     SERIES.discharging.key,
+    ...TRANSFER_KEYS,
     ...productionTypes.map((p) => p.series),
   ];
 
@@ -229,6 +230,12 @@
     line(SERIES.charging.key, t('batteryCharging'), COLORS.charging, day),
     line(SERIES.discharging.key, t('batteryDischarging'), COLORS.discharging, day),
   ]);
+  // Positive is export from Finland, as on the Transfers view.
+  const flowLines = $derived(
+    borders
+      .map((b) => line(flowKey(b.code), borderName(b), b.color, day))
+      .filter((l) => l.t.length > 0),
+  );
   const windLines = $derived([
     line('prod.wind', t('measured'), COLORS.wind, day),
     line(FORECAST_KEYS.wind, t('forecast'), COLORS.wind + '99', nowS - 3600, ahead, true),
@@ -360,6 +367,11 @@
           </div>
         {/snippet}
       </WallTile>
+      <WallTile title={t('controlTransfers')} legend={flowLines.map((l) => ({ label: l.label, color: l.color }))}>
+        {#snippet children(_w, h)}
+          <TimeChart lines={flowLines} from={day} to={nowS} zeroLine legend={false} height={h} fontPx={axisPx} />
+        {/snippet}
+      </WallTile>
     </div>
 
     <!-- Column 3: consumption, production mix, wind -->
@@ -374,6 +386,25 @@
       >
         {#snippet children(_w, h)}
           <TimeChart lines={consProd} from={day} to={ahead} nowLine={nowS} legend={false} height={h} fontPx={axisPx} />
+        {/snippet}
+      </WallTile>
+      <WallTile
+        title={t('controlWind')}
+        legend={[
+          { label: t('measured'), color: COLORS.wind },
+          { label: t('forecast'), color: COLORS.wind, dashed: true },
+        ]}
+      >
+        {#snippet headline()}
+          {#if wind != null}
+            {#if production.windOfCapacityPct != null}
+              <span class="hl-label muted">{t('controlOfCapacity', formatPercent(production.windOfCapacityPct, lang))}</span>
+            {/if}
+            <span class="hl">{t('mw', formatMw(wind, lang))}</span>
+          {/if}
+        {/snippet}
+        {#snippet children(_w, h)}
+          <TimeChart lines={windLines} from={day} to={ahead} nowLine={nowS} yMin={0} legend={false} height={h} fontPx={axisPx} />
         {/snippet}
       </WallTile>
       <WallTile
@@ -406,25 +437,6 @@
               <TimeChart lines={batteryLines} from={day} to={nowS} yMin={0} minRange={50} legend={false} height={ch} fontPx={axisPx} />
             </div>
           </div>
-        {/snippet}
-      </WallTile>
-      <WallTile
-        title={t('controlWind')}
-        legend={[
-          { label: t('measured'), color: COLORS.wind },
-          { label: t('forecast'), color: COLORS.wind, dashed: true },
-        ]}
-      >
-        {#snippet headline()}
-          {#if wind != null}
-            {#if production.windOfCapacityPct != null}
-              <span class="hl-label muted">{t('controlOfCapacity', formatPercent(production.windOfCapacityPct, lang))}</span>
-            {/if}
-            <span class="hl">{t('mw', formatMw(wind, lang))}</span>
-          {/if}
-        {/snippet}
-        {#snippet children(_w, h)}
-          <TimeChart lines={windLines} from={day} to={ahead} nowLine={nowS} yMin={0} legend={false} height={h} fontPx={axisPx} />
         {/snippet}
       </WallTile>
     </div>
