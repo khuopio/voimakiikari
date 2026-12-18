@@ -7,7 +7,7 @@
   import type { History } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
   import { borders, flowKey, CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, SERIES, productionTypes } from '../lib/registry';
-  import { productionSummary, reactorRows } from '../lib/production';
+  import { productionSummary, reactorRows, reactors } from '../lib/production';
   import { between, points } from '../lib/series';
   import { statusSummary } from '../lib/status';
   import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading } from '../lib/system';
@@ -41,6 +41,7 @@
     SERIES.charging.key,
     SERIES.discharging.key,
     ...TRANSFER_KEYS,
+    ...reactors.map((r) => r.series),
     ...productionTypes.map((p) => p.series),
   ];
 
@@ -154,6 +155,7 @@
   const status = $derived(statusSummary(live.snapshot, history, now));
   const production = $derived(productionSummary(live.snapshot, history, now));
   const reactorList = $derived(reactorRows(live.snapshot, null, now));
+  const reactorLines = $derived(reactorList.map((r) => line(r.reactor.series, localName(r.reactor), r.reactor.color, day)));
   const states = $derived(borderStates(live.snapshot, now));
   const net = $derived(netPosition(states, live.snapshot?.consumptionMw));
   const freq = $derived(reading(live.snapshot, SERIES.frequency, now));
@@ -268,6 +270,11 @@
       {t('gridStateLabel', t(grid.label))}
     </div>
 
+    <div class="credits">
+      <div>{t('dataSources')}</div>
+      <div>© 2026 Kauto Huopio</div>
+    </div>
+
     <div class="notes">
       {#if live.maintenance}
         <span class="pill info">{t('controlMaintenance')}</span>
@@ -334,18 +341,29 @@
       </section>
 
       {#if reactorList.length > 0}
-        <section class="panel reactors">
-          <h3>{t('reactorsTitle')}</h3>
-          <div class="reactor-grid">
-            {#each reactorList as r (r.reactor.code)}
-              <div class="reactor">
-                <span class="swatch" style:background={r.reactor.color}></span>
-                <span class="name">{localName(r.reactor)}</span>
-                <span class="mw" class:stale={r.stale}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
-              </div>
-            {/each}
-          </div>
-        </section>
+        <WallTile title={t('controlReactors')}>
+          {#snippet children(_w, h)}
+            <div class="reactor-grid">
+              {#each reactorList as r (r.reactor.code)}
+                <div class="reactor">
+                  <span class="swatch" style:background={r.reactor.color}></span>
+                  <span class="name">{localName(r.reactor)}</span>
+                  <span class="mw" class:stale={r.stale}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
+                </div>
+              {/each}
+            </div>
+            <TimeChart
+              lines={reactorLines}
+              from={day}
+              to={nowS}
+              yMin={0}
+              minRange={100}
+              legend={false}
+              height={h - fontPx * 1.35 * Math.ceil(reactorList.length / 2) - 4}
+              fontPx={axisPx}
+            />
+          {/snippet}
+        </WallTile>
       {/if}
     </div>
 
@@ -554,6 +572,7 @@
     border-radius: 999px;
     white-space: nowrap;
   }
+  .credits { font-size: 0.7rem; line-height: 1.3; color: var(--muted); max-width: 30rem; }
   .notes { flex: 1; display: flex; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
   .pill { padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.85rem; background: color-mix(in srgb, var(--muted) 18%, transparent); }
   .pill.alert { background: #c62828; color: #fff; font-weight: 600; }
@@ -582,7 +601,9 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: 23rem 24.9rem minmax(0, 1fr) minmax(0, 1fr);
+    /* Columns 3 and 4 with the gap between them take exactly the right half of the screen. */
+    --half: calc(50vw - 0.8rem - 0.3rem);
+    grid-template-columns: 24rem minmax(0, 1fr) calc((var(--half) - 0.6rem) / 2) calc((var(--half) - 0.6rem) / 2);
     gap: 0.6rem;
   }
   .col { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; min-width: 0; }
@@ -610,29 +631,29 @@
   .unit { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-left: 0.3rem; }
   .kpi-sub { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
-  .types { flex: 1 1 0; display: flex; flex-direction: column; }
-  .type-rows { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; }
+  .types { flex: none; display: flex; flex-direction: column; }
+  .type-rows { display: flex; flex-direction: column; gap: 0.3rem; }
   .type {
     display: grid;
     grid-template-columns: 0.3rem minmax(0, 1fr) 4.4rem 3.4rem;
     grid-template-rows: auto 0.25rem;
     column-gap: 0.5rem;
     align-items: center;
-    row-gap: 0.15rem;
-    font-size: 1.05rem;
+    row-gap: 0.1rem;
+    font-size: 0.95rem;
+    line-height: 1.15;
     font-variant-numeric: tabular-nums;
   }
   .type.none { opacity: 0.55; }
   .type .swatch { grid-row: 1 / 3; align-self: stretch; border-radius: 2px; }
-  .type .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .type .mw { text-align: right; font-weight: 700; }
-  .type .share { text-align: right; font-size: 0.8rem; }
+  .type .name { overflow-wrap: anywhere; }
+  .type .mw { text-align: right; font-weight: 700; align-self: end; }
+  .type .share { text-align: right; font-size: 0.8rem; align-self: end; }
   .type .bar { grid-column: 2 / 5; grid-row: 2; height: 0.25rem; background: color-mix(in srgb, var(--muted) 12%, transparent); border-radius: 2px; overflow: hidden; }
   .type .bar i { display: block; height: 100%; border-radius: 2px; }
 
-  .reactors { flex: none; }
-  .reactor-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 1rem; }
-  .reactor { display: flex; align-items: center; gap: 0.45rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+  .reactor-grid { height: auto; margin-bottom: 4px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 1rem; }
+  .reactor { display: flex; align-items: center; gap: 0.45rem; font-size: 0.9rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
   .reactor .swatch { width: 0.55rem; height: 0.55rem; border-radius: 50%; flex: none; }
   .reactor .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .reactor .mw { font-weight: 700; }
