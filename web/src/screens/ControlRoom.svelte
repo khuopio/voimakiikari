@@ -235,12 +235,12 @@
   const regDown = $derived(reading(live.snapshot, { ...SERIES.regulationUp, field: 'regulationDownMw' }, now));
   const reg = $derived(regulation(history));
   const regLines = $derived<ChartLine[]>([
-    { key: 'up', label: t('regulationUp'), color: COLORS.up, ...between(reg.up, sixHours) },
-    { key: 'down', label: t('regulationDown'), color: COLORS.down, ...between(reg.down, sixHours) },
+    { key: 'up', label: t('regulationUp'), color: COLORS.up, ...between(reg.up, day) },
+    { key: 'down', label: t('regulationDown'), color: COLORS.down, ...between(reg.down, day) },
   ]);
   const fcrnLines = $derived.by((): ChartLine[] => {
-    const up = between(points(history, PRICE_KEYS.fcrnUp), sixHours, nowS);
-    const down = between(points(history, PRICE_KEYS.fcrnDown), sixHours, nowS);
+    const up = between(points(history, PRICE_KEYS.fcrnUp), day, nowS);
+    const down = between(points(history, PRICE_KEYS.fcrnDown), day, nowS);
     return [
       { key: 'up', label: t('fcrnUp'), color: COLORS.up, t: up.t, v: up.v.map(convert) },
       { key: 'down', label: t('fcrnDown'), color: COLORS.down, t: down.t, v: down.v.map(convert) },
@@ -380,7 +380,7 @@
               yMin={0}
               minRange={100}
               legend={false}
-              height={h - fontPx * 1.35 * Math.ceil(reactorList.length / 2) - 4}
+              height={h - fontPx * 0.9 * 1.35 * reactorList.length - 8}
               fontPx={axisPx}
             />
           {/snippet}
@@ -415,7 +415,7 @@
                     <b class:stale={regDown.stale} style:color={COLORS.down}>{mw(regDown.value)}</b>
                   </div>
                 </div>
-                <TimeChart lines={regLines} from={sixHours} to={nowS} yMin={0} minRange={50} stepped legend={false} height={sideH} fontPx={axisPx} />
+                <TimeChart lines={regLines} from={day} to={nowS} yMin={0} minRange={50} stepped legend={false} height={sideH} fontPx={axisPx} />
               </div>
               <div class="mini">
                 <div class="mini-head">
@@ -427,7 +427,7 @@
                 </div>
                 <TimeChart
                   lines={fcrnLines}
-                  from={sixHours}
+                  from={day}
                   to={nowS}
                   unit={priceUnit}
                   format={(v, l) => formatNumber(v, l as 'fi', priceSettings.unit === 'cKwh' ? 1 : 0)}
@@ -663,7 +663,7 @@
     display: grid;
     /* Columns 3 and 4 with the gap between them take exactly the right half of the screen. */
     --half: calc(50vw - 0.8rem - 0.3rem);
-    grid-template-columns: 24rem minmax(0, 1fr) calc((var(--half) - 0.6rem) / 2) calc((var(--half) - 0.6rem) / 2);
+    grid-template-columns: 19.5rem minmax(0, 1fr) calc((var(--half) - 0.6rem) / 2) calc((var(--half) - 0.6rem) / 2);
     gap: 0.6rem;
   }
   .col { display: flex; flex-direction: column; gap: 0.6rem; min-height: 0; min-width: 0; }
@@ -687,15 +687,15 @@
     min-width: 0;
   }
   .kpi-label { font-size: 0.8rem; color: var(--muted); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kpi-value { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; }
-  .unit { font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-left: 0.3rem; }
+  .kpi-value { font-size: 1.65rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; }
+  .unit { font-size: 0.75rem; font-weight: 600; color: var(--muted); margin-left: 0.3rem; }
   .kpi-sub { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
   .types { flex: none; display: flex; flex-direction: column; }
   .type-rows { display: flex; flex-direction: column; gap: 0.3rem; }
   .type {
     display: grid;
-    grid-template-columns: 0.3rem minmax(0, 1fr) 4.4rem 3.4rem;
+    grid-template-columns: 0.3rem minmax(0, 1fr) 3.6rem 2.9rem;
     grid-template-rows: auto 0.25rem;
     column-gap: 0.5rem;
     align-items: center;
@@ -706,13 +706,13 @@
   }
   .type.none { opacity: 0.55; }
   .type .swatch { grid-row: 1 / 3; align-self: stretch; border-radius: 2px; }
-  .type .name { overflow-wrap: anywhere; }
+  .type .name { overflow-wrap: break-word; hyphens: auto; }
   .type .mw { text-align: right; font-weight: 700; align-self: end; }
   .type .share { text-align: right; font-size: 0.8rem; align-self: end; }
   .type .bar { grid-column: 2 / 5; grid-row: 2; height: 0.25rem; background: color-mix(in srgb, var(--muted) 12%, transparent); border-radius: 2px; overflow: hidden; }
   .type .bar i { display: block; height: 100%; border-radius: 2px; }
 
-  .reactor-grid { height: auto; margin-bottom: 4px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.2rem 1rem; }
+  .reactor-grid { height: auto; margin-bottom: 4px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.1rem; }
   .reactor { display: flex; align-items: center; gap: 0.45rem; font-size: 0.9rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
   .reactor .swatch { width: 0.55rem; height: 0.55rem; border-radius: 50%; flex: none; }
   .reactor .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
