@@ -159,11 +159,11 @@ Check it with `curl -sS https://api.voimakiikari.net/health`. Logs: `docker comp
 
 ### Container hardening (in `docker-compose.yml`)
 
-Both containers run with a read-only root filesystem (writable: the volumes and a small `/tmp`), all Linux capabilities dropped (Caddy keeps only `NET_BIND_SERVICE`), `no-new-privileges`, and memory, CPU and process limits (server 768 MB, Caddy 256 MB). The server runs as a non-root user and its JVM heap is 70 % of the memory limit; an out-of-memory error exits and Docker restarts it. Caddy limits request headers and bodies and times out slow clients. `/history` is rate limited per client IP inside the server, because stock Caddy has no rate-limit module.
+Both containers run with a read-only root filesystem (writable: the volumes and a small `/tmp`), all Linux capabilities dropped (Caddy keeps only `NET_BIND_SERVICE`), `no-new-privileges`, and memory, CPU and process limits (server 768 MB, Caddy 256 MB). The server runs as a non-root user and its JVM heap is 70 % of the memory limit; an out-of-memory error exits and Docker restarts it. Caddy limits request headers and bodies and times out slow clients. `/history` is rate limited per client IP inside the server, because stock Caddy has no rate-limit module. `deploy.sh` builds with `--pull`, so every deploy also picks up the newest Caddy and Java base images and their security fixes.
 
 The server writes a `VACUUM INTO` snapshot of the database to `/data/backup` once a day and keeps two. They protect against a corrupted file, not against losing the disk. To copy one off the host: `docker compose cp server:/data/backup ./db-backup`.
 
-After a deploy, check memory with `docker stats --no-stream`. Update the base images about once a month: `docker compose pull && docker compose build --pull && docker compose up -d`.
+After a deploy, check memory with `docker stats --no-stream`. Base images are refreshed on every deploy; if there has been no deploy for a month, run `server/deploy.sh` anyway to pick up their fixes.
 
 ### Host hardening (run once on the server)
 
