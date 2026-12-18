@@ -126,7 +126,7 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
     white-space: nowrap;
     line-height: 1.25;
-    font-size: clamp(0.62rem, 2.6cqi, 0.8rem);
+    font-size: var(--chip-font, clamp(0.62rem, 2.6cqi, 0.8rem));
   }
   .chip-name { display: flex; align-items: center; gap: 4px; }
   .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }

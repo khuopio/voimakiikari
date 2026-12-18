@@ -24,8 +24,9 @@
   background: var(--bg);
 }
 
+/* Dark colours follow the system, unless a view sets data-theme on <html> (the control room does). */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     --bg: #111418;
     --surface: #1b1f24;
     --on-surface: #e2e2e6;
@@ -46,6 +47,30 @@
     --inactive: #78828c;
   }
 }
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #111418;
+  --surface: #1b1f24;
+  --on-surface: #e2e2e6;
+  --muted: #a5abb3;
+  --faint: rgba(226, 226, 230, 0.38);
+  --outline: #2f353c;
+  --primary: #90caf9;
+  --on-primary: #0b2340;
+  --export: #81c784;
+  --import: #ef9a9a;
+  --warn: #ffd54f;
+  --map-sea: #16232f;
+  --map-land: #2b2f34;
+  --map-finland: #3b424b;
+  --map-outline: #5c6670;
+  --map-leader: rgba(176, 190, 197, 0.6);
+  --map-label: rgba(255, 255, 255, 0.4);
+  --inactive: #78828c;
+}
+
+:root[data-theme='light'] { color-scheme: light; }
 
 * { box-sizing: border-box; }
 body { margin: 0; }

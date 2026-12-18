@@ -32,7 +32,7 @@ export async function isMaintenanceResponse(res: Response): Promise<boolean> {
 }
 
 /** The tab a history request is for; the server counts tab loads for the usage page. */
-export type View = 'status' | 'transfers' | 'production' | 'system' | 'market';
+export type View = 'status' | 'transfers' | 'production' | 'system' | 'market' | 'control';
 
 /**
  * Every request says it comes from the web app, and a history request names its tab, so the

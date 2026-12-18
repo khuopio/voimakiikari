@@ -169,7 +169,7 @@ class UsageStats(
     companion object {
         val HELSINKI: ZoneId = ZoneId.of("Europe/Helsinki")
         const val MAX_CLIENTS_PER_DAY = 60
-        val VIEWS = setOf("status", "transfers", "production", "consumption", "system", "market")
+        val VIEWS = setOf("status", "transfers", "production", "consumption", "system", "market", "control")
 
         private val APP_UA = Regex("""^Voimakiikari/([0-9A-Za-z.+\-]{1,32})(?:\s*\((Android|iOS)\b)?""")
         private val BOT_UA = Regex("""bot|crawl|spider|slurp|curl|wget|python|go-http|java/|monitor|uptime|headless|scan""", RegexOption.IGNORE_CASE)

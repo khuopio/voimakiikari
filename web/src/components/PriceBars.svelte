@@ -10,12 +10,28 @@
     convert,
     unit,
     decimals,
-  }: { day: PriceDay; now: Date; convert: (eurMwh: number) => number; unit: string; decimals: number } = $props();
+    height = 220,
+    fontPx = 11,
+    readout = true,
+    scaleMax,
+  }: {
+    day: PriceDay;
+    now: Date;
+    convert: (eurMwh: number) => number;
+    unit: string;
+    decimals: number;
+    height?: number;
+    /** Axis label size; bigger on the control room screen. */
+    fontPx?: number;
+    /** The line under the bars with the price under the pointer or now. */
+    readout?: boolean;
+    /** Top of the y axis before padding, in shown units, so two days can share one scale. */
+    scaleMax?: number;
+  } = $props();
 
   let width = $state(600);
-  const height = 220;
-  const left = 44;
-  const bottom = 22;
+  const left = $derived(fontPx * 4);
+  const bottom = $derived(fontPx * 2);
   const top = 8;
   let hovered = $state<PricePeriod | null>(null);
 
@@ -23,7 +39,7 @@
   const span = $derived(day.periods.length ? day.periods[day.periods.length - 1].end - day.midnight : 24 * 3600);
   const values = $derived(day.periods.map((p) => convert(p.eurMwh)));
   const lo = $derived(Math.min(0, ...values));
-  const hi = $derived(Math.max(1, ...values) * 1.08);
+  const hi = $derived(Math.max(1, scaleMax ?? 0, ...values) * 1.08);
   const x = (s: number) => left + ((s - day.midnight) / span) * (width - left);
   const y = (v: number) => top + ((hi - v) / (hi - lo)) * (height - top - bottom);
   const ticks = $derived.by(() => {
@@ -44,14 +60,14 @@
   const shown = $derived(hovered ?? day.periods.find((p) => p.start <= nowS && nowS < p.end) ?? null);
 </script>
 
-<div class="wrap" bind:clientWidth={width}>
+<div class="wrap" bind:clientWidth={width} style:--axis-font="{fontPx}px">
   <svg {width} {height} role="img" aria-label={unit} onmouseleave={() => (hovered = null)}>
     {#each ticks as v (v)}
       <line x1={left} x2={width} y1={y(v)} y2={y(v)} class="grid" />
       <text x={left - 6} y={y(v)} class="axis" text-anchor="end" dominant-baseline="middle">{formatNumber(v, i18n.lang, v % 1 ? 1 : 0)}</text>
     {/each}
     {#each hours as h (h)}
-      <text x={x(day.midnight + h * 3600)} y={height - 6} class="axis" text-anchor="middle">{String(h).padStart(2, '0')}</text>
+      <text x={x(day.midnight + h * 3600)} y={height - fontPx * 0.55} class="axis" text-anchor="middle">{String(h).padStart(2, '0')}</text>
     {/each}
     {#each day.periods as p, i (p.start)}
       {@const v = values[i]}
@@ -70,7 +86,7 @@
     {/each}
     <line x1={left} x2={width} y1={y(0)} y2={y(0)} class="zero" />
   </svg>
-  {#if shown}
+  {#if readout && shown}
     <div class="readout small">
       {clock(shown.start)}–{clock(shown.end)}: <b>{formatNumber(convert(shown.eurMwh), i18n.lang, decimals)} {unit}</b>
     </div>
@@ -86,6 +102,6 @@
   rect.hover { fill: var(--primary); }
   .grid { stroke: rgba(128, 128, 128, 0.15); }
   .zero { stroke: rgba(128, 128, 128, 0.6); }
-  .axis { fill: var(--muted); font-size: 11px; }
+  .axis { fill: var(--muted); font-size: var(--axis-font); }
   .readout { margin-top: 4px; min-height: 1.2em; }
 </style>
