@@ -9,6 +9,8 @@
 #    If .env changed since the last deploy, restarts the server and Caddy so they read it.
 #
 # Everything is inside main, so bash has read the whole file before git pull can change it.
+# If the pull brings a new deploy.sh, the script starts again as the new version (without
+# pulling twice), so a change to the deploy steps takes effect on the same run.
 set -euo pipefail
 
 # "0.1.0+a1b2c3d (2026-12-18)": a version and the last commit touching the given paths.
@@ -22,8 +24,19 @@ main() {
   cd "$(dirname "$(readlink -f "$0")")"
 
   local before after
-  before=$(sha256sum Caddyfile)
-  git -C .. pull --ff-only
+  if [[ "${1:-}" == "--pulled" ]]; then
+    # Started again by the old version after its pull; it passed the old Caddyfile hash.
+    before=$2
+  else
+    local script_before
+    script_before=$(sha256sum deploy.sh)
+    before=$(sha256sum Caddyfile)
+    git -C .. pull --ff-only
+    if [[ "$(sha256sum deploy.sh)" != "$script_before" ]]; then
+      echo "deploy.sh changed: running the new version..."
+      exec ./deploy.sh --pulled "$before"
+    fi
+  fi
   after=$(sha256sum Caddyfile)
 
   # Compose does not always notice an edited .env (the server reads it as env_file), so
@@ -40,7 +53,8 @@ main() {
   # Versions shown on the site: each part's own version plus the last commit that changed
   # it, so an image (and its container) only changes when its own code does.
   export SERVER_VERSION WEB_VERSION
-  SERVER_VERSION=$(version_of "$(sed -n 's/^version = "\(.*\)"/\1/p' build.gradle.kts)" server shared)
+  SERVER_VERSION=$(version_of "$(sed -n 's/^version = "\(.*\)"/\1/p' build.gradle.kts)" \
+    server/src server/Dockerfile server/gradle server/gradle.properties 'server/*.kts' shared)
   WEB_VERSION=$(version_of "$(sed -n 's/^  "version": "\(.*\)",/\1/p' ../web/package.json)" web android/app/src/main/assets/map_base.txt)
   echo "Server $SERVER_VERSION, web $WEB_VERSION"
 

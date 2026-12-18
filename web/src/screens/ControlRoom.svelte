@@ -572,7 +572,7 @@
     border-radius: 999px;
     white-space: nowrap;
   }
-  .credits { font-size: 0.7rem; line-height: 1.3; color: var(--muted); max-width: 30rem; }
+  .credits { font-size: 0.7rem; line-height: 1.3; color: var(--muted); max-width: 42rem; }
   .notes { flex: 1; display: flex; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
   .pill { padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.85rem; background: color-mix(in srgb, var(--muted) 18%, transparent); }
   .pill.alert { background: #c62828; color: #fff; font-weight: 600; }

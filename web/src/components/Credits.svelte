@@ -8,6 +8,7 @@
 </script>
 
 <p>{t('dataSources')}</p>
+<p>{t('dataSourcesReactors')}</p>
 <p>
   <!-- Same line as the Android app's splash (strings.xml "copyright"). -->
   © 2026 Kauto Huopio{#if link}{' · '}<a href="https://github.com/khuopio/voimakiikari" rel="noopener">{t('sourceCode')}</a>{/if}
