@@ -7,7 +7,7 @@
   import type { History } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
   import { CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, SERIES, productionTypes } from '../lib/registry';
-  import { productionSummary, reactorRows, stack } from '../lib/production';
+  import { productionSummary, reactorRows } from '../lib/production';
   import { between, points } from '../lib/series';
   import { statusSummary } from '../lib/status';
   import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading } from '../lib/system';
@@ -25,6 +25,9 @@
     frequency: '#00838F',
     kinetic: '#5E35B1',
     wind: '#0288D1',
+    boilers: '#D84315',
+    charging: '#3949AB',
+    discharging: '#00897B',
   };
   const KEYS = [
     CONSUMPTION_KEY,
@@ -34,6 +37,9 @@
     SERIES.frequency.key,
     SERIES.kinetic.key,
     PRICE_KEYS.dayAhead,
+    SERIES.boilers.key,
+    SERIES.charging.key,
+    SERIES.discharging.key,
     ...productionTypes.map((p) => p.series),
   ];
 
@@ -215,17 +221,14 @@
     line(PRODUCTION_KEY, t('production'), COLORS.production, day),
     line(FORECAST_KEYS.consumption, t('forecast'), COLORS.consumption + '99', nowS - 3600, ahead, true),
   ]);
-  const stacked = $derived(stack(history, day, nowS));
-  const mixLines = $derived(
-    productionTypes.map((p, i): ChartLine => ({
-      key: p.key,
-      label: localName(p),
-      color: p.color,
-      t: stacked.t,
-      v: stacked.tops[i],
-      shown: stacked.own[i],
-    })),
-  );
+  const boilers = $derived(reading(live.snapshot, SERIES.boilers, now));
+  const charging = $derived(reading(live.snapshot, SERIES.charging, now));
+  const discharging = $derived(reading(live.snapshot, SERIES.discharging, now));
+  const boilerLines = $derived([line(SERIES.boilers.key, t('electricBoilers'), COLORS.boilers, day)]);
+  const batteryLines = $derived([
+    line(SERIES.charging.key, t('batteryCharging'), COLORS.charging, day),
+    line(SERIES.discharging.key, t('batteryDischarging'), COLORS.discharging, day),
+  ]);
   const windLines = $derived([
     line('prod.wind', t('measured'), COLORS.wind, day),
     line(FORECAST_KEYS.wind, t('forecast'), COLORS.wind + '99', nowS - 3600, ahead, true),
@@ -373,12 +376,36 @@
           <TimeChart lines={consProd} from={day} to={ahead} nowLine={nowS} legend={false} height={h} fontPx={axisPx} />
         {/snippet}
       </WallTile>
-      <WallTile title={t('controlMix')}>
-        {#snippet headline()}
-          {#if production.totalMw != null}<span class="hl">{t('mw', formatMw(production.totalMw, lang))}</span>{/if}
-        {/snippet}
+      <WallTile
+        title={t('controlBoilersBatteries')}
+        legend={[
+          { label: t('electricBoilers'), color: COLORS.boilers },
+          { label: t('batteryCharging'), color: COLORS.charging },
+          { label: t('batteryDischarging'), color: COLORS.discharging },
+        ]}
+      >
         {#snippet children(_w, h)}
-          <TimeChart lines={mixLines} from={day} to={nowS} stacked legend={false} height={h} fontPx={axisPx} />
+          {@const ch = h - fontPx * 1.5}
+          <div class="days both">
+            <div>
+              <div class="half-head">
+                <span class="muted">{t('electricBoilers')}</span>
+                <b class:stale={boilers.stale} style:color={COLORS.boilers}>{t('mw', mw(boilers.value))}</b>
+              </div>
+              <TimeChart lines={boilerLines} from={day} to={nowS} yMin={0} minRange={50} legend={false} height={ch} fontPx={axisPx} />
+            </div>
+            <div>
+              <div class="half-head">
+                <span class="muted">{t('batteries')}</span>
+                <span>
+                  <b class:stale={charging.stale} style:color={COLORS.charging} title={t('batteryCharging')}>{mw(charging.value)}</b>
+                  <b class:stale={discharging.stale} style:color={COLORS.discharging} title={t('batteryDischarging')}>{mw(discharging.value)}</b>
+                  <span class="muted">MW</span>
+                </span>
+              </div>
+              <TimeChart lines={batteryLines} from={day} to={nowS} yMin={0} minRange={50} legend={false} height={ch} fontPx={axisPx} />
+            </div>
+          </div>
         {/snippet}
       </WallTile>
       <WallTile
@@ -608,6 +635,8 @@
 
   .days { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; height: 100%; }
   .days.both { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .half-head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.5rem; font-size: 0.85rem; height: 1.5em; white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+  .half-head b + b { margin-left: 0.5rem; }
   .day-label { font-size: 0.75rem; height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
   /* Narrow screens: the panels stack and the page scrolls. */
