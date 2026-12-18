@@ -85,9 +85,12 @@ main() {
   local domain
   domain=$(sed -n 's/^DOMAIN=//p' .env | tr -d '"' | tail -n 1)
   domain=${domain:-api.voimakiikari.net}
+  # Behind Cloudflare Tunnel Caddy serves plain HTTP on port 80 (SITE_SCHEME=http:// in .env).
+  local scheme=https port=443
+  if grep -Eq '^SITE_SCHEME="?http://' .env; then scheme=http port=80; fi
   echo -n "Waiting for the server"
   for _ in $(seq 1 30); do
-    if curl -fsS -m 5 --resolve "$domain:443:127.0.0.1" "https://$domain/health" -o /dev/null </dev/null 2>/dev/null; then
+    if curl -fsS -m 5 --resolve "$domain:$port:127.0.0.1" "$scheme://$domain/health" -o /dev/null </dev/null 2>/dev/null; then
       echo
       docker compose ps </dev/null
       echo "Done. Check: curl -sS https://$domain/health"

@@ -53,6 +53,9 @@ services:
       WEB_DOMAIN: ${WEB_DOMAIN:-voimakiikari.fi}
       # Must match the server's STATS_PATH (both read server/.env).
       STATS_PATH: ${STATS_PATH:-}
+      # Behind Cloudflare Tunnel (see the Caddyfile): SITE_SCHEME=http:// and TRUSTED_PROXIES=private_ranges.
+      SITE_SCHEME: ${SITE_SCHEME:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
     ports:
       - "80:80"
       - "443:443"

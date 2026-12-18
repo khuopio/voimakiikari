@@ -10,12 +10,22 @@
 # server/maintenance/on exists on the host (mounted at /srv/maintenance), for longer breaks;
 # creating or removing it takes effect at once, without a reload.
 #
+# Cloudflare Tunnel: set SITE_SCHEME=http:// in .env. Cloudflare then holds the certificates and
+# Caddy serves plain HTTP on port 80 to the tunnel only (no Let's Encrypt, no redirect to HTTPS).
+# Empty (the default) keeps Caddy's automatic HTTPS.
+#
 # Usage stats: the private page at STATS_PATH (set in .env; no page when unset)
 # is served by the server on the web domain only; the API domain answers 404 for it.
 # /.stats-off is only a stand-in that the server never answers.
 
 {
 	servers {
+		# Real client addresses for the server's rate limit and usage counts. By default only
+		# loopback is trusted, so a client can't fake its address. Behind Cloudflare Tunnel,
+		# set TRUSTED_PROXIES=private_ranges in .env: requests then reach Caddy from the
+		# Docker network, and Cloudflare's CF-Connecting-IP names the visitor.
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+		client_ip_headers CF-Connecting-IP X-Forwarded-For
 		timeouts {
 			read_header 10s
 			read_body 10s
@@ -44,12 +54,15 @@
 # Proxies to the server, waiting out a restart for up to 10 s before giving up.
 (server_proxy) {
 	reverse_proxy server:8080 {
+		# Exactly one address, the visitor's (see trusted_proxies above), so the server's
+		# rate limit can't be dodged with a made-up X-Forwarded-For.
+		header_up X-Forwarded-For {client_ip}
 		lb_try_duration 10s
 		lb_try_interval 250ms
 	}
 }
 
-{$DOMAIN:api.voimakiikari.net} {
+{$SITE_SCHEME:}{$DOMAIN:api.voimakiikari.net} {
 	# Compresses JSON from /snapshot and /history (and other text responses) when the
 	# app has not already done so.
 	encode zstd gzip
@@ -98,7 +111,7 @@
 
 # The web app. Its files are in /srv/web, and the same cache server answers under /api, so the
 # browser talks to one origin: no CORS, and no key ever reaches the browser.
-{$WEB_DOMAIN:voimakiikari.fi} {
+{$SITE_SCHEME:}{$WEB_DOMAIN:voimakiikari.fi} {
 	encode zstd gzip
 
 	header {
@@ -157,6 +170,6 @@
 	}
 }
 
-www.{$WEB_DOMAIN:voimakiikari.fi} {
+{$SITE_SCHEME:}www.{$WEB_DOMAIN:voimakiikari.fi} {
 	redir https://{$WEB_DOMAIN:voimakiikari.fi}{uri} permanent
 }
