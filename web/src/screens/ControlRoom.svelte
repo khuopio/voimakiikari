@@ -387,7 +387,7 @@
                   <span class="name">{localName(r.reactor)}</span>
                   {#if reactorOut.get(r.reactor.code)?.end}
                     {@const o = reactorOut.get(r.reactor.code)}
-                    <span class="reactor-outage" class:red={o?.planned === false}>{t('reactorOutage', formatTime(new Date(o?.end ?? ''), lang, now))}</span>
+                    <span class="reactor-outage" class:red={o?.planned === false}>{t(o && o.unavailableMw != null && o.installedMw != null && o.unavailableMw < o.installedMw - 0.5 ? 'reactorLimit' : 'reactorOutage', formatTime(new Date(o?.end ?? ''), lang, now))}</span>
                   {/if}
                   <span class="mw" class:stale={r.stale}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
                 </div>
