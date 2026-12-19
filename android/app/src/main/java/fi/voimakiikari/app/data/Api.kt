@@ -17,4 +17,8 @@ interface VoimakiikariApi {
         @Query("series") series: String,
         @Query("range") range: String,
     ): ResponseBody
+
+    /** Outages in force now and starting within [days] days (1–30). */
+    @GET("outages")
+    suspend fun outages(@Query("days") days: Int): ResponseBody
 }

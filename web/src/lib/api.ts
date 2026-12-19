@@ -1,4 +1,4 @@
-import type { History, HistoryRange, Snapshot } from './model';
+import type { History, HistoryRange, OutageList, Snapshot } from './model';
 import { borders, flowKey } from './registry';
 
 /**
@@ -63,4 +63,10 @@ export async function fetchHistory(keys: string[], range: HistoryRange, view?: V
   if (DEMO) return (await import('../mock/demo')).demoHistory(keys, range, new Date());
   const q = new URLSearchParams({ series: keys.join(','), range });
   return getJson<History>(`/history?${q}`, signal, view);
+}
+
+/** Outages in force now and starting within [days] days (the server allows 1–30). */
+export async function fetchOutages(days = 7, signal?: AbortSignal): Promise<OutageList> {
+  if (DEMO) return (await import('../mock/demo')).demoOutages(new Date());
+  return getJson<OutageList>(`/outages?days=${days}`, signal);
 }

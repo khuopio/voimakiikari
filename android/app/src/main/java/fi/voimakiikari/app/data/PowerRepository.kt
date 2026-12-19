@@ -56,6 +56,13 @@ class PowerRepository(
                 .also { validate<History>(it) }
         }
 
+    /** Cached `/outages` for the next [OUTAGE_DAYS] days. */
+    val outages: Flow<Cached<OutageList>?> = observe(OUTAGES_KEY) { json.decodeFromString<OutageList>(it) }
+
+    suspend fun refreshOutages(): Result<Unit> = fetch(OUTAGES_KEY) {
+        api.outages(OUTAGE_DAYS).use { body -> body.string() }.also { validate<OutageList>(it) }
+    }
+
     /** Throws if [body] is not a valid [T], so a broken response never replaces the cache. */
     private inline fun <reified T> validate(body: String) {
         json.decodeFromString<T>(body)
@@ -87,6 +94,8 @@ class PowerRepository(
 
     companion object {
         private const val SNAPSHOT_KEY = "snapshot"
+        const val OUTAGE_DAYS = 7
+        private const val OUTAGES_KEY = "outages.$OUTAGE_DAYS"
         private fun historyKey(keys: List<String>, range: HistoryRange) =
             "history.${keys.joinToString(",")}.${range.param}"
 

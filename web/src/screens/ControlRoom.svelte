@@ -8,6 +8,7 @@
   import { pollWhileVisible } from '../lib/poll';
   import { borders, flowKey, CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, REGULATION_KEYS, SERIES, productionTypes } from '../lib/registry';
   import { productionSummary, reactorRows, reactors } from '../lib/production';
+  import { outageAlerts, outageLevel, outageName, reactorOutages } from '../lib/outages';
   import { between, points } from '../lib/series';
   import { statusSummary } from '../lib/status';
   import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading, regulation } from '../lib/system';
@@ -161,6 +162,13 @@
   const status = $derived(statusSummary(live.snapshot, history, now));
   const production = $derived(productionSummary(live.snapshot, history, now));
   const reactorList = $derived(reactorRows(live.snapshot, null, now));
+  const reactorOut = $derived(reactorOutages(live.snapshot));
+  const outageSummary = $derived(live.snapshot?.outages);
+  // The unplanned outage named in the outage line: the first alerting one (red before yellow), else the biggest.
+  const worstUnplanned = $derived(
+    outageAlerts(live.snapshot)[0] ??
+      (outageSummary?.active ?? []).filter((o) => o.planned === false).sort((a, b) => (b.unavailableMw ?? 0) - (a.unavailableMw ?? 0))[0],
+  );
   const reactorLines = $derived(reactorList.map((r) => line(r.reactor.series, localName(r.reactor), r.reactor.color, day)));
   const states = $derived(borderStates(live.snapshot, now));
   const net = $derived(netPosition(states, live.snapshot?.consumptionMw));
@@ -359,6 +367,14 @@
           </div>
         {/each}
         </div>
+        {#if outageSummary && (outageSummary.count ?? 0) > 0}
+          <div class="outage-line" class:red={worstUnplanned != null && outageLevel(worstUnplanned) === 'red'}>
+            <div>{t('controlOutages')}: {formatMw(outageSummary.unavailableMw ?? 0, lang)} MW</div>
+            {#if worstUnplanned}
+              <div>{t('outageUnplanned')}: {worstUnplanned.unit ?? outageName(worstUnplanned)}, {formatMw(worstUnplanned.unavailableMw ?? 0, lang)} MW</div>
+            {/if}
+          </div>
+        {/if}
       </section>
 
       {#if reactorList.length > 0}
@@ -369,6 +385,10 @@
                 <div class="reactor">
                   <span class="swatch" style:background={r.reactor.color}></span>
                   <span class="name">{localName(r.reactor)}</span>
+                  {#if reactorOut.get(r.reactor.code)?.end}
+                    {@const o = reactorOut.get(r.reactor.code)}
+                    <span class="reactor-outage" class:red={o?.planned === false}>{t('reactorOutage', formatTime(new Date(o?.end ?? ''), lang, now))}</span>
+                  {/if}
                   <span class="mw" class:stale={r.stale}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
                 </div>
               {/each}
@@ -692,6 +712,10 @@
   .kpi-sub { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
   .types { flex: none; display: flex; flex-direction: column; }
+  .outage-line { margin-top: 0.4rem; font-size: 0.85rem; font-weight: 600; color: var(--warn); }
+  .outage-line > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .outage-line.red, .reactor-outage.red { color: var(--import); }
+  .reactor-outage { font-size: 0.8rem; font-weight: 600; color: var(--warn); white-space: nowrap; }
   .type-rows { display: flex; flex-direction: column; gap: 0.3rem; }
   .type {
     display: grid;

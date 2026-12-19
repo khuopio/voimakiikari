@@ -48,6 +48,7 @@ class ServerState(
     val prices: PricePoller? = null,
     val tvo: TvoPoller? = null,
     val units: EntsoeUnitPoller? = null,
+    val outages: OutagePoller? = null,
     val usage: UsageStats? = null,
     val releases: GitHubReleases? = null,
     val statsPath: String? = null,
@@ -62,7 +63,8 @@ class ServerState(
     fun snapshotJson(): String {
         val now = clock.instant()
         cached?.let { (at, body) -> if (Duration.between(at, now) < SNAPSHOT_TTL) return body }
-        val body = JsonObject(snapshots.build() + ("serverStatus" to feedStatus(now)) + ("serverVersion" to JsonPrimitive(Version.current))).toString()
+        val outageSummary = outages?.let { "outages" to OutageJson.summary(it, now) }
+        val body = JsonObject(snapshots.build() + listOfNotNull(outageSummary) + ("serverStatus" to feedStatus(now)) + ("serverVersion" to JsonPrimitive(Version.current))).toString()
         cached = now to body
         return body
     }
@@ -148,13 +150,24 @@ fun Application.module(state: ServerState) {
             val html = StatsPage.render(usage.rows(today.minusDays(days - 1L)), today, days, state.releases, "Helsinki")
             call.respondText(html, ContentType.Text.Html.withCharset(Charsets.UTF_8))
         } }
+        get("/outages") {
+            countUsage(state, "outages")
+            val poller = state.outages
+            if (poller == null) {
+                call.respondText(error("outages are not configured").toString(), ContentType.Application.Json, HttpStatusCode.NotFound)
+                return@get
+            }
+            val days = call.request.queryParameters["days"]?.toLongOrNull()?.coerceIn(1, 30) ?: 7
+            call.response.cacheControl(CacheControl.MaxAge(maxAgeSeconds = 60, visibility = CacheControl.Visibility.Public))
+            call.respondText(OutageJson.list(poller, state.clock.instant(), days).toString(), ContentType.Application.Json)
+        }
         get("/health") {
             call.response.cacheControl(CacheControl.NoCache(null))
             call.respondText(state.healthJson().toString(), ContentType.Application.Json)
         }
         get("/") {
             call.respondText(
-                "Voimakiikari cache server. Endpoints: /snapshot, /history?series=flow.SE1&range=24h, /health. " +
+                "Voimakiikari cache server. Endpoints: /snapshot, /history?series=flow.SE1&range=24h, /outages?days=7, /health. " +
                     "Data: Fingrid open data (CC BY 4.0), ENTSO-E Transparency Platform, and Olkiluoto unit output from tvo.fi.",
             )
         }
@@ -241,6 +254,15 @@ internal suspend fun ServerState.healthJson(): JsonObject {
             put("lastError", units?.lastError)
             put("note", units?.note?.invoke())
             putJsonArray("unitsSeen") { units?.unitsSeen?.forEach { add(it) } }
+        }
+        // Production outages from ENTSO-E; reported here, never changes the top-level status.
+        putJsonObject("outages") {
+            put("enabled", outages != null)
+            put("lastSuccess", outages?.lastSuccess?.toString())
+            put("lastError", outages?.lastError)
+            put("note", outages?.note?.invoke())
+            put("known", outages?.outages?.size)
+            put("activeNow", outages?.outages?.count { it.activeAt(now) })
         }
         // Kept at the top level for anything that already reads it.
         put("fingridCallsLast24h", limiter?.callsInLast24h())

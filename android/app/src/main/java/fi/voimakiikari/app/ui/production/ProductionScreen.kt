@@ -106,6 +106,7 @@ fun ProductionScreen(
             SummaryCard(state, compact = true)
             MixCard(state, colors, viewModel::selectRange, compact = true, onOpenType = { detailKey = it })
             if (state.reactors.isNotEmpty()) ReactorsCard(state, viewModel::selectReactorRange, compact = true)
+            OutagesCard(state)
             SourceFooter(Modifier.padding(top = 0.dp))
         }
         return
@@ -132,6 +133,7 @@ fun ProductionScreen(
         if (state.reactors.isNotEmpty()) {
             item { ReactorsCard(state, viewModel::selectReactorRange) }
         }
+        item { OutagesCard(state) }
         item {
             Text(
                 stringResource(R.string.solar_estimate_note),
@@ -266,6 +268,15 @@ private fun ReactorsCard(state: ProductionUiState, onRange: (HistoryRange) -> Un
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(start = 8.dp).weight(1f),
                     )
+                    state.reactorOutages[row.reactor.code]?.takeIf { it.end != null }?.let { o ->
+                        Text(
+                            reactorOutageText(o, state.now),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (o.planned == false) OutageRed else MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+                    }
                     row.time?.let {
                         Text(
                             stringResource(R.string.reactor_time, it.helsinkiClock()),

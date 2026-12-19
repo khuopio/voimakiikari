@@ -34,6 +34,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import fi.voimakiikari.app.R
+import fi.voimakiikari.app.ui.production.OutageAlertCard
 import fi.voimakiikari.app.VoimakiikariApp
 import fi.voimakiikari.app.domain.Metric
 import fi.voimakiikari.app.domain.ProductionSummary
@@ -92,6 +93,9 @@ fun StatusScreen(
             )
         }
         item { GridStateBanner(summary.gridState, summary.gridStateStale) }
+        if (state.outageAlerts.isNotEmpty()) {
+            item { OutageAlertCard(state.outageAlerts, state.now, onOpenProduction) }
+        }
         item {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
