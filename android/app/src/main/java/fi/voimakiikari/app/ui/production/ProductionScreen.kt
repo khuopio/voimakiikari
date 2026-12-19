@@ -268,15 +268,6 @@ private fun ReactorsCard(state: ProductionUiState, onRange: (HistoryRange) -> Un
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(start = 8.dp).weight(1f),
                     )
-                    state.reactorOutages[row.reactor.code]?.takeIf { it.end != null }?.let { o ->
-                        Text(
-                            reactorOutageText(o, state.now),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (o.planned == false) OutageRed else MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                    }
                     row.time?.let {
                         Text(
                             stringResource(R.string.reactor_time, it.helsinkiClock()),
@@ -290,6 +281,16 @@ private fun ReactorsCard(state: ProductionUiState, onRange: (HistoryRange) -> Un
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = staleAware(row.stale),
+                    )
+                }
+                // On its own line under the name, so a long note never squeezes the name.
+                state.reactorOutages[row.reactor.code]?.takeIf { it.end != null }?.let { o ->
+                    Text(
+                        reactorOutageText(o, state.now),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (o.planned == false) OutageRed else MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(start = 18.dp),
                     )
                 }
             }
