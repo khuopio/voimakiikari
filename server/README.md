@@ -107,7 +107,7 @@ With `ENTSOE_API_KEY` set, the server fetches every 15 minutes the REMIT unavail
 
 ### `GET /outages?days=7`
 
-Outages in force now and those starting within `days` days (1–30, default 7), active ones first by MW out, then by start time. Each has `id`, `unit`, `plant`, `fuel` (nuclear, hydro, wind, solar, biomass, coal, gas, oil, peat, storage or other), `installedMw`, `unavailableMw` (now; null before the start), `maxUnavailableMw`, `planned` (false for an unplanned outage), `active`, `start`, `end`, `reason` and `revision`. `alertMw` (300) is the size of an unplanned outage that the apps raise an alert for (not for wind or solar, whose output depends on the weather anyway).
+Outages in force now and those starting within `days` days (1–30, default 7), active ones first by MW out, then by start time. Each has `id`, `unit`, `plant`, `fuel` (nuclear, hydro, wind, solar, biomass, coal, gas, oil, peat, storage or other), `installedMw`, `unavailableMw` (now; null before the start), `maxUnavailableMw`, `planned` (false for an unplanned outage), `active`, `start`, `end`, `reason` and `revision`. `alertMw` (300) is the size of an unplanned outage that the apps raise an alert for (yellow for wind or solar, whose output depends on the weather anyway, red for the rest).
 
 ### `GET /history`
 
