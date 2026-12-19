@@ -77,7 +77,7 @@
     <string name="reactor_time">at %1$s</string>
     <string name="reactors_note">Olkiluoto from TVO, updated every few minutes.</string>
     <string name="reactors_note_loviisa">Loviisa from the ENTSO-E Transparency Platform, hourly and about an hour late.</string>
-    <string name="outages_title">Production outages</string>
+    <string name="outages_title">Production outages and limitations</string>
     <string name="outages_now">Out of service now</string>
     <string name="outages_upcoming">Starting in the next 7 days</string>
     <string name="outages_none">No reported outages in force.</string>
@@ -86,12 +86,12 @@
     <string name="outages_total">%1$s MW out now, of which %2$s MW unplanned</string>
     <string name="outage_planned">Planned</string>
     <string name="outage_unplanned">Unplanned</string>
-    <string name="outage_out_of">%1$s of %2$s MW out</string>
+    <string name="outage_out_of">%1$s of %2$s MW limited</string>
     <string name="outage_up_to">up to %1$s MW</string>
     <string name="outage_from_to">%1$s – %2$s</string>
     <string name="outages_note">Outage messages (REMIT) for units of 100 MW or more, from the ENTSO-E Transparency Platform, checked every 15 minutes. Times are the reported estimates.</string>
     <string name="reactor_outage">Outage until %1$s</string>
-    <string name="reactor_outage_partial">%1$s MW out until %2$s</string>
+    <string name="reactor_outage_partial">Limited by %1$s MW until %2$s</string>
     <string name="outage_alert">Unplanned outage: %1$s, %2$s MW out since %3$s</string>
     <string name="outage_alerts">Unplanned outages: %1$s MW out of service</string>
     <string name="outage_alert_more">Details in Production</string>

@@ -74,7 +74,7 @@
     <string name="reactor_time">klo %1$s</string>
     <string name="reactors_note">Olkiluoto TVO:lta muutaman minuutin välein.</string>
     <string name="reactors_note_loviisa">Loviisa ENTSO-E:n avoimen datan palvelusta tunneittain, noin tunnin viiveellä.</string>
-    <string name="outages_title">Tuotannon käyttökeskeytykset</string>
+    <string name="outages_title">Tuotannon keskeytykset ja rajoitukset</string>
     <string name="outages_now">Poissa käytöstä nyt</string>
     <string name="outages_upcoming">Alkaa seuraavan 7 päivän aikana</string>
     <string name="outages_none">Ei ilmoitettuja voimassa olevia keskeytyksiä.</string>
@@ -83,12 +83,12 @@
     <string name="outages_total">Nyt poissa %1$s MW, josta suunnittelematonta %2$s MW</string>
     <string name="outage_planned">Suunniteltu</string>
     <string name="outage_unplanned">Vika</string>
-    <string name="outage_out_of">%1$s / %2$s MW poissa</string>
+    <string name="outage_out_of">rajoitus %1$s / %2$s MW</string>
     <string name="outage_up_to">enintään %1$s MW</string>
     <string name="outage_from_to">%1$s – %2$s</string>
     <string name="outages_note">Vähintään 100 MW:n yksiköiden keskeytysilmoitukset (REMIT) ENTSO-E:n avoimen datan palvelusta, tarkistetaan 15 minuutin välein. Ajat ovat ilmoitettuja arvioita.</string>
     <string name="reactor_outage">Keskeytys %1$s asti</string>
-    <string name="reactor_outage_partial">%1$s MW poissa %2$s asti</string>
+    <string name="reactor_outage_partial">Rajoitus %1$s MW %2$s asti</string>
     <string name="outage_alert">Häiriö: %1$s, %2$s MW poissa klo %3$s alkaen</string>
     <string name="outage_alerts">Häiriöitä tuotannossa: %1$s MW poissa käytöstä</string>
     <string name="outage_alert_more">Tiedot Tuotanto-näkymässä</string>
