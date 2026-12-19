@@ -7,10 +7,13 @@ import java.time.Instant
 /** Unplanned outages at least this big raise an alert (the server's OutageJson.ALERT_MW). Same rules as the web's lib/outages.ts. */
 const val OUTAGE_ALERT_MW = 300.0
 
-/** Unplanned outages in force now of at least [OUTAGE_ALERT_MW], biggest first. */
+/** Wind and solar outages (icing, for one) don't alert: their output depends on the weather anyway. */
+private val NO_ALERT_FUELS = setOf("wind", "solar")
+
+/** Unplanned outages in force now of at least [OUTAGE_ALERT_MW], not counting wind and solar, biggest first. */
 fun outageAlerts(snapshot: Snapshot?): List<Outage> =
     snapshot?.outages?.active.orEmpty()
-        .filter { it.planned == false && (it.unavailableMw ?: 0.0) >= OUTAGE_ALERT_MW }
+        .filter { it.planned == false && (it.unavailableMw ?: 0.0) >= OUTAGE_ALERT_MW && it.fuel !in NO_ALERT_FUELS }
         .sortedByDescending { it.unavailableMw ?: 0.0 }
 
 private val REACTOR_NAME = Regex("""(olkiluoto|loviisa|\b(?:ol|lo))[\s_-]*([123])\b""", RegexOption.IGNORE_CASE)

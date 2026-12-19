@@ -23,9 +23,14 @@ export function fuelName(fuel: string | null | undefined, lang: 'fi' | 'en'): st
   return (FUEL_NAMES[fuel ?? 'other'] ?? FUEL_NAMES.other)[lang];
 }
 
-/** Unplanned outages in force now of at least [OUTAGE_ALERT_MW]. */
+/** Wind and solar outages (icing, for one) don't alert: their output depends on the weather anyway. */
+const NO_ALERT_FUELS = new Set(['wind', 'solar']);
+
+/** Unplanned outages in force now of at least [OUTAGE_ALERT_MW], not counting wind and solar. */
 export function outageAlerts(snapshot: Snapshot | null | undefined): Outage[] {
-  return (snapshot?.outages?.active ?? []).filter((o) => o.planned === false && (o.unavailableMw ?? 0) >= OUTAGE_ALERT_MW);
+  return (snapshot?.outages?.active ?? []).filter(
+    (o) => o.planned === false && (o.unavailableMw ?? 0) >= OUTAGE_ALERT_MW && !NO_ALERT_FUELS.has(o.fuel ?? ''),
+  );
 }
 
 const REACTOR_NAME = /(olkiluoto|loviisa|\b(?:ol|lo))[\s_-]*([123])\b/i;

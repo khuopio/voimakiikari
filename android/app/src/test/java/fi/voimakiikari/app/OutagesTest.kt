@@ -23,6 +23,7 @@ class OutagesTest {
         assertEquals("OL3", reactorOf(Outage(unit = "Olkiluoto 3"))?.code)
         assertEquals("LO2", reactorOf(Outage(unit = "LOVIISA_2"))?.code)
         assertEquals("OL1", reactorOf(Outage(unit = "OL1"))?.code)
+        assertEquals("OL2", reactorOf(Outage(unit = "Olkiluoto 2 B2"))?.code)
         assertNull(reactorOf(Outage(unit = "Loviisa 12")))
         assertNull(reactorOf(Outage(unit = "Olkiluoto")))
     }
@@ -35,6 +36,7 @@ class OutagesTest {
                     Outage("a", unit = "A", planned = false, unavailableMw = 300.0),
                     Outage("b", unit = "B", planned = false, unavailableMw = 299.0),
                     Outage("c", unit = "C", planned = true, unavailableMw = 1600.0),
+                    Outage("d", unit = "Kosolankankaan tuulivoimapuisto", fuel = "wind", planned = false, unavailableMw = 390.0),
                 ),
             ),
         )

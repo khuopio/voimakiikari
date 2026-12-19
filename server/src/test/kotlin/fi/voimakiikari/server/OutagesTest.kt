@@ -56,6 +56,19 @@ class OutagesTest {
     }
 
     @Test
+    fun productionUnitWithoutDocStatusUsesPlantName() {
+        // A77 as ENTSO-E sends it for Finland: no generation unit name and no docStatus.
+        val a77 = xml.replace(Regex("<production_RegisteredResource.pSRType.powerSystemResources.name>.*?</production_RegisteredResource.pSRType.powerSystemResources.name>"), "")
+            .replace(Regex("<docStatus>.*?</docStatus>"), "")
+            .replace("<production_RegisteredResource.name>Olkiluoto</production_RegisteredResource.name>", "<production_RegisteredResource.name>Kosolankankaan tuulivoimapuisto</production_RegisteredResource.name>")
+            .replace("B14", "B19")
+        val o = OutageParser.latest(OutageParser.parse(a77)).single()
+        assertEquals("Kosolankankaan tuulivoimapuisto", o.unit)
+        assertNull(o.plant)
+        assertEquals("wind", fuelOf(o.psrType))
+    }
+
+    @Test
     fun keepsNewestRevisionAndDropsWithdrawn() {
         val older = xml.replace("<revisionNumber>2</revisionNumber>", "<revisionNumber>1</revisionNumber>").replace("<quantity>0</quantity>", "<quantity>400</quantity>")
         val withdrawn = xml.replace("TEST-OL3-0001", "TEST-OTHER").replace("<value>A05</value>", "<value>A13</value>")

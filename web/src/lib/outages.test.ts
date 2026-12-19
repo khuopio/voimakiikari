@@ -9,6 +9,7 @@ describe('outages', () => {
     expect(reactorOf(o({ unit: 'Olkiluoto 3' }))?.code).toBe('OL3');
     expect(reactorOf(o({ unit: 'LOVIISA_2' }))?.code).toBe('LO2');
     expect(reactorOf(o({ unit: 'OL1' }))?.code).toBe('OL1');
+    expect(reactorOf(o({ unit: 'Olkiluoto 2 B2' }))?.code).toBe('OL2');
     expect(reactorOf(o({ unit: 'Loviisa 12' }))).toBeNull();
     expect(reactorOf(o({ unit: 'Olkiluoto' }))).toBeNull();
   });
@@ -20,6 +21,7 @@ describe('outages', () => {
           o({ id: 'a', unit: 'A', planned: false, unavailableMw: 300 }),
           o({ id: 'b', unit: 'B', planned: false, unavailableMw: 299 }),
           o({ id: 'c', unit: 'C', planned: true, unavailableMw: 1600 }),
+          o({ id: 'd', unit: 'Kosolankankaan tuulivoimapuisto', fuel: 'wind', planned: false, unavailableMw: 390 }),
         ],
       },
     };
