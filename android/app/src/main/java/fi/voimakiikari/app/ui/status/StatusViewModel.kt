@@ -37,6 +37,8 @@ data class StatusUiState(
     val production6h: Points = Points.EMPTY,
     /** Each production type for the last 6 hours, keyed by registry key. */
     val byType6h: Map<String, Points> = emptyMap(),
+    /** Big unplanned production outages in force now. */
+    val outageAlerts: List<fi.voimakiikari.app.data.Outage> = emptyList(),
 )
 
 /**
@@ -81,6 +83,7 @@ class StatusViewModel(
             consumption6h = h.points("sys.consumption"),
             production6h = h.points("sys.production"),
             byType6h = PRODUCTION_HISTORY_KEYS.associateWith { h.points(it) },
+            outageAlerts = fi.voimakiikari.app.domain.outageAlerts(snapshot?.value),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatusUiState(now = clock.instant()))
 

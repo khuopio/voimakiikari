@@ -5,6 +5,11 @@ import androidx.lifecycle.viewModelScope
 import fi.voimakiikari.app.data.Cached
 import fi.voimakiikari.app.data.History
 import fi.voimakiikari.app.data.HistoryRange
+import fi.voimakiikari.app.data.Outage
+import fi.voimakiikari.app.data.OutageList
+import fi.voimakiikari.app.domain.OutageGroups
+import fi.voimakiikari.app.domain.groupOutages
+import fi.voimakiikari.app.domain.reactorOutages
 import fi.voimakiikari.app.data.PowerRepository
 import fi.voimakiikari.app.domain.PRODUCTION_HISTORY_KEYS
 import fi.voimakiikari.app.domain.ProductionSummary
@@ -50,6 +55,13 @@ data class ProductionUiState(
     /** The reactor chart's own range and each reactor's series over it, by reactor code. */
     val reactorRange: HistoryRange = HistoryRange.H24,
     val reactorSeries: Map<String, Points> = emptyMap(),
+    /** Outages from `/outages`; null until the first answer (or when the server has none). */
+    val outages: OutageGroups? = null,
+    /** The outage list could not be loaded and nothing is cached. */
+    val outagesFailed: Boolean = false,
+    val outageSummary: fi.voimakiikari.app.data.OutageSummary? = null,
+    /** The outage in force now per reactor code. */
+    val reactorOutages: Map<String, Outage> = emptyMap(),
 ) {
     val chartFrom: Instant get() = now.minus(Duration.ofHours(range.hours))
     val reactorFrom: Instant get() = now.minus(Duration.ofHours(reactorRange.hours))
@@ -101,8 +113,21 @@ class ProductionViewModel(
         }
     }
 
-    private val status = combine(poller.offline, poller.refreshing, range, reactorHistory) { off, busy, r, reactors ->
-        Status(off, busy, r, reactors.first, reactors.second?.value)
+    private val outagesFailed = MutableStateFlow(false)
+
+    /** `/outages`, refreshed every 5 minutes while shown. */
+    private val outageList: Flow<Cached<OutageList>?> = channelFlow {
+        launch {
+            while (true) {
+                outagesFailed.value = repository.refreshOutages().isFailure
+                delay(OUTAGE_REFRESH_MILLIS)
+            }
+        }
+        repository.outages.collect { send(it) }
+    }
+
+    private val status = combine(poller.offline, poller.refreshing, range, reactorHistory, combine(outageList, outagesFailed) { a, b -> a to b }) { off, busy, r, reactors, outages ->
+        Status(off, busy, r, reactors.first, reactors.second?.value, outages.first?.value, outages.second && outages.first == null)
     }
 
     private data class Status(
@@ -111,6 +136,8 @@ class ProductionViewModel(
         val range: HistoryRange,
         val reactorRange: HistoryRange,
         val reactorHistory: History?,
+        val outages: OutageList?,
+        val outagesFailed: Boolean,
     )
 
     val uiState: StateFlow<ProductionUiState> = combine(
@@ -119,7 +146,8 @@ class ProductionViewModel(
         history24h,
         chartHistory,
         status,
-    ) { snapshot, now, h24, chart, (offline, refreshing, r, rr, reactorHistory) ->
+    ) { snapshot, now, h24, chart, st ->
+        val (offline, refreshing, r, rr, reactorHistory) = st
         val chartData = if (r == HistoryRange.H24) h24?.value else chart?.value
         ProductionUiState(
             now = now,
@@ -136,6 +164,10 @@ class ProductionViewModel(
             reactors = reactorRows(snapshot?.value, reactorHistory, now),
             reactorRange = rr,
             reactorSeries = REACTORS.associate { it.code to reactorHistory.points(it.seriesKey).since(now.epochSecond - rr.hours * 3600) },
+            outages = st.outages?.let { groupOutages(it.outages, now) },
+            outagesFailed = st.outagesFailed,
+            outageSummary = snapshot?.value?.outages,
+            reactorOutages = reactorOutages(snapshot?.value),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProductionUiState(now = clock.instant()))
 
@@ -156,5 +188,6 @@ class ProductionViewModel(
 
     private companion object {
         const val HISTORY_REFRESH_MILLIS = 3 * 60_000L
+        const val OUTAGE_REFRESH_MILLIS = 5 * 60_000L
     }
 }

@@ -12,6 +12,8 @@
   import RangeChips from '../components/RangeChips.svelte';
   import Sparkline from '../components/Sparkline.svelte';
   import TimeChart, { type ChartLine } from '../components/TimeChart.svelte';
+  import OutagesCard from '../components/OutagesCard.svelte';
+  import { reactorOutages } from '../lib/outages';
 
   const KEYS = productionTypes.map((p) => p.series);
   const REACTOR_KEYS = reactors.map((r) => r.series);
@@ -77,6 +79,14 @@
     }),
   );
   const anyStale = $derived(summary.rows.some((r) => r.stale) || reactorList.some((r) => r.stale));
+  const reactorOut = $derived(reactorOutages(live.snapshot));
+  const outageText = (code: string) => {
+    const o = reactorOut.get(code);
+    if (!o?.end) return null;
+    const until = formatTime(new Date(o.end), i18n.lang, live.now);
+    const partial = o.unavailableMw != null && o.installedMw != null && o.unavailableMw < o.installedMw - 0.5;
+    return partial ? t('reactorOutagePartial', formatMw(o.unavailableMw ?? 0, i18n.lang), until) : t('reactorOutage', until);
+  };
 </script>
 
 <DataHeader title={t('productionTitle')} />
@@ -156,6 +166,10 @@
         <div class="reactor">
           <span class="dot" style:background={r.reactor.color}></span>
           <span class="label">{localName(r.reactor)}</span>
+          {#if outageText(r.reactor.code)}
+            {@const o = reactorOut.get(r.reactor.code)}
+            <span class="small reactor-outage" class:red={o?.planned === false}>{outageText(r.reactor.code)}</span>
+          {/if}
           <span class="muted small">{r.time ? t('asOf', formatTime(r.time, i18n.lang, live.now)) : ''}</span>
           <span class="reactor-mw" class:stale={r.stale}>{r.mw == null ? '–' : t('mw', formatMw(r.mw, i18n.lang))}</span>
         </div>
@@ -167,6 +181,8 @@
     </p>
   </section>
 {/if}
+
+<OutagesCard />
 
 <p class="muted small note">{t('solarEstimateNote')}</p>
 {#if anyStale}
@@ -198,6 +214,8 @@
   .reactor-list { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 24px; }
   .reactor > * { white-space: nowrap; }
   .reactor { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
+  .reactor-outage { color: var(--warn); font-weight: 600; }
+  .reactor-outage.red { color: var(--import); }
   .reactor-mw { font-weight: 700; min-width: 5.5em; text-align: right; }
   @media (max-width: 800px) {
     .grid { grid-template-columns: minmax(0, 1fr); }

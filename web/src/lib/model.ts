@@ -44,6 +44,8 @@ export interface Snapshot {
   borders?: Record<string, BorderValue>;
   source?: string | null;
   serverStatus?: { status?: string | null; fingrid?: FeedStatus | null; entsoe?: FeedStatus | null } | null;
+  /** Production outages in force now, from ENTSO-E; absent from older servers or without an ENTSO-E key. */
+  outages?: OutageSummary | null;
   /** Such as `0.1.0+a1b2c3d (2026-12-18)`; `dev` for a server built outside deploy.sh. */
   serverVersion?: string | null;
 }
@@ -81,3 +83,37 @@ export interface History {
 
 export type HistoryRange = '6h' | '24h' | '7d';
 export const HISTORY_RANGES: HistoryRange[] = ['6h', '24h', '7d'];
+
+/** One REMIT outage of a Finnish production or generation unit (server/…/Outages.kt). */
+export interface Outage {
+  id: string;
+  unit?: string | null;
+  plant?: string | null;
+  /** nuclear, hydro, wind, solar, biomass, coal, gas, oil, peat, storage or other. */
+  fuel?: string | null;
+  installedMw?: number | null;
+  /** Out of service right now; null when the outage has not started. */
+  unavailableMw?: number | null;
+  maxUnavailableMw?: number | null;
+  planned?: boolean | null;
+  active?: boolean | null;
+  start?: string | null;
+  end?: string | null;
+  reason?: string | null;
+}
+
+export interface OutageSummary {
+  unavailableMw?: number | null;
+  unplannedMw?: number | null;
+  count?: number | null;
+  updated?: string | null;
+  active?: Outage[] | null;
+}
+
+export interface OutageList {
+  generatedAt?: string | null;
+  updated?: string | null;
+  days?: number | null;
+  alertMw?: number | null;
+  outages: Outage[];
+}

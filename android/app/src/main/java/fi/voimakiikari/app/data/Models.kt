@@ -34,6 +34,8 @@ data class Snapshot(
     val nuclearUnits: Map<String, ProductionValue>? = null,
     /** Day-ahead (ENTSO-E) and FCR-N balancing energy prices; absent from older servers. */
     val prices: Prices? = null,
+    /** Production outages in force now, from ENTSO-E; absent from older servers or without an ENTSO-E key. */
+    val outages: OutageSummary? = null,
     val source: String? = null,
     /** The server's view of its data feeds; absent from servers older than December 2026. */
     val serverStatus: ServerStatus? = null,
@@ -86,6 +88,44 @@ data class BorderValue(
     val exportCapMw: Double? = null,
     val importCapMw: Double? = null,
     val capT: String? = null,
+)
+
+/** One REMIT outage of a Finnish production or generation unit (server/…/Outages.kt). */
+@Serializable
+data class Outage(
+    val id: String = "",
+    val unit: String? = null,
+    val plant: String? = null,
+    /** nuclear, hydro, wind, solar, biomass, coal, gas, oil, peat, storage or other. */
+    val fuel: String? = null,
+    val installedMw: Double? = null,
+    /** Out of service right now; null when the outage has not started. */
+    val unavailableMw: Double? = null,
+    val maxUnavailableMw: Double? = null,
+    val planned: Boolean? = null,
+    val active: Boolean? = null,
+    val start: String? = null,
+    val end: String? = null,
+    val reason: String? = null,
+)
+
+@Serializable
+data class OutageSummary(
+    val unavailableMw: Double? = null,
+    val unplannedMw: Double? = null,
+    val count: Int? = null,
+    val updated: String? = null,
+    val active: List<Outage> = emptyList(),
+)
+
+/** The cache server's `/outages` document. */
+@Serializable
+data class OutageList(
+    val generatedAt: String? = null,
+    val updated: String? = null,
+    val days: Int? = null,
+    val alertMw: Double? = null,
+    val outages: List<Outage> = emptyList(),
 )
 
 /** The cache server's `/history` document: columnar series, `t` in epoch seconds of period starts. */

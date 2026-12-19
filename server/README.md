@@ -99,6 +99,16 @@ Besides Fingrid, the server reads the output of Olkiluoto units 1–3 from the e
 
 Fortum publishes no machine-readable live output for Loviisa, so the units come from the ENTSO-E Transparency Platform's "Actual generation per generation unit" (16.1.A: `documentType=A73`, `processType=A16`, `psrType=B14` nuclear, Finland). When `ENTSOE_API_KEY` is set, the server asks once an hour for yesterday and today (two requests, one UTC day each, as ENTSO-E allows) and stores the units whose name matches Loviisa 1 or 2 as `nuclear.LO1` and `nuclear.LO2` (ids 900011–900012) at each period start. ENTSO-E publishes these up to about an hour after the period, so they lag the tvo.fi values. `/health` shows `entsoeUnits.lastSuccess`, `lastError` and `unitsSeen` (the unit names in the last answer, to spot a rename); a failure never makes the server `degraded`.
 
+### Production outages (ENTSO-E)
+
+With `ENTSOE_API_KEY` set, the server fetches every 15 minutes the REMIT unavailability messages of Finnish production units (ENTSO-E document type A77) and generation units (A80), from a day ago to 30 days ahead. ENTSO-E answers with a ZIP of XML documents, at most 200 a call, so it pages with `offset`. Only the newest revision of each message is kept, and cancelled or withdrawn ones are dropped. They are held in memory only and fetched again right after a restart. Nord Pool's own UMM service is not used: its terms allow no republishing without written consent, while ENTSO-E publishes these messages as open data.
+
+`/snapshot` gets an `outages` block: `unavailableMw` and `unplannedMw` out of service now, `count`, `updated` and the `active` outages. `/health` shows `outages.lastSuccess`, `lastError`, `note` (what ENTSO-E answered) and counts; a failure never makes the server `degraded`.
+
+### `GET /outages?days=7`
+
+Outages in force now and those starting within `days` days (1–30, default 7), active ones first by MW out, then by start time. Each has `id`, `unit`, `plant`, `fuel` (nuclear, hydro, wind, solar, biomass, coal, gas, oil, peat, storage or other), `installedMw`, `unavailableMw` (now; null before the start), `maxUnavailableMw`, `planned` (false for an unplanned outage), `active`, `start`, `end`, `reason` and `revision`. `alertMw` (300) is the size of an unplanned outage that the apps raise an alert for.
+
 ### `GET /history`
 
 | Parameter | Example | Meaning |

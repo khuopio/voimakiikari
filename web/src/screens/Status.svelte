@@ -1,7 +1,7 @@
 <script lang="ts">
   import { fetchHistory } from '../lib/api';
   import { i18n, localName, t, type Key } from '../lib/i18n.svelte';
-  import { formatChange, formatMw, formatPercent } from '../lib/format';
+  import { formatChange, formatMw, formatPercent, formatTime } from '../lib/format';
   import { live } from '../lib/live.svelte';
   import type { History } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
@@ -9,6 +9,7 @@
   import { between, points } from '../lib/series';
   import { MAINLAND_FLOW_KEYS, statusSummary, type Metric } from '../lib/status';
   import { productionSummary } from '../lib/production';
+  import { outageAlerts, outageName } from '../lib/outages';
   import DataHeader from '../components/DataHeader.svelte';
   import TimeChart, { type ChartLine } from '../components/TimeChart.svelte';
 
@@ -62,6 +63,15 @@
     line(PRODUCTION_KEY, t('production'), PRODUCTION_COLOR),
   ]);
   const typeLines = $derived(productionTypes.map((p) => line(p.series, localName(p), p.color)));
+  const alerts = $derived(outageAlerts(live.snapshot));
+  const alertText = $derived.by(() => {
+    if (alerts.length === 0) return null;
+    if (alerts.length === 1) {
+      const o = alerts[0];
+      return t('outageAlert', outageName(o), formatMw(o.unavailableMw ?? 0, i18n.lang), o.start ? formatTime(new Date(o.start), i18n.lang, live.now) : '?');
+    }
+    return t('outageAlerts', formatMw(alerts.reduce((s, o) => s + (o.unavailableMw ?? 0), 0), i18n.lang));
+  });
   const anyStale = $derived(metrics.some((m) => m.metric.stale) || production.rows.some((r) => r.stale));
 </script>
 
@@ -76,6 +86,13 @@
         <p>{t('gridStateHelp')}</p>
       </details>
     </section>
+
+    {#if alertText}
+      <a class="outage-alert" href="#/production">
+        <span>{alertText}</span>
+        <span class="small">{t('outageAlertMore')} →</span>
+      </a>
+    {/if}
 
     <section class="card metrics">
       {#each metrics as m (m.color)}
@@ -132,6 +149,8 @@
   .banner details { margin-top: 6px; font-size: 0.85rem; }
   .banner summary { cursor: pointer; opacity: 0.9; }
   .banner p { margin: 6px 0 0; line-height: 1.4; }
+  .outage-alert { display: flex; flex-direction: column; gap: 2px; background: #c62828; color: #fff; border-radius: var(--radius); padding: 12px 16px; text-decoration: none; font-weight: 600; }
+  .outage-alert .small { font-weight: 400; opacity: 0.9; }
   .metrics { padding: 4px 16px; }
   .metric { display: flex; align-items: center; gap: 10px; padding: 12px 0; }
   .metric + .metric { border-top: 1px solid var(--outline); }
