@@ -163,15 +163,17 @@
     <TimeChart lines={reactorLines} from={reactorFrom} to={nowS} yMin={0} toggle height={280} />
     <div class="reactor-list">
       {#each reactorList as r (r.reactor.code)}
-        <div class="reactor">
-          <span class="dot" style:background={r.reactor.color}></span>
-          <span class="label">{localName(r.reactor)}</span>
+        <div class="reactor-cell">
+          <div class="reactor">
+            <span class="dot" style:background={r.reactor.color}></span>
+            <span class="label">{localName(r.reactor)}</span>
+            <span class="muted small">{r.time ? t('asOf', formatTime(r.time, i18n.lang, live.now)) : ''}</span>
+            <span class="reactor-mw" class:stale={r.stale}>{r.mw == null ? '–' : t('mw', formatMw(r.mw, i18n.lang))}</span>
+          </div>
           {#if outageText(r.reactor.code)}
             {@const o = reactorOut.get(r.reactor.code)}
-            <span class="small reactor-outage" class:red={o?.planned === false}>{outageText(r.reactor.code)}</span>
+            <div class="small reactor-outage" class:red={o?.planned === false}>{outageText(r.reactor.code)}</div>
           {/if}
-          <span class="muted small">{r.time ? t('asOf', formatTime(r.time, i18n.lang, live.now)) : ''}</span>
-          <span class="reactor-mw" class:stale={r.stale}>{r.mw == null ? '–' : t('mw', formatMw(r.mw, i18n.lang))}</span>
         </div>
       {/each}
     </div>
@@ -214,7 +216,8 @@
   .reactor-list { margin-top: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 24px; }
   .reactor > * { white-space: nowrap; }
   .reactor { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
-  .reactor-outage { color: var(--warn); font-weight: 600; }
+  .reactor-cell { min-width: 0; }
+  .reactor-outage { color: var(--warn); font-weight: 600; padding-left: 20px; }
   .reactor-outage.red { color: var(--import); }
   .reactor-mw { font-weight: 700; min-width: 5.5em; text-align: right; }
   @media (max-width: 800px) {
