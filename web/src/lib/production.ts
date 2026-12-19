@@ -159,3 +159,10 @@ export function reactorRows(snapshot: Snapshot | null, history24h: History | nul
     };
   });
 }
+
+/** Lowest and highest forecast value from [nowS] to [hours] ahead, or null when the forecast does not reach past now. */
+export function forecastRange(history: History | null, key: string, nowS: number, hours: number): { min: number; max: number } | null {
+  const p = between(points(history, key), nowS, nowS + hours * 3600);
+  if (p.v.length === 0) return null;
+  return { min: Math.min(...p.v), max: Math.max(...p.v) };
+}

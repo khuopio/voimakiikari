@@ -12,6 +12,20 @@ fun ProductionType.seriesKey(): String = Registry.dataset(datasetId)!!.key
 
 val PRODUCTION_HISTORY_KEYS: List<String> get() = Registry.productionTypes.map { it.seriesKey() }
 
+/** Fingrid's wind power forecast (dataset 245); its points reach into the future. */
+const val WIND_FORECAST_KEY = "fc.wind"
+
+/** Lowest and highest value of a forecast over the coming hours. */
+data class ForecastRange(val minMw: Double, val maxMw: Double)
+
+/** The range of [key] from [now] to [hours] ahead, or null when the forecast does not reach past now. */
+fun forecastRange(history: History?, key: String, now: Instant, hours: Long): ForecastRange? {
+    val p = history.points(key).since(now.epochSecond)
+    val end = now.epochSecond + hours * 3600
+    val values = (0 until p.size).filter { p.t[it] <= end }.map { p.v[it] }
+    return if (values.isEmpty()) null else ForecastRange(values.min(), values.max())
+}
+
 data class ProductionRow(
     val type: ProductionType,
     val mw: Double?,

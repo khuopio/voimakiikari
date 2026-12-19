@@ -37,6 +37,12 @@ class Points(val t: LongArray, val v: DoubleArray) {
         return Points(t.copyOfRange(from, size), v.copyOfRange(from, size))
     }
 
+    /** The points at or before [epochSecond]. */
+    fun until(epochSecond: Long): Points {
+        val end = t.indexOfFirst { it > epochSecond }.let { if (it < 0) size else it }
+        return Points(t.copyOfRange(0, end), v.copyOfRange(0, end))
+    }
+
     /** Value in force at [epochSecond]: the latest point at or before it, if not older than [maxAgeSeconds]. */
     fun valueAt(epochSecond: Long, maxAgeSeconds: Long): Double? {
         var lo = 0

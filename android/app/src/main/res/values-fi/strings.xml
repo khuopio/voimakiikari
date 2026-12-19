@@ -70,6 +70,7 @@
     <string name="sum_of_types">Kaikki yhteensä</string>
     <string name="fossil_free">Fossiiliton</string>
     <string name="day_range">Tänään %1$s–%2$s MW</string>
+    <string name="wind_forecast_range">Fingridin ennuste seuraaville %1$d tunnille: %2$s–%3$s MW</string>
     <string name="reactors_title">Ydinreaktorit</string>
     <string name="reactor_time">klo %1$s</string>
     <string name="reactors_note">Olkiluoto TVO:lta muutaman minuutin välein.</string>
