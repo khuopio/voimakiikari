@@ -73,6 +73,7 @@
     <string name="sum_of_types">All types together</string>
     <string name="fossil_free">Fossil-free</string>
     <string name="day_range">Today %1$s–%2$s MW</string>
+    <string name="wind_forecast_range">Fingrid forecast for the next %1$d h: %2$s–%3$s MW</string>
     <string name="reactors_title">Nuclear reactors</string>
     <string name="reactor_time">at %1$s</string>
     <string name="reactors_note">Olkiluoto from TVO, updated every few minutes.</string>

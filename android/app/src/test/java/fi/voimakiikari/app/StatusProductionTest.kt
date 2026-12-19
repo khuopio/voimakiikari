@@ -5,6 +5,7 @@ import fi.voimakiikari.app.data.HistorySeries
 import fi.voimakiikari.app.data.ProductionValue
 import fi.voimakiikari.app.data.Snapshot
 import fi.voimakiikari.app.data.BorderValue
+import fi.voimakiikari.app.domain.forecastRange
 import fi.voimakiikari.app.domain.netImportSeries
 import fi.voimakiikari.app.domain.points
 import fi.voimakiikari.app.domain.productionSummary
@@ -31,6 +32,17 @@ class StatusProductionTest {
         assertEquals(4.0, p.lastChange!!, 0.0)
         assertEquals(10.0, p.valueAt(2, maxAgeSeconds = 5)!!, 0.0)
         assertNull(p.valueAt(2, maxAgeSeconds = 0))
+    }
+
+    @Test
+    fun forecastRangeCoversOnlyTheComingHours() {
+        val h = History(series = mapOf("fc.wind" to series(t - 3600 to 9000.0, t to 1000.0, t + 3600 to 3000.0, t + 30 * 3600 to 9999.0)))
+        val r = forecastRange(h, "fc.wind", now, 24)!!
+        assertEquals(1000.0, r.minMw, 0.0)
+        assertEquals(3000.0, r.maxMw, 0.0)
+        assertNull(forecastRange(h, "fc.wind", now.plusSeconds(31 * 3600), 24))
+        val p = h.points("fc.wind").until(t)
+        assertEquals(2, p.size)
     }
 
     @Test

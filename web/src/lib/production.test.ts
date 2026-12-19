@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { helsinkiMidnight, productionSummary, reactorRows, stack } from './production';
+import { forecastRange, helsinkiMidnight, productionSummary, reactorRows, stack } from './production';
 import { netImportSeries, statusSummary } from './status';
 import type { History, Snapshot } from './model';
 
@@ -111,5 +111,14 @@ describe('reactorRows', () => {
 
   it('is empty when the server sends no reactor data', () => {
     expect(reactorRows(snapshot, null, now)).toEqual([]);
+  });
+});
+
+describe('forecastRange', () => {
+  it('covers only the coming hours', () => {
+    const now = 1_000_000;
+    const h = { series: { 'fc.wind': { t: [now - 3600, now, now + 3600, now + 30 * 3600], v: [9000, 1000, 3000, 9999] } } } as History;
+    expect(forecastRange(h, 'fc.wind', now, 24)).toEqual({ min: 1000, max: 3000 });
+    expect(forecastRange(h, 'fc.wind', now + 31 * 3600, 24)).toBeNull();
   });
 });

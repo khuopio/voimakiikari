@@ -21,6 +21,9 @@ import fi.voimakiikari.app.domain.Points
 import fi.voimakiikari.app.domain.parseInstant
 import fi.voimakiikari.app.domain.points
 import fi.voimakiikari.app.domain.productionSummary
+import fi.voimakiikari.app.domain.ForecastRange
+import fi.voimakiikari.app.domain.WIND_FORECAST_KEY
+import fi.voimakiikari.app.domain.forecastRange
 import fi.voimakiikari.app.domain.stack
 import fi.voimakiikari.app.ui.common.SnapshotPoller
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -48,8 +51,10 @@ data class ProductionUiState(
     val summary: ProductionSummary = ProductionSummary(emptyList(), null, null),
     val range: HistoryRange = HistoryRange.H24,
     val stacked: Stacked = Stacked(LongArray(0), emptyList(), emptyList()),
-    /** Each type's own series over [range], by series key, for the enlarged graph. */
+    /** Each type's own series over [range], by series key, for the enlarged graph; also the wind forecast, into the future. */
     val series: Map<String, Points> = emptyMap(),
+    /** Fingrid's wind forecast over the next [FORECAST_HOURS] hours. */
+    val windForecast: ForecastRange? = null,
     /** Individual reactors; empty when the server sends none. */
     val reactors: List<ReactorRow> = emptyList(),
     /** The reactor chart's own range and each reactor's series over it, by reactor code. */
@@ -65,6 +70,11 @@ data class ProductionUiState(
 ) {
     val chartFrom: Instant get() = now.minus(Duration.ofHours(range.hours))
     val reactorFrom: Instant get() = now.minus(Duration.ofHours(reactorRange.hours))
+
+    companion object {
+        /** How far ahead the wind forecast is shown. */
+        const val FORECAST_HOURS = 24L
+    }
 }
 
 /**
@@ -77,7 +87,7 @@ class ProductionViewModel(
     private val clock: Clock = Clock.systemUTC(),
 ) : ViewModel() {
 
-    private val keys = PRODUCTION_HISTORY_KEYS
+    private val keys = PRODUCTION_HISTORY_KEYS + WIND_FORECAST_KEY
     private val reactorKeys = REACTORS.map { it.seriesKey }
     private val reactorRange = MutableStateFlow(HistoryRange.H24)
     private val poller = SnapshotPoller(repository, clock)
@@ -160,7 +170,8 @@ class ProductionViewModel(
             range = r,
             // Largest steady sources at the bottom, in registry order.
             stacked = stack(chartData, PRODUCTION_HISTORY_KEYS, now.epochSecond - r.hours * 3600),
-            series = PRODUCTION_HISTORY_KEYS.associateWith { chartData.points(it).since(now.epochSecond - r.hours * 3600) },
+            series = keys.associateWith { chartData.points(it).since(now.epochSecond - r.hours * 3600) },
+            windForecast = forecastRange(h24?.value, WIND_FORECAST_KEY, now, ProductionUiState.FORECAST_HOURS),
             reactors = reactorRows(snapshot?.value, reactorHistory, now),
             reactorRange = rr,
             reactorSeries = REACTORS.associate { it.code to reactorHistory.points(it.seriesKey).since(now.epochSecond - rr.hours * 3600) },

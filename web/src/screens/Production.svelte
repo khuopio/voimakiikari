@@ -5,17 +5,21 @@
   import { live } from '../lib/live.svelte';
   import type { History, HistoryRange } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
-  import { productionTypes } from '../lib/registry';
-  import { productionSummary, reactorRows, reactors, stack } from '../lib/production';
+  import { FORECAST_KEYS, productionTypes } from '../lib/registry';
+  import { forecastRange, productionSummary, reactorRows, reactors, stack, type ProductionRow } from '../lib/production';
   import { between, points } from '../lib/series';
   import DataHeader from '../components/DataHeader.svelte';
   import RangeChips from '../components/RangeChips.svelte';
   import Sparkline from '../components/Sparkline.svelte';
   import TimeChart, { type ChartLine } from '../components/TimeChart.svelte';
   import OutagesCard from '../components/OutagesCard.svelte';
+  import ProductionDetail from '../components/ProductionDetail.svelte';
   import { reactorOutages } from '../lib/outages';
 
   const KEYS = productionTypes.map((p) => p.series);
+  /** The rows also show the wind forecast for the next 24 h. */
+  const ROW_KEYS = [...KEYS, FORECAST_KEYS.wind];
+  const FORECAST_HOURS = 24;
   const REACTOR_KEYS = reactors.map((r) => r.series);
   const HOURS: Record<HistoryRange, number> = { '6h': 6, '24h': 24, '7d': 168 };
 
@@ -25,11 +29,11 @@
 
   async function load(r: HistoryRange) {
     try {
-      const h = await fetchHistory(KEYS, r, 'production');
+      const h = await fetchHistory(r === '24h' ? ROW_KEYS : KEYS, r, 'production');
       if (r !== range) return;
       history = h;
-      // Rows (change, sparkline, today's low and high) always use the last 24 h.
-      history24h = r === '24h' ? h : await fetchHistory(KEYS, '24h');
+      // Rows (change, sparkline, today's low and high, wind forecast) always use the last 24 h.
+      history24h = r === '24h' ? h : await fetchHistory(ROW_KEYS, '24h');
     } catch {
       // Keep what is shown.
     }
@@ -69,6 +73,10 @@
       shown: stacked.own[i],
     })),
   );
+  const windAhead = $derived(forecastRange(history24h, FORECAST_KEYS.wind, nowS, FORECAST_HOURS));
+  /** The type whose enlarged chart is open. */
+  let openKey = $state<string | null>(null);
+  const openRow = $derived<ProductionRow | undefined>(summary.rows.find((r) => r.type.key === openKey));
   const byKey = $derived(new Map(summary.rows.map((r) => [r.type.key, r])));
   const reactorList = $derived(reactorRows(live.snapshot, reactorHistory, live.now));
   const reactorFrom = $derived(nowS - HOURS[reactorRange] * 3600);
@@ -111,7 +119,7 @@
 <div class="grid">
   <section class="rows">
     {#each summary.rows as r (r.type.key)}
-      <article class="card row">
+      <button class="card row" onclick={() => (openKey = r.type.key)} title={t('openChart')}>
         <div class="info">
           <div class="name"><span class="dot" style:background={r.type.color}></span>{localName(r.type)}</div>
           <div class="value-line">
@@ -128,9 +136,14 @@
               .filter(Boolean)
               .join(' · ')}
           </div>
+          {#if r.type.key === 'wind' && windAhead}
+            <div class="muted small">
+              {t('windForecastRange', String(FORECAST_HOURS), formatMw(windAhead.min, i18n.lang), formatMw(windAhead.max, i18n.lang))}
+            </div>
+          {/if}
         </div>
         <Sparkline points={r.sparkline} color={r.type.color} />
-      </article>
+      </button>
     {/each}
 
   </section>
@@ -186,6 +199,10 @@
 
 <OutagesCard />
 
+{#if openRow}
+  <ProductionDetail row={openRow} onclose={() => (openKey = null)} />
+{/if}
+
 <p class="muted small note">{t('solarEstimateNote')}</p>
 {#if anyStale}
   <p class="muted small">{t('staleHint')}</p>
@@ -197,7 +214,19 @@
   .big { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
   .grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; align-items: start; }
   .rows { display: flex; flex-direction: column; gap: 8px; }
-  .row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 14px;
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  .row:hover { border-color: var(--primary); }
+  .row:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
   .info { flex: 1; min-width: 0; }
   .name { display: flex; align-items: center; gap: 8px; font-weight: 600; }
   .value-line { display: flex; align-items: baseline; gap: 8px; }

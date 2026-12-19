@@ -42,6 +42,9 @@ import fi.voimakiikari.app.ui.common.formatMw
 import fi.voimakiikari.app.ui.common.staleAware
 import fi.voimakiikari.app.ui.transfers.parseBorderColor
 import java.text.NumberFormat
+import java.time.Duration
+import androidx.compose.ui.graphics.Color
+import fi.voimakiikari.app.domain.WIND_FORECAST_KEY
 
 /** One production type's graph, full screen, opened by tapping its card on the Production page. */
 @Composable
@@ -100,22 +103,61 @@ fun ProductionDetailDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                // Wind also shows Fingrid's forecast, reaching into the coming hours.
+                val isWind = row.type.key == "wind"
+                if (isWind) {
+                    state.windForecast?.let {
+                        Text(
+                            stringResource(
+                                R.string.wind_forecast_range,
+                                ProductionUiState.FORECAST_HOURS.toInt(),
+                                formatMw(it.minMw),
+                                formatMw(it.maxMw),
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
                 RangeChips(state.range, onRange)
-                val points = state.series[row.type.seriesKey()] ?: Points.EMPTY
-                if (points.t.isEmpty()) {
+                val points = (state.series[row.type.seriesKey()] ?: Points.EMPTY).until(state.now.epochSecond)
+                val forecast = if (isWind) state.series[WIND_FORECAST_KEY] ?: Points.EMPTY else Points.EMPTY
+                val forecastColor = color.copy(alpha = 0.6f)
+                if (points.t.isEmpty() && forecast.t.isEmpty()) {
                     Text(stringResource(R.string.history_empty), Modifier.padding(vertical = 24.dp))
                 } else {
+                    val measured = stringResource(R.string.measured)
+                    val forecastLabel = stringResource(R.string.forecast)
                     ValueChart(
-                        lines = listOf(ChartLine(points, color, label = name)),
+                        lines = listOfNotNull(
+                            ChartLine(points, color, label = if (isWind) measured else name),
+                            if (isWind) ChartLine(forecast, forecastColor, dashed = true, label = forecastLabel) else null,
+                        ),
                         from = state.chartFrom,
-                        to = state.now,
+                        to = if (isWind) state.now.plus(Duration.ofHours(ProductionUiState.FORECAST_HOURS)) else state.now,
                         format = { mwTemplate.replace("%s", nf.format(Math.round(it))) },
                         height = 320.dp,
+                        yMin = if (isWind) 0.0 else null,
                         minRange = 50.0,
+                        nowLine = if (isWind) state.now else null,
                     )
+                    if (isWind) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            LegendDot(measured, color)
+                            LegendDot(stringResource(R.string.forecast_dashed), forecastColor)
+                        }
+                    }
                 }
                 SourceFooter()
             }
         }
+    }
+}
+
+@Composable
+private fun LegendDot(label: String, color: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        Text(label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(start = 4.dp))
     }
 }

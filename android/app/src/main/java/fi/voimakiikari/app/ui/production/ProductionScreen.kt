@@ -43,6 +43,7 @@ import fi.voimakiikari.app.R
 import fi.voimakiikari.app.VoimakiikariApp
 import fi.voimakiikari.app.data.HistoryRange
 import fi.voimakiikari.app.domain.ProductionRow
+import fi.voimakiikari.app.domain.ForecastRange
 import fi.voimakiikari.app.domain.Points
 import fi.voimakiikari.app.domain.seriesKey
 import fi.voimakiikari.app.ui.common.DataHeader
@@ -128,7 +129,9 @@ fun ProductionScreen(
             )
         }
         item { SummaryCard(state) }
-        items(state.summary.rows, key = { it.type.key }) { row -> ProductionRowCard(row) { detailKey = row.type.key } }
+        items(state.summary.rows, key = { it.type.key }) { row ->
+            ProductionRowCard(row, state.windForecast.takeIf { row.type.key == "wind" }) { detailKey = row.type.key }
+        }
         item { MixCard(state, colors, viewModel::selectRange) }
         if (state.reactors.isNotEmpty()) {
             item { ReactorsCard(state, viewModel::selectReactorRange) }
@@ -174,7 +177,7 @@ private fun SummaryCard(state: ProductionUiState, compact: Boolean = false) {
 }
 
 @Composable
-private fun ProductionRowCard(row: ProductionRow, onOpen: () -> Unit) {
+private fun ProductionRowCard(row: ProductionRow, forecast: ForecastRange?, onOpen: () -> Unit) {
     val color = parseBorderColor(row.type.color)
     val valueColor = staleAware(row.stale)
     Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
@@ -215,6 +218,18 @@ private fun ProductionRowCard(row: ProductionRow, onOpen: () -> Unit) {
                 if (details.isNotEmpty()) {
                     Text(
                         details.joinToString(" · "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                forecast?.let {
+                    Text(
+                        stringResource(
+                            R.string.wind_forecast_range,
+                            ProductionUiState.FORECAST_HOURS.toInt(),
+                            formatMw(it.minMw),
+                            formatMw(it.maxMw),
+                        ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
