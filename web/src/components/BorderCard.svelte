@@ -2,8 +2,10 @@
   import { i18n, t, borderName } from '../lib/i18n.svelte';
   import { formatMw, formatTime } from '../lib/format';
   import { capacityUse, type BorderState } from '../lib/transfers';
+  import type { TransmissionOutage } from '../lib/model';
 
-  let { state, now }: { state: BorderState; now: Date } = $props();
+  /** [outages]: this border's transmission outages in force now. */
+  let { state, now, outages = [] }: { state: BorderState; now: Date; outages?: TransmissionOutage[] } = $props();
 
   const b = $derived(state.border);
   const name = $derived(borderName(b));
@@ -45,6 +47,11 @@
   {#if intraday}
     <div class="muted small">{intraday}</div>
   {/if}
+  {#each outages.filter((o) => o.availableMw != null && o.end) as o (o.id)}
+    <div class="small outage" class:red={o.planned === false}>
+      {t(o.direction === 'export' ? 'borderOutageExport' : 'borderOutageImport', formatMw(o.availableMw ?? 0, i18n.lang), formatTime(new Date(o.end ?? ''), i18n.lang, now))}
+    </div>
+  {/each}
 </article>
 
 <style>
@@ -57,6 +64,8 @@
   .export { color: var(--export); }
   .import { color: var(--import); }
   .stale .value { color: var(--faint); }
+  .outage { color: var(--warn); font-weight: 600; }
+  .outage.red { color: var(--import); }
   .bar { height: 6px; border-radius: 3px; background: var(--outline); overflow: hidden; margin-top: 4px; }
   .fill { height: 100%; border-radius: 3px; }
 </style>

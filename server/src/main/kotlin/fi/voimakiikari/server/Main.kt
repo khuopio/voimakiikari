@@ -60,7 +60,11 @@ fun main() {
 
     val outages = config.entsoeApiKey?.let { key ->
         val client = EntsoeOutageClient(http, config.entsoeBaseUrl, key)
-        OutagePoller(client::fetch, clock, note = { client.lastNote })
+        val transmission = EntsoeTransmissionClient(http, config.entsoeBaseUrl, key)
+        OutagePoller(
+            client::fetch, clock, note = { client.lastNote },
+            fetchTransmission = transmission::fetch, transmissionNote = { transmission.lastNote },
+        )
     }
     outages?.let { scope.launch { it.run() } }
 

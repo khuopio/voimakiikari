@@ -108,6 +108,28 @@ export interface OutageSummary {
   count?: number | null;
   updated?: string | null;
   active?: Outage[] | null;
+  /** Border transmission outages in force now. */
+  transmission?: TransmissionOutage[] | null;
+}
+
+/** A transmission outage on a Finnish border, one direction (server/…/TransmissionOutages.kt). */
+export interface TransmissionOutage {
+  id: string;
+  /** SE1, SE3, EE or NO. */
+  border?: string | null;
+  /** export = from Finland, import = into Finland. */
+  direction?: 'export' | 'import' | string | null;
+  assets?: string[] | null;
+  /** ac, dc, substation or transformer. */
+  assetType?: string | null;
+  /** Capacity still available in this direction now; null when the outage has not started. */
+  availableMw?: number | null;
+  minAvailableMw?: number | null;
+  planned?: boolean | null;
+  active?: boolean | null;
+  start?: string | null;
+  end?: string | null;
+  reason?: string | null;
 }
 
 export interface OutageList {
@@ -116,4 +138,6 @@ export interface OutageList {
   days?: number | null;
   alertMw?: number | null;
   outages: Outage[];
+  transmissionUpdated?: string | null;
+  transmission?: TransmissionOutage[] | null;
 }

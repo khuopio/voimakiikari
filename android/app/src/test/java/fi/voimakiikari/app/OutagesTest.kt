@@ -8,6 +8,9 @@ import fi.voimakiikari.app.data.Snapshot
 import fi.voimakiikari.app.domain.OutageLevel
 import fi.voimakiikari.app.domain.alertLevel
 import fi.voimakiikari.app.domain.groupOutages
+import fi.voimakiikari.app.domain.groupTransmission
+import fi.voimakiikari.app.domain.borderOutages
+import fi.voimakiikari.app.data.TransmissionOutage
 import fi.voimakiikari.app.domain.isPartial
 import fi.voimakiikari.app.domain.outageAlerts
 import fi.voimakiikari.app.domain.outageName
@@ -82,5 +85,20 @@ class OutagesTest {
         val list = AppJson.decodeFromString<OutageList>(json)
         assertEquals("Olkiluoto 3", list.outages.single().unit)
         assertEquals(false, list.outages.single().planned)
+    }
+
+    @Test
+    fun groupsBorderOutagesAndParsesThem() {
+        val json = """{"outages":[],"transmission":[{"id":"T","border":"SE1","direction":"export","assets":["Line"],"assetType":"ac","availableMw":1100.0,"minAvailableMw":1100.0,"planned":true,"active":true,"start":"2026-12-19T06:00:00Z","end":"2026-12-20T16:00:00Z","reason":null,"revision":3}]}"""
+        val list = AppJson.decodeFromString<OutageList>(json)
+        val g = groupTransmission(
+            list.transmission!! + TransmissionOutage("later", border = "EE", start = "2026-12-21T00:00:00Z", end = "2026-12-22T00:00:00Z"),
+            Instant.parse("2026-12-19T12:00:00Z"),
+        )
+        assertEquals(listOf("T"), g.active.map { it.id })
+        assertEquals(listOf("later"), g.upcoming.map { it.id })
+        val snap = Snapshot(outages = OutageSummary(transmission = list.transmission!!))
+        assertEquals(1100.0, borderOutages(snap)["SE1"]?.single()?.availableMw)
+        assertNull(AppJson.decodeFromString<OutageList>("""{"outages":[]}""").transmission)
     }
 }

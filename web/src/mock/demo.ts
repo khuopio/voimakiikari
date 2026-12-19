@@ -1,4 +1,4 @@
-import type { History, HistoryRange, Outage, OutageList, Snapshot } from '../lib/model';
+import type { History, HistoryRange, Outage, OutageList, Snapshot, TransmissionOutage } from '../lib/model';
 import { helsinkiMidnight } from '../lib/production';
 
 /**
@@ -224,6 +224,17 @@ function demoOutageList(now: Date): Outage[] {
   ];
 }
 
+/** Made-up border outages: one SE1 line now (both directions), one EstLink upcoming. */
+function demoTransmission(now: Date): TransmissionOutage[] {
+  const h = 3600_000;
+  const at = (hours: number) => new Date(Math.floor(now.getTime() / h) * h + hours * h).toISOString();
+  return [
+    { id: 'demo-t1', border: 'SE1', direction: 'export', assets: ['Demo 400 kV line'], assetType: 'ac', availableMw: 1100, minAvailableMw: 1100, planned: true, active: true, start: at(-6), end: at(18), reason: 'Maintenance (demo)' },
+    { id: 'demo-t1/2', border: 'SE1', direction: 'import', assets: ['Demo 400 kV line'], assetType: 'ac', availableMw: 1500, minAvailableMw: 1500, planned: true, active: true, start: at(-6), end: at(18), reason: 'Maintenance (demo)' },
+    { id: 'demo-t2', border: 'EE', direction: 'export', assets: ['Demo DC cable 2'], assetType: 'dc', availableMw: null, minAvailableMw: 358, planned: true, active: false, start: at(48), end: at(96), reason: null },
+  ];
+}
+
 function demoOutageSummary(now: Date): Snapshot['outages'] {
   const active = demoOutageList(now).filter((o) => o.active);
   return {
@@ -232,9 +243,10 @@ function demoOutageSummary(now: Date): Snapshot['outages'] {
     count: active.length,
     updated: now.toISOString(),
     active,
+    transmission: demoTransmission(now).filter((o) => o.active),
   };
 }
 
 export function demoOutages(now: Date): OutageList {
-  return { generatedAt: now.toISOString(), updated: now.toISOString(), days: 7, alertMw: 300, outages: demoOutageList(now).filter((o) => Date.parse(o.start ?? '') < now.getTime() + 7 * 86400_000) };
+  return { generatedAt: now.toISOString(), updated: now.toISOString(), days: 7, alertMw: 300, outages: demoOutageList(now).filter((o) => Date.parse(o.start ?? '') < now.getTime() + 7 * 86400_000), transmission: demoTransmission(now) };
 }
