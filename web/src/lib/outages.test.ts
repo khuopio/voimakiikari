@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Outage, Snapshot } from './model';
-import { groupOutages, outageAlerts, outageName, reactorOf, reactorOutages } from './outages';
+import { alertLevel, groupOutages, outageAlerts, outageLevel, outageName, reactorOf, reactorOutages } from './outages';
 
 const o = (p: Partial<Outage>): Outage => ({ id: p.id ?? Math.random().toString(), ...p });
 
@@ -14,7 +14,7 @@ describe('outages', () => {
     expect(reactorOf(o({ unit: 'Olkiluoto' }))).toBeNull();
   });
 
-  it('alerts on big unplanned outages only', () => {
+  it('alerts on big unplanned outages, wind in yellow', () => {
     const snap: Snapshot = {
       outages: {
         active: [
@@ -25,7 +25,10 @@ describe('outages', () => {
         ],
       },
     };
-    expect(outageAlerts(snap).map((x) => x.id)).toEqual(['a']);
+    expect(outageAlerts(snap).map((x) => x.id)).toEqual(['a', 'd']);
+    expect(alertLevel(outageAlerts(snap))).toBe('red');
+    expect(alertLevel(outageAlerts(snap).filter((x) => x.id === 'd'))).toBe('yellow');
+    expect(outageLevel(o({ planned: true }))).toBeNull();
     expect(outageAlerts({})).toEqual([]);
   });
 

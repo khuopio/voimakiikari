@@ -211,12 +211,13 @@ export function demoHistory(keys: string[], range: HistoryRange, now: Date): His
   return { from: iso(start), to: iso(end), resolution: range === '7d' ? '15m' : 'full', series };
 }
 
-/** Made-up outages: one unplanned now, one planned now, two coming. */
+/** Made-up outages: two unplanned now (one wind), one planned now, two coming. */
 function demoOutageList(now: Date): Outage[] {
   const h = 3600_000;
   const at = (hours: number) => new Date(Math.floor(now.getTime() / h) * h + hours * h).toISOString();
   return [
     { id: 'demo-1', unit: 'Demo CHP 2', plant: 'Demo Power Plant', fuel: 'biomass', installedMw: 340, unavailableMw: 340, maxUnavailableMw: 340, planned: false, active: true, start: at(-3), end: at(20), reason: 'Boiler tube leak (demo)' },
+    { id: 'demo-5', unit: 'Demo Wind Farm', plant: null, fuel: 'wind', installedMw: 430, unavailableMw: 380, maxUnavailableMw: 390, planned: false, active: true, start: at(-20), end: at(10), reason: 'Icing (demo)' },
     { id: 'demo-2', unit: 'Loviisa 2', plant: 'Loviisa', fuel: 'nuclear', installedMw: 507, unavailableMw: 250, maxUnavailableMw: 250, planned: true, active: true, start: at(-30), end: at(40), reason: 'Reduced output for maintenance (demo)' },
     { id: 'demo-3', unit: 'Demo Hydro 1', plant: 'Demo River', fuel: 'hydro', installedMw: 120, unavailableMw: null, maxUnavailableMw: 120, planned: true, active: false, start: at(26), end: at(60), reason: null },
     { id: 'demo-4', unit: 'Olkiluoto 1', plant: 'Olkiluoto', fuel: 'nuclear', installedMw: 890, unavailableMw: null, maxUnavailableMw: 890, planned: true, active: false, start: at(5 * 24), end: at(20 * 24), reason: 'Annual outage (demo)' },

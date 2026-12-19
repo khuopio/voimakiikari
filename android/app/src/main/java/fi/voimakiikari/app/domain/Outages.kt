@@ -7,14 +7,30 @@ import java.time.Instant
 /** Unplanned outages at least this big raise an alert (the server's OutageJson.ALERT_MW). Same rules as the web's lib/outages.ts. */
 const val OUTAGE_ALERT_MW = 300.0
 
-/** Wind and solar outages (icing, for one) don't alert: their output depends on the weather anyway. */
-private val NO_ALERT_FUELS = setOf("wind", "solar")
+/** Wind and solar outages (icing, for one) alert in yellow: their output depends on the weather anyway. */
+private val WEATHER_FUELS = setOf("wind", "solar")
 
-/** Unplanned outages in force now of at least [OUTAGE_ALERT_MW], not counting wind and solar, biggest first. */
+enum class OutageLevel { RED, YELLOW }
+
+/** Red for an unplanned outage, yellow for an unplanned wind or solar one; null when planned. */
+fun Outage.level(): OutageLevel? = when {
+    planned != false -> null
+    fuel in WEATHER_FUELS -> OutageLevel.YELLOW
+    else -> OutageLevel.RED
+}
+
+/** Unplanned outages in force now of at least [OUTAGE_ALERT_MW], red ones first, then by size. */
 fun outageAlerts(snapshot: Snapshot?): List<Outage> =
     snapshot?.outages?.active.orEmpty()
-        .filter { it.planned == false && (it.unavailableMw ?: 0.0) >= OUTAGE_ALERT_MW && it.fuel !in NO_ALERT_FUELS }
-        .sortedByDescending { it.unavailableMw ?: 0.0 }
+        .filter { it.planned == false && (it.unavailableMw ?: 0.0) >= OUTAGE_ALERT_MW }
+        .sortedWith(compareBy<Outage> { it.level() != OutageLevel.RED }.thenByDescending { it.unavailableMw ?: 0.0 })
+
+/** The alert's colour: red if any alerting outage is red, else yellow. */
+fun alertLevel(alerts: List<Outage>): OutageLevel? = when {
+    alerts.isEmpty() -> null
+    alerts.any { it.level() == OutageLevel.RED } -> OutageLevel.RED
+    else -> OutageLevel.YELLOW
+}
 
 private val REACTOR_NAME = Regex("""(olkiluoto|loviisa|\b(?:ol|lo))[\s_-]*([123])\b""", RegexOption.IGNORE_CASE)
 

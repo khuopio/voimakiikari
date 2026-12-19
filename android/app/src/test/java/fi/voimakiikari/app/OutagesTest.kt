@@ -5,6 +5,8 @@ import fi.voimakiikari.app.data.Outage
 import fi.voimakiikari.app.data.OutageList
 import fi.voimakiikari.app.data.OutageSummary
 import fi.voimakiikari.app.data.Snapshot
+import fi.voimakiikari.app.domain.OutageLevel
+import fi.voimakiikari.app.domain.alertLevel
 import fi.voimakiikari.app.domain.groupOutages
 import fi.voimakiikari.app.domain.isPartial
 import fi.voimakiikari.app.domain.outageAlerts
@@ -40,7 +42,9 @@ class OutagesTest {
                 ),
             ),
         )
-        assertEquals(listOf("a"), outageAlerts(snap).map { it.id })
+        assertEquals(listOf("a", "d"), outageAlerts(snap).map { it.id })
+        assertEquals(OutageLevel.RED, alertLevel(outageAlerts(snap)))
+        assertEquals(OutageLevel.YELLOW, alertLevel(outageAlerts(snap).filter { it.id == "d" }))
         assertTrue(outageAlerts(Snapshot()).isEmpty())
     }
 

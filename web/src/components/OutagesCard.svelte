@@ -4,7 +4,7 @@
   import { formatMw, formatTime } from '../lib/format';
   import { live } from '../lib/live.svelte';
   import type { Outage, OutageList } from '../lib/model';
-  import { fuelName, groupOutages, outageName } from '../lib/outages';
+  import { fuelName, groupOutages, outageLevel, outageName } from '../lib/outages';
   import { pollWhileVisible } from '../lib/poll';
 
   let list = $state<OutageList | null>(null);
@@ -48,9 +48,9 @@
         <p class="muted small">{t('outagesNone')}</p>
       {/if}
       {#each groups.active as o (o.id)}
-        <div class="outage" class:unplanned={o.planned === false}>
+        <div class="outage">
           <div class="line">
-            <span class="badge" class:red={o.planned === false}>{o.planned === false ? t('outageUnplanned') : t('outagePlanned')}</span>
+            <span class="badge" class:red={outageLevel(o) === 'red'} class:yellow={outageLevel(o) === 'yellow'}>{o.planned === false ? t('outageUnplanned') : t('outagePlanned')}</span>
             <span class="name">{outageName(o)}</span>
             <span class="mw">{size(o)}</span>
           </div>
@@ -66,7 +66,7 @@
       {#each groups.upcoming as o (o.id)}
         <div class="outage">
           <div class="line">
-            <span class="badge" class:red={o.planned === false}>{o.planned === false ? t('outageUnplanned') : t('outagePlanned')}</span>
+            <span class="badge" class:red={outageLevel(o) === 'red'} class:yellow={outageLevel(o) === 'yellow'}>{o.planned === false ? t('outageUnplanned') : t('outagePlanned')}</span>
             <span class="name">{outageName(o)}</span>
             <span class="mw">{size(o)}</span>
           </div>
@@ -91,5 +91,6 @@
   .mw { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .badge { font-size: 0.75rem; padding: 1px 6px; border-radius: 4px; background: var(--outline); white-space: nowrap; }
   .badge.red { background: #c62828; color: #fff; }
+  .badge.yellow { background: #f9a825; color: #000; }
   .note { margin: 10px 0 0; }
 </style>

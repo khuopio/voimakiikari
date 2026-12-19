@@ -9,7 +9,7 @@
   import { between, points } from '../lib/series';
   import { MAINLAND_FLOW_KEYS, statusSummary, type Metric } from '../lib/status';
   import { productionSummary } from '../lib/production';
-  import { outageAlerts, outageName } from '../lib/outages';
+  import { alertLevel, outageAlerts, outageName } from '../lib/outages';
   import DataHeader from '../components/DataHeader.svelte';
   import TimeChart, { type ChartLine } from '../components/TimeChart.svelte';
 
@@ -64,6 +64,7 @@
   ]);
   const typeLines = $derived(productionTypes.map((p) => line(p.series, localName(p), p.color)));
   const alerts = $derived(outageAlerts(live.snapshot));
+  const level = $derived(alertLevel(alerts));
   const alertText = $derived.by(() => {
     if (alerts.length === 0) return null;
     if (alerts.length === 1) {
@@ -88,7 +89,7 @@
     </section>
 
     {#if alertText}
-      <a class="outage-alert" href="#/production">
+      <a class="outage-alert" class:yellow={level === 'yellow'} href="#/production">
         <span>{alertText}</span>
         <span class="small">{t('outageAlertMore')} →</span>
       </a>
@@ -150,6 +151,7 @@
   .banner summary { cursor: pointer; opacity: 0.9; }
   .banner p { margin: 6px 0 0; line-height: 1.4; }
   .outage-alert { display: flex; flex-direction: column; gap: 2px; background: #c62828; color: #fff; border-radius: var(--radius); padding: 12px 16px; text-decoration: none; font-weight: 600; }
+  .outage-alert.yellow { background: #f9a825; color: #000; }
   .outage-alert .small { font-weight: 400; opacity: 0.9; }
   .metrics { padding: 4px 16px; }
   .metric { display: flex; align-items: center; gap: 10px; padding: 12px 0; }

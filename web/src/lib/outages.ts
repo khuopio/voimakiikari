@@ -23,14 +23,28 @@ export function fuelName(fuel: string | null | undefined, lang: 'fi' | 'en'): st
   return (FUEL_NAMES[fuel ?? 'other'] ?? FUEL_NAMES.other)[lang];
 }
 
-/** Wind and solar outages (icing, for one) don't alert: their output depends on the weather anyway. */
-const NO_ALERT_FUELS = new Set(['wind', 'solar']);
+/** Wind and solar outages (icing, for one) alert in yellow: their output depends on the weather anyway. */
+const WEATHER_FUELS = new Set(['wind', 'solar']);
 
-/** Unplanned outages in force now of at least [OUTAGE_ALERT_MW], not counting wind and solar. */
+export type OutageLevel = 'red' | 'yellow';
+
+/** Red for an unplanned outage, yellow for an unplanned wind or solar one; null when planned. */
+export function outageLevel(o: Outage): OutageLevel | null {
+  if (o.planned !== false) return null;
+  return WEATHER_FUELS.has(o.fuel ?? '') ? 'yellow' : 'red';
+}
+
+/** Unplanned outages in force now of at least [OUTAGE_ALERT_MW], red ones first, then by size. */
 export function outageAlerts(snapshot: Snapshot | null | undefined): Outage[] {
-  return (snapshot?.outages?.active ?? []).filter(
-    (o) => o.planned === false && (o.unavailableMw ?? 0) >= OUTAGE_ALERT_MW && !NO_ALERT_FUELS.has(o.fuel ?? ''),
-  );
+  return (snapshot?.outages?.active ?? [])
+    .filter((o) => o.planned === false && (o.unavailableMw ?? 0) >= OUTAGE_ALERT_MW)
+    .sort((a, b) => (outageLevel(a) === outageLevel(b) ? (b.unavailableMw ?? 0) - (a.unavailableMw ?? 0) : outageLevel(a) === 'red' ? -1 : 1));
+}
+
+/** The alert's colour: red if any alerting outage is red, else yellow. */
+export function alertLevel(alerts: Outage[]): OutageLevel | null {
+  if (alerts.length === 0) return null;
+  return alerts.some((o) => outageLevel(o) === 'red') ? 'red' : 'yellow';
 }
 
 const REACTOR_NAME = /(olkiluoto|loviisa|\b(?:ol|lo))[\s_-]*([123])\b/i;

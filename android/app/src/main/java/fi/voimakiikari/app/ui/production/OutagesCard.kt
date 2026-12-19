@@ -23,7 +23,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import fi.voimakiikari.app.R
 import fi.voimakiikari.app.data.Outage
+import fi.voimakiikari.app.domain.OutageLevel
+import fi.voimakiikari.app.domain.alertLevel
 import fi.voimakiikari.app.domain.isPartial
+import fi.voimakiikari.app.domain.level
 import fi.voimakiikari.app.domain.outageName
 import fi.voimakiikari.app.domain.parseInstant
 import fi.voimakiikari.app.ui.common.HelsinkiZone
@@ -32,8 +35,9 @@ import fi.voimakiikari.app.ui.common.helsinkiClock
 import fi.voimakiikari.app.ui.common.helsinkiDateClock
 import java.time.Instant
 
-/** Red for unplanned outages, as on the web. */
+/** Red for unplanned outages, yellow for unplanned wind and solar ones, as on the web. */
 val OutageRed = Color(0xFFC62828)
+val OutageYellow = Color(0xFFF9A825)
 
 /** Clock time in Finnish time, with the date when it is not today. */
 fun outageTime(text: String?, now: Instant): String {
@@ -107,14 +111,24 @@ private fun OutageRow(o: Outage, now: Instant) {
     HorizontalDivider()
     Column(Modifier.padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val unplanned = o.planned == false
+            val level = o.level()
             Text(
-                stringResource(if (unplanned) R.string.outage_unplanned else R.string.outage_planned),
+                stringResource(if (level != null) R.string.outage_unplanned else R.string.outage_planned),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (unplanned) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = when (level) {
+                    OutageLevel.RED -> Color.White
+                    OutageLevel.YELLOW -> Color.Black
+                    null -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
                 modifier = Modifier
                     .clip(RoundedCornerShape(4.dp))
-                    .background(if (unplanned) OutageRed else MaterialTheme.colorScheme.surfaceVariant)
+                    .background(
+                        when (level) {
+                            OutageLevel.RED -> OutageRed
+                            OutageLevel.YELLOW -> OutageYellow
+                            null -> MaterialTheme.colorScheme.surfaceVariant
+                        },
+                    )
                     .padding(horizontal = 6.dp, vertical = 1.dp),
             )
             Text(outageName(o), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -131,7 +145,7 @@ private fun OutageRow(o: Outage, now: Instant) {
     }
 }
 
-/** The Status screen's red note for big unplanned outages; opens Production. */
+/** The Status screen's note for big unplanned outages, red (yellow for only wind or solar); opens Production. */
 @Composable
 fun OutageAlertCard(alerts: List<Outage>, now: Instant, onOpen: () -> Unit) {
     if (alerts.isEmpty()) return
@@ -143,7 +157,11 @@ fun OutageAlertCard(alerts: List<Outage>, now: Instant, onOpen: () -> Unit) {
     }
     Card(
         Modifier.fillMaxWidth().clickable(onClick = onOpen),
-        colors = CardDefaults.cardColors(containerColor = OutageRed, contentColor = Color.White),
+        colors = if (alertLevel(alerts) == OutageLevel.RED) {
+            CardDefaults.cardColors(containerColor = OutageRed, contentColor = Color.White)
+        } else {
+            CardDefaults.cardColors(containerColor = OutageYellow, contentColor = Color.Black)
+        },
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

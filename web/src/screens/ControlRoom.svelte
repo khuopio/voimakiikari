@@ -8,7 +8,7 @@
   import { pollWhileVisible } from '../lib/poll';
   import { borders, flowKey, CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, REGULATION_KEYS, SERIES, productionTypes } from '../lib/registry';
   import { productionSummary, reactorRows, reactors } from '../lib/production';
-  import { outageName, reactorOutages } from '../lib/outages';
+  import { outageAlerts, outageLevel, outageName, reactorOutages } from '../lib/outages';
   import { between, points } from '../lib/series';
   import { statusSummary } from '../lib/status';
   import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading, regulation } from '../lib/system';
@@ -164,9 +164,10 @@
   const reactorList = $derived(reactorRows(live.snapshot, null, now));
   const reactorOut = $derived(reactorOutages(live.snapshot));
   const outageSummary = $derived(live.snapshot?.outages);
-  // The biggest unplanned outage in force, named in the outage line.
+  // The unplanned outage named in the outage line: the first alerting one (red before yellow), else the biggest.
   const worstUnplanned = $derived(
-    (outageSummary?.active ?? []).filter((o) => o.planned === false).sort((a, b) => (b.unavailableMw ?? 0) - (a.unavailableMw ?? 0))[0],
+    outageAlerts(live.snapshot)[0] ??
+      (outageSummary?.active ?? []).filter((o) => o.planned === false).sort((a, b) => (b.unavailableMw ?? 0) - (a.unavailableMw ?? 0))[0],
   );
   const reactorLines = $derived(reactorList.map((r) => line(r.reactor.series, localName(r.reactor), r.reactor.color, day)));
   const states = $derived(borderStates(live.snapshot, now));
@@ -367,7 +368,7 @@
         {/each}
         </div>
         {#if outageSummary && (outageSummary.count ?? 0) > 0}
-          <div class="outage-line" class:red={(outageSummary.unplannedMw ?? 0) > 0}>
+          <div class="outage-line" class:red={worstUnplanned != null && outageLevel(worstUnplanned) === 'red'}>
             <div>{t('controlOutages')}: {formatMw(outageSummary.unavailableMw ?? 0, lang)} MW</div>
             {#if worstUnplanned}
               <div>{t('outageUnplanned')}: {worstUnplanned.unit ?? outageName(worstUnplanned)}, {formatMw(worstUnplanned.unavailableMw ?? 0, lang)} MW</div>
