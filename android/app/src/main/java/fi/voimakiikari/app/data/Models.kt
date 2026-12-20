@@ -116,6 +116,28 @@ data class OutageSummary(
     val count: Int? = null,
     val updated: String? = null,
     val active: List<Outage> = emptyList(),
+    /** Border transmission outages in force now. */
+    val transmission: List<TransmissionOutage> = emptyList(),
+)
+
+/** A transmission outage on a Finnish border, one direction (server/…/TransmissionOutages.kt). */
+@Serializable
+data class TransmissionOutage(
+    val id: String = "",
+    /** SE1, SE3, EE or NO. */
+    val border: String? = null,
+    /** export = from Finland, import = into Finland. */
+    val direction: String? = null,
+    val assets: List<String> = emptyList(),
+    val assetType: String? = null,
+    /** Capacity still available in this direction now; null when the outage has not started. */
+    val availableMw: Double? = null,
+    val minAvailableMw: Double? = null,
+    val planned: Boolean? = null,
+    val active: Boolean? = null,
+    val start: String? = null,
+    val end: String? = null,
+    val reason: String? = null,
 )
 
 /** The cache server's `/outages` document. */
@@ -126,6 +148,9 @@ data class OutageList(
     val days: Int? = null,
     val alertMw: Double? = null,
     val outages: List<Outage> = emptyList(),
+    val transmissionUpdated: String? = null,
+    /** Null from servers older than the transmission outages. */
+    val transmission: List<TransmissionOutage>? = null,
 )
 
 /** The cache server's `/history` document: columnar series, `t` in epoch seconds of period starts. */

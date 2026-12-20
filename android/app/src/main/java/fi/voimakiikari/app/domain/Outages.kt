@@ -2,6 +2,7 @@ package fi.voimakiikari.app.domain
 
 import fi.voimakiikari.app.data.Outage
 import fi.voimakiikari.app.data.Snapshot
+import fi.voimakiikari.app.data.TransmissionOutage
 import java.time.Instant
 
 /** Unplanned outages at least this big raise an alert (the server's OutageJson.ALERT_MW). Same rules as the web's lib/outages.ts. */
@@ -77,3 +78,16 @@ fun Outage.isPartial(): Boolean {
     val installed = installedMw ?: return false
     return out < installed - 0.5
 }
+
+data class TransmissionGroups(val active: List<TransmissionOutage>, val upcoming: List<TransmissionOutage>)
+
+/** Active border outages (server order), then upcoming ones by start; ended ones dropped. */
+fun groupTransmission(list: List<TransmissionOutage>, now: Instant): TransmissionGroups {
+    val live = list.filter { o -> parseInstant(o.end)?.let { it > now } ?: true }
+    val (active, upcoming) = live.partition { o -> parseInstant(o.start)?.let { it <= now } ?: true }
+    return TransmissionGroups(active, upcoming.sortedBy { parseInstant(it.start) ?: Instant.MAX })
+}
+
+/** Border outages in force now, by border code. */
+fun borderOutages(snapshot: Snapshot?): Map<String, List<TransmissionOutage>> =
+    snapshot?.outages?.transmission.orEmpty().filter { it.border != null }.groupBy { it.border!! }

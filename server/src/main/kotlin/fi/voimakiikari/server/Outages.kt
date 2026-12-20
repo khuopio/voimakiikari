@@ -132,7 +132,7 @@ object OutageParser {
         }
     }
 
-    private fun seriesTime(series: Element, which: String): Instant? {
+    internal fun seriesTime(series: Element, which: String): Instant? {
         val date = series.childText("${which}_DateAndOrTime.date") ?: return null
         val time = series.childText("${which}_DateAndOrTime.time") ?: "00:00:00Z"
         return runCatching { Instant.parse(normalise("${date}T$time")) }.getOrNull()
@@ -142,7 +142,7 @@ object OutageParser {
      * Available capacity as steps: each Point holds from its position until the next Point
      * (curve A03) or for one resolution step (A01), never past the period end.
      */
-    private fun periods(series: Element): List<AvailablePeriod> {
+    internal fun periods(series: Element): List<AvailablePeriod> {
         val out = mutableListOf<AvailablePeriod>()
         val stepwise = series.childText("curveType") != "A01"
         for (period in series.childElements("Available_Period")) {
@@ -237,6 +237,9 @@ class OutagePoller(
     private val interval: Duration = Duration.ofMinutes(15),
     private val ahead: Duration = Duration.ofDays(30),
     val note: () -> String? = { null },
+    /** Transmission outages on Finland's borders (A78); null to skip them. */
+    private val fetchTransmission: (suspend (Instant, Instant) -> List<TransmissionOutage>)? = null,
+    val transmissionNote: () -> String? = { null },
 ) {
     private val log = LoggerFactory.getLogger(OutagePoller::class.java)
 
@@ -245,6 +248,12 @@ class OutagePoller(
     @Volatile var lastSuccess: Instant? = null
         private set
     @Volatile var lastError: String? = null
+        private set
+    @Volatile var transmission: List<TransmissionOutage> = emptyList()
+        private set
+    @Volatile var transmissionLastSuccess: Instant? = null
+        private set
+    @Volatile var transmissionLastError: String? = null
         private set
 
     suspend fun run() {
@@ -267,7 +276,24 @@ class OutagePoller(
             lastError = e.message ?: e::class.simpleName
             log.warn("ENTSO-E outage fetch failed: {}", e.message)
         }
+        val tf = fetchTransmission ?: return
+        try {
+            transmission = TransmissionParser.latest(tf(now.minus(Duration.ofDays(1)), now.plus(ahead)))
+                .filter { FinnishBorders.border(it.fromArea, it.toArea) != null }
+                .sortedBy { it.start }
+            transmissionLastSuccess = clock.instant()
+            transmissionLastError = null
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            transmissionLastError = e.message ?: e::class.simpleName
+            log.warn("ENTSO-E transmission outage fetch failed: {}", e.message)
+        }
     }
+
+    /** Transmission outages that have not ended, starting before now + [within]. */
+    fun currentTransmission(now: Instant, within: Duration = ahead): List<TransmissionOutage> =
+        transmission.filter { it.end > now && it.start < now.plus(within) }
 
     /** Outages that have not ended, starting before now + [within]. */
     fun current(now: Instant, within: Duration = ahead): List<Outage> =
@@ -322,6 +348,11 @@ object OutageJson {
             putJsonArray("active") {
                 active.sortedByDescending { it.unavailableAt(now) ?: 0.0 }.forEach { add(outage(it, now)) }
             }
+            // Border transmission outages in force now; absent when not fetched.
+            if (poller.transmissionLastSuccess != null) putJsonArray("transmission") {
+                TransmissionJson.sorted(poller.currentTransmission(now, Duration.ZERO).filter { it.activeAt(now) }, now)
+                    .forEach { add(TransmissionJson.outage(it, now)) }
+            }
         }
     }
 
@@ -336,6 +367,10 @@ object OutageJson {
             put("alertMw", ALERT_MW)
             put("source", "ENTSO-E Transparency Platform (REMIT unavailability of production and generation units)")
             putJsonArray("outages") { items.forEach { add(outage(it, now)) } }
+            put("transmissionUpdated", poller.transmissionLastSuccess?.toString())
+            putJsonArray("transmission") {
+                TransmissionJson.sorted(poller.currentTransmission(now, Duration.ofDays(days)), now).forEach { add(TransmissionJson.outage(it, now)) }
+            }
         }
     }
 }

@@ -11,6 +11,8 @@
   import HistoryChart from '../components/HistoryChart.svelte';
   import DataHeader from '../components/DataHeader.svelte';
   import RangeChips from '../components/RangeChips.svelte';
+  import TransmissionCard from '../components/TransmissionCard.svelte';
+  import { borderOutages } from '../lib/outages';
 
   const HISTORY_MS = 3 * 60_000;
 
@@ -40,6 +42,7 @@
   const cards = $derived(states.filter((s) => !quiet.has(s.border.code)));
   const net = $derived(netPosition(states, live.snapshot?.consumptionMw));
   const anyStale = $derived(states.some((s) => s.stale));
+  const outagesByBorder = $derived(borderOutages(live.snapshot));
 </script>
 
 <DataHeader title={t('transfersTitle')} />
@@ -63,7 +66,7 @@
       </div>
     {/if}
     {#each cards as state (state.border.code)}
-      <BorderCard {state} now={live.now} />
+      <BorderCard {state} now={live.now} outages={outagesByBorder.get(state.border.code) ?? []} />
     {/each}
     {#if quiet.size > 0}
       <div class="card quiet muted small">
@@ -84,6 +87,8 @@
   <HistoryChart {history} />
   <p class="muted small">{t('historyHint')}</p>
 </section>
+
+<TransmissionCard />
 
 <style>
   .head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }

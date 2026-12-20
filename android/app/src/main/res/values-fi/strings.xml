@@ -93,6 +93,15 @@
     <string name="outage_alert">Häiriö: %1$s, %2$s MW poissa klo %3$s alkaen</string>
     <string name="outage_alerts">Häiriöitä tuotannossa: %1$s MW poissa käytöstä</string>
     <string name="outage_alert_more">Tiedot Tuotanto-näkymässä</string>
+    <string name="transmission_title">Rajayhteyksien keskeytykset ja rajoitukset</string>
+    <string name="transmission_none">Ei ilmoitettuja keskeytyksiä rajayhteyksillä.</string>
+    <string name="transmission_export">Suomi → %1$s</string>
+    <string name="transmission_import">%1$s → Suomi</string>
+    <string name="transmission_available">%1$s MW käytettävissä</string>
+    <string name="transmission_available_up_to">vähimmillään %1$s MW käytettävissä</string>
+    <string name="transmission_note">Kantaverkkoyhtiöiden keskeytysilmoitukset (REMIT) rajayhteyksille ENTSO-E:n avoimen datan palvelusta, tarkistetaan 15 minuutin välein. Luku on keskeytyksen aikana kyseiseen suuntaan jäljellä oleva siirtokapasiteetti.</string>
+    <string name="border_outage_export">Vienti rajoitettu %1$s MW:iin %2$s asti</string>
+    <string name="border_outage_import">Tuonti rajoitettu %1$s MW:iin %2$s asti</string>
     <string name="fuel_nuclear">Ydinvoima</string>
     <string name="fuel_hydro">Vesivoima</string>
     <string name="fuel_wind">Tuulivoima</string>

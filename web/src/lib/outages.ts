@@ -1,4 +1,4 @@
-import type { Outage, Snapshot } from './model';
+import type { Outage, Snapshot, TransmissionOutage } from './model';
 import { reactors, type Reactor } from './production';
 
 /** Unplanned outages at least this big raise an alert (the server's OutageJson.ALERT_MW). */
@@ -89,4 +89,30 @@ export function groupOutages(list: Outage[], now: Date): OutageGroups {
 export function outageName(o: Outage): string {
   const unit = o.unit ?? '?';
   return o.plant && !unit.toLowerCase().includes(o.plant.toLowerCase()) ? `${unit} (${o.plant})` : unit;
+}
+
+export interface TransmissionGroups {
+  active: TransmissionOutage[];
+  upcoming: TransmissionOutage[];
+}
+
+/** Active border outages, then upcoming ones by start; ended ones dropped. Border order as given. */
+export function groupTransmission(list: TransmissionOutage[], now: Date): TransmissionGroups {
+  const nowMs = now.getTime();
+  const startMs = (o: TransmissionOutage) => (o.start ? Date.parse(o.start) : Number.NaN);
+  const live = list.filter((o) => !(o.end && Date.parse(o.end) <= nowMs));
+  return {
+    active: live.filter((o) => startMs(o) <= nowMs),
+    upcoming: live.filter((o) => startMs(o) > nowMs).sort((a, b) => startMs(a) - startMs(b)),
+  };
+}
+
+/** Border outages in force now, by border code. */
+export function borderOutages(snapshot: Snapshot | null | undefined): Map<string, TransmissionOutage[]> {
+  const out = new Map<string, TransmissionOutage[]>();
+  for (const o of snapshot?.outages?.transmission ?? []) {
+    if (!o.border) continue;
+    out.set(o.border, [...(out.get(o.border) ?? []), o]);
+  }
+  return out;
 }

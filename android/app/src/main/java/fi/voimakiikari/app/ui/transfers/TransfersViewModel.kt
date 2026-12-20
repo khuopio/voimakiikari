@@ -45,6 +45,10 @@ data class TransfersUiState(
     val range: HistoryRange = HistoryRange.H24,
     val chart: List<ChartSeries> = emptyList(),
     val isolated: String? = null,
+    /** Border outages in force now, by border code. */
+    val borderOutages: Map<String, List<fi.voimakiikari.app.data.TransmissionOutage>> = emptyMap(),
+    /** Border outages from `/outages`; null until loaded or from older servers. */
+    val transmission: fi.voimakiikari.app.domain.TransmissionGroups? = null,
 ) {
     val activeBorders: List<BorderState> get() = borders.filter { it.border.code !in quietCodes }
     val quietBorders: List<BorderState> get() = borders.filter { it.border.code in quietCodes }
@@ -53,6 +57,7 @@ data class TransfersUiState(
 private data class Controls(
     val range: HistoryRange,
     val isolated: String?,
+    val outages: fi.voimakiikari.app.data.OutageList?,
     val refreshing: Boolean,
     val offline: Boolean,
 )
@@ -84,8 +89,19 @@ class TransfersViewModel(
         }
     }
 
-    private val controls: Flow<Controls> = combine(range, isolated, poller.refreshing, poller.offline) { r, i, busy, off ->
-        Controls(r, i, busy, off)
+    /** `/outages` (shared with Production), refreshed every 5 minutes while shown. */
+    private val outageList: Flow<Cached<fi.voimakiikari.app.data.OutageList>?> = channelFlow {
+        launch {
+            while (true) {
+                repository.refreshOutages()
+                kotlinx.coroutines.delay(5 * 60_000L)
+            }
+        }
+        repository.outages.collect { send(it) }
+    }
+
+    private val controls: Flow<Controls> = combine(range, isolated, outageList, poller.refreshing, poller.offline) { r, i, o, busy, off ->
+        Controls(r, i, o?.value, busy, off)
     }
 
     val uiState: StateFlow<TransfersUiState> = combine(
@@ -109,6 +125,8 @@ class TransfersViewModel(
             range = c.range,
             chart = chartSeries(if (c.range == HistoryRange.H24) h24?.value else chart?.value),
             isolated = c.isolated,
+            borderOutages = fi.voimakiikari.app.domain.borderOutages(snapshot?.value),
+            transmission = c.outages?.transmission?.let { fi.voimakiikari.app.domain.groupTransmission(it, now) },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TransfersUiState(now = clock.instant()))
 

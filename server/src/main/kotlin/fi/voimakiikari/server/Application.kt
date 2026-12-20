@@ -263,6 +263,10 @@ internal suspend fun ServerState.healthJson(): JsonObject {
             put("note", outages?.note?.invoke())
             put("known", outages?.outages?.size)
             put("activeNow", outages?.outages?.count { it.activeAt(now) })
+            put("transmissionLastSuccess", outages?.transmissionLastSuccess?.toString())
+            put("transmissionLastError", outages?.transmissionLastError)
+            put("transmissionNote", outages?.transmissionNote?.invoke())
+            put("transmissionKnown", outages?.transmission?.size)
         }
         // Kept at the top level for anything that already reads it.
         put("fingridCallsLast24h", limiter?.callsInLast24h())

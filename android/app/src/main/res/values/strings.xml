@@ -96,6 +96,15 @@
     <string name="outage_alert">Unplanned outage: %1$s, %2$s MW out since %3$s</string>
     <string name="outage_alerts">Unplanned outages: %1$s MW out of service</string>
     <string name="outage_alert_more">Details in Production</string>
+    <string name="transmission_title">Interconnector outages</string>
+    <string name="transmission_none">No reported outages on the cross-border links.</string>
+    <string name="transmission_export">Finland → %1$s</string>
+    <string name="transmission_import">%1$s → Finland</string>
+    <string name="transmission_available">%1$s MW available</string>
+    <string name="transmission_available_up_to">down to %1$s MW available</string>
+    <string name="transmission_note">Outage messages (REMIT) from the TSOs for the cross-border links, from the ENTSO-E Transparency Platform, checked every 15 minutes. The figure is the capacity left in that direction during the outage.</string>
+    <string name="border_outage_export">Export limited to %1$s MW until %2$s</string>
+    <string name="border_outage_import">Import limited to %1$s MW until %2$s</string>
     <string name="fuel_nuclear">Nuclear</string>
     <string name="fuel_hydro">Hydro</string>
     <string name="fuel_wind">Wind</string>

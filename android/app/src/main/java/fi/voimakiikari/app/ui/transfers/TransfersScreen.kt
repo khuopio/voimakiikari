@@ -109,10 +109,11 @@ fun TransfersContent(
         }
         item { HistoryCard(state, onRange, onLegend) }
         state.net?.let { net -> item { NetPositionCard(net) } }
-        items(state.activeBorders, key = { it.border.code }) { BorderCard(it) }
+        items(state.activeBorders, key = { it.border.code }) { BorderCard(it, state.borderOutages[it.border.code].orEmpty(), state.now) }
         if (state.quietBorders.isNotEmpty()) {
             item { QuietRow(state.quietBorders) }
         }
+        state.transmission?.let { groups -> item { TransmissionCard(groups, state.now) } }
         item { SourceFooter() }
     }
 }
@@ -210,7 +211,7 @@ private fun NetPositionCard(net: NetPosition) {
 }
 
 @Composable
-private fun BorderCard(state: BorderState) {
+private fun BorderCard(state: BorderState, outages: List<fi.voimakiikari.app.data.TransmissionOutage> = emptyList(), now: java.time.Instant = java.time.Instant.now()) {
     val name = state.border.localName()
     val color = valueColor(state.stale)
     Card(Modifier.fillMaxWidth()) {
@@ -263,6 +264,17 @@ private fun BorderCard(state: BorderState) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),
                 )
+            }
+            for (o in outages) {
+                borderOutageText(o, now)?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        color = if (o.planned == false) fi.voimakiikari.app.ui.production.OutageRed else MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
         }
     }

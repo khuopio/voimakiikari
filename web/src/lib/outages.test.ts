@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Outage, Snapshot } from './model';
-import { alertLevel, groupOutages, outageAlerts, outageLevel, outageName, reactorOf, reactorOutages } from './outages';
+import { alertLevel, borderOutages, groupTransmission, groupOutages, outageAlerts, outageLevel, outageName, reactorOf, reactorOutages } from './outages';
 
 const o = (p: Partial<Outage>): Outage => ({ id: p.id ?? Math.random().toString(), ...p });
 
@@ -55,5 +55,22 @@ describe('outages', () => {
   it('names unit with plant when it adds something', () => {
     expect(outageName(o({ unit: 'G1', plant: 'Imatra' }))).toBe('G1 (Imatra)');
     expect(outageName(o({ unit: 'Olkiluoto 3', plant: 'Olkiluoto' }))).toBe('Olkiluoto 3');
+  });
+
+  it('groups border outages', () => {
+    const now = new Date('2026-12-19T12:00:00Z');
+    const g = groupTransmission(
+      [
+        { id: 'later', border: 'EE', start: '2026-12-21T00:00:00Z', end: '2026-12-22T00:00:00Z' },
+        { id: 'now', border: 'SE1', start: '2026-12-19T00:00:00Z', end: '2026-12-20T00:00:00Z' },
+        { id: 'over', border: 'SE3', start: '2026-12-18T00:00:00Z', end: '2026-12-19T00:00:00Z' },
+      ],
+      now,
+    );
+    expect(g.active.map((x) => x.id)).toEqual(['now']);
+    expect(g.upcoming.map((x) => x.id)).toEqual(['later']);
+    const by = borderOutages({ outages: { transmission: [{ id: 'a', border: 'SE1' }, { id: 'b', border: 'SE1' }, { id: 'c', border: null }] } });
+    expect(by.get('SE1')?.map((x) => x.id)).toEqual(['a', 'b']);
+    expect(by.size).toBe(1);
   });
 });
