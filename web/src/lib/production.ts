@@ -1,5 +1,5 @@
 import type { History, Snapshot } from './model';
-import { productionTypes, type ProductionType } from './registry';
+import { FORECAST_KEYS, productionTypes, type ProductionType } from './registry';
 import { between, lastChange, points, valueAt, type Points } from './series';
 import { isStale, parseTime } from './transfers';
 
@@ -165,4 +165,16 @@ export function forecastRange(history: History | null, key: string, nowS: number
   const p = between(points(history, key), nowS, nowS + hours * 3600);
   if (p.v.length === 0) return null;
   return { min: Math.min(...p.v), max: Math.max(...p.v) };
+}
+
+/**
+ * How far wind output is above (+) or below (−) Fingrid's forecast, in MW. The measurement is
+ * compared with the forecast for the 15-minute period it was taken in; null when either is
+ * missing or the measurement is stale.
+ */
+export function windVsForecast(snapshot: Snapshot | null, history: History | null, now: Date): number | null {
+  const wind = productionSummary(snapshot, null, now).rows.find((r) => r.type.key === 'wind');
+  if (!wind || wind.mw == null || !wind.time || wind.stale) return null;
+  const forecast = valueAt(points(history, FORECAST_KEYS.wind), wind.time.getTime() / 1000, 15 * 60);
+  return forecast == null ? null : wind.mw - forecast;
 }

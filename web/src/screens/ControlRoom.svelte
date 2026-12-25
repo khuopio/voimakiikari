@@ -7,7 +7,7 @@
   import type { History } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
   import { borders, flowKey, CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, REGULATION_KEYS, SERIES, productionTypes } from '../lib/registry';
-  import { productionSummary, reactorRows, reactors } from '../lib/production';
+  import { productionSummary, reactorRows, reactors, windVsForecast } from '../lib/production';
   import { outageAlerts, outageLevel, outageName, reactorOutages } from '../lib/outages';
   import { between, points } from '../lib/series';
   import { statusSummary } from '../lib/status';
@@ -176,6 +176,7 @@
   const kinetic = $derived(reading(live.snapshot, SERIES.kinetic, now));
   const co2 = $derived(reading(live.snapshot, SERIES.co2Consumed, now));
   const wind = $derived(live.snapshot?.production?.wind?.mw ?? null);
+  const windDiff = $derived(windVsForecast(live.snapshot, history, now));
   const inertia = $derived(inertiaLevel(kinetic.value));
   const freqOutside = $derived(freq.value != null && (freq.value < NORMAL_FREQUENCY[0] || freq.value > NORMAL_FREQUENCY[1]));
   const dataTime = $derived(parseTime(live.snapshot?.time));
@@ -501,6 +502,9 @@
             {/if}
             <span class="hl">{t('mw', formatMw(wind, lang))}</span>
           {/if}
+        {/snippet}
+        {#snippet legendNote()}
+          {#if windDiff != null}{t('controlVsForecast', formatChange(windDiff, lang))}{/if}
         {/snippet}
         {#snippet children(_w, h)}
           <TimeChart lines={windLines} from={day} to={ahead} nowLine={nowS} yMin={0} legend={false} height={h} fontPx={axisPx} />

@@ -9,12 +9,15 @@
     title,
     legend = [],
     headline,
+    legendNote,
     bodyHeight,
     children,
   }: {
     title: string;
     legend?: { label: string; color: string; dashed?: boolean }[];
     headline?: Snippet;
+    /** A figure at the right end of the legend row. */
+    legendNote?: Snippet;
     /** A fixed body height (CSS length) instead of sharing the column's height. */
     bodyHeight?: string;
     children: Snippet<[number, number]>;
@@ -34,6 +37,7 @@
       {#each legend as l (l.label)}
         <span><i class:dashed={l.dashed} style:--c={l.color}></i>{l.label}</span>
       {/each}
+      {#if legendNote}<div class="legend-note">{@render legendNote()}</div>{/if}
     </div>
   {/if}
   <div class="body" bind:clientWidth={width} bind:clientHeight={height}>
@@ -62,6 +66,7 @@
   .legend { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; font-size: 0.75rem; color: var(--muted); margin-top: 0.15rem; }
   .legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
   .legend i { width: 0.9rem; height: 0; border-top: 0.18rem solid var(--c); display: inline-block; }
+  .legend-note { margin-left: auto; font-size: 0.95rem; font-weight: 600; line-height: 1.1; color: var(--on-surface); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .legend i.dashed { border-top-style: dashed; }
   .body { position: relative; flex: 1 1 0; min-height: 0; margin-top: 0.3rem; }
   .inner { position: absolute; inset: 0; }
