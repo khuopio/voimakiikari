@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forecastRange, helsinkiMidnight, productionSummary, reactorRows, stack } from './production';
+import { forecastRange, helsinkiMidnight, productionSummary, reactorRows, stack, windVsForecast } from './production';
 import { netImportSeries, statusSummary } from './status';
 import type { History, Snapshot } from './model';
 
@@ -120,5 +120,25 @@ describe('forecastRange', () => {
     const h = { series: { 'fc.wind': { t: [now - 3600, now, now + 3600, now + 30 * 3600], v: [9000, 1000, 3000, 9999] } } } as History;
     expect(forecastRange(h, 'fc.wind', now, 24)).toEqual({ min: 1000, max: 3000 });
     expect(forecastRange(h, 'fc.wind', now + 31 * 3600, 24)).toBeNull();
+  });
+});
+
+describe('windVsForecast', () => {
+  // The snapshot's wind value: 3000 MW.
+  const windT = Date.parse(snapshot.production!.wind!.t!) / 1000;
+  const period = windT - (windT % 900);
+  const fc = (t: number[], v: number[]) => ({ series: { 'fc.wind': { t, v } } }) as History;
+
+  it('compares with the forecast for the period of the measurement', () => {
+    const h = fc([period - 900, period, period + 900], [1000, 3400, 5000]);
+    expect(windVsForecast(snapshot, h, now)).toBe(-400);
+    expect(windVsForecast(snapshot, fc([period], [2900]), now)).toBe(100);
+  });
+
+  it('is null without a forecast for that period or with stale wind data', () => {
+    expect(windVsForecast(snapshot, null, now)).toBeNull();
+    expect(windVsForecast(snapshot, fc([period - 3600, period + 900], [1000, 5000]), now)).toBeNull();
+    const later = new Date(now.getTime() + 6 * 3600_000);
+    expect(windVsForecast(snapshot, fc([period], [2900]), later)).toBeNull();
   });
 });
