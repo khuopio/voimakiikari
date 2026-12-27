@@ -11,7 +11,7 @@
   import { outageAlerts, outageLevel, outageName, reactorOutages } from '../lib/outages';
   import { between, points } from '../lib/series';
   import { statusSummary } from '../lib/status';
-  import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading, regulation } from '../lib/system';
+  import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, frequencyLevel, inertiaLevel, reading, regulation } from '../lib/system';
   import { borderStates, netPosition, parseTime } from '../lib/transfers';
   import { MAP_H, MAP_W } from '../lib/map';
   import { WALL_MIN_WIDTH, fitBox, loadWallTheme, saveWallTheme, wallFontPx, type WallTheme } from '../lib/control';
@@ -177,8 +177,16 @@
   const co2 = $derived(reading(live.snapshot, SERIES.co2Consumed, now));
   const wind = $derived(live.snapshot?.production?.wind?.mw ?? null);
   const windDiff = $derived(windVsForecast(live.snapshot, history, now));
-  const inertia = $derived(inertiaLevel(kinetic.value));
-  const freqOutside = $derived(freq.value != null && (freq.value < NORMAL_FREQUENCY[0] || freq.value > NORMAL_FREQUENCY[1]));
+  // As with frequency, only a fresh value alerts.
+  const inertiaAlert = $derived.by(() => {
+    const level = kinetic.stale ? null : inertiaLevel(kinetic.value);
+    return level === 'veryLow' ? 'red' : level === 'low' ? 'yellow' : null;
+  });
+  // Only a fresh value alerts; an old one is greyed out instead.
+  const freqAlert = $derived.by(() => {
+    const level = freq.stale ? null : frequencyLevel(freq.value);
+    return level === 'low' || level === 'high' ? level : null;
+  });
   const dataTime = $derived(parseTime(live.snapshot?.time));
 
   const gridStates: Record<string, { label: Key; color: string }> = {
@@ -300,6 +308,18 @@
     <div class="state" style:background={status.gridStateStale ? '#757575' : grid.color}>
       {t('gridStateLabel', t(grid.label))}
     </div>
+
+    {#if freqAlert}
+      <div class="state wall-alert red" role="alert">
+        {t(freqAlert === 'low' ? 'controlFrequencyLow' : 'controlFrequencyHigh', formatNumber(freq.value ?? 0, lang, 3))}
+      </div>
+    {/if}
+
+    {#if inertiaAlert}
+      <div class="state wall-alert {inertiaAlert}" role="alert">
+        {t(inertiaAlert === 'red' ? 'controlInertiaVeryLow' : 'controlInertiaLow', formatNumber(kinetic.value ?? 0, lang, 0))}
+      </div>
+    {/if}
 
     <div class="credits">
       <Credits link={false} />
@@ -546,15 +566,15 @@
 
     <!-- Column 4: frequency, inertia, prices -->
     <div class="col">
-      <WallTile title={t('controlFrequency')}>
+      <WallTile title={t('controlFrequency')} alert={freqAlert ? 'red' : null}>
         {#snippet headline()}
-          <span class="hl" class:stale={freq.stale} class:alert={freqOutside && !freq.stale}>
+          <span class="hl" class:stale={freq.stale}>
             {freq.value == null ? '–' : `${formatNumber(freq.value, lang, 3)} Hz`}
           </span>
         {/snippet}
         {#snippet children(_w, h)}
           <TimeChart
-            lines={[line(SERIES.frequency.key, t('frequency'), COLORS.frequency, sixHours)]}
+            lines={[line(SERIES.frequency.key, t('frequency'), freqAlert ? '#FFFFFF' : COLORS.frequency, sixHours)]}
             from={sixHours}
             to={nowS}
             unit="Hz"
@@ -567,20 +587,18 @@
           />
         {/snippet}
       </WallTile>
-      <WallTile title={t('controlInertia')}>
+      <WallTile title={t('controlInertia')} alert={inertiaAlert}>
         {#snippet headline()}
-          {#if inertia === 'veryLow' || inertia === 'low'}
-            <span class="hl-label" class:alert={inertia === 'veryLow'} class:warn={inertia === 'low'}>
-              {inertia === 'veryLow' ? t('inertiaVeryLow') : t('inertiaLow')}
-            </span>
+          {#if inertiaAlert}
+            <span class="hl-label">{inertiaAlert === 'red' ? t('inertiaVeryLow') : t('inertiaLow')}</span>
           {/if}
-          <span class="hl" class:stale={kinetic.stale} class:alert={inertia === 'veryLow' && !kinetic.stale} class:warn={inertia === 'low' && !kinetic.stale}>
+          <span class="hl" class:stale={kinetic.stale}>
             {kinetic.value == null ? '–' : `${formatNumber(kinetic.value, lang, 0)} GWs`}
           </span>
         {/snippet}
         {#snippet children(_w, h)}
           <TimeChart
-            lines={[line(SERIES.kinetic.key, t('kineticEnergy'), COLORS.kinetic, day)]}
+            lines={[line(SERIES.kinetic.key, t('kineticEnergy'), inertiaAlert === 'red' ? '#FFFFFF' : inertiaAlert === 'yellow' ? '#1A1C1E' : COLORS.kinetic, day)]}
             from={day}
             to={nowS}
             unit="GWs"
@@ -656,6 +674,14 @@
     border-radius: 999px;
     white-space: nowrap;
   }
+  .wall-alert.red { background: #c62828; }
+  .wall-alert.yellow { background: #fbc02d; color: #1a1c1e; }
+  /* The bar has no room for an alert, the sources and a fault note or second alert; the sources give way. */
+  .topbar:has(:global(.wall-alert)):has(:global(.pill)) .credits,
+  .topbar:has(:global(.wall-alert + .wall-alert)) .credits { display: none; }
+  /* Two alerts and a fault note: smaller alerts, and the name gives way too. */
+  .topbar:has(:global(.wall-alert + .wall-alert)):has(:global(.pill)) .brand > div { display: none; }
+  .topbar:has(:global(.wall-alert + .wall-alert)):has(:global(.pill)) .state { font-size: 1rem; padding-inline: 0.9rem; }
   .credits { font-size: 0.7rem; line-height: 1.3; color: var(--muted); max-width: 42rem; }
   .notes { flex: 1; display: flex; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
   .pill { padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.85rem; background: color-mix(in srgb, var(--muted) 18%, transparent); }
@@ -760,8 +786,6 @@
   .hl-label { font-size: 0.8rem; margin-right: 0.5rem; font-weight: 600; }
   .hl.now { color: #e08e00; }
   .stale { color: var(--faint) !important; }
-  .alert { color: var(--import); }
-  .warn { color: var(--warn); }
 
   .days { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; height: 100%; }
   .days.both { grid-template-columns: repeat(2, minmax(0, 1fr)); }
