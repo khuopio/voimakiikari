@@ -17,6 +17,7 @@
   --map-leader: rgba(84, 110, 122, 0.6);
   --map-label: rgba(0, 0, 0, 0.33);
   --inactive: #9aa4ad;
+  --chart-band: rgba(46, 125, 50, 0.12);
   --radius: 12px;
   color-scheme: light dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

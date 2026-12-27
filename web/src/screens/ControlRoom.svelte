@@ -11,7 +11,7 @@
   import { outageAlerts, outageLevel, outageName, reactorOutages } from '../lib/outages';
   import { between, points } from '../lib/series';
   import { statusSummary } from '../lib/status';
-  import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading, regulation } from '../lib/system';
+  import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, frequencyLevel, inertiaLevel, reading, regulation } from '../lib/system';
   import { borderStates, netPosition, parseTime } from '../lib/transfers';
   import { MAP_H, MAP_W } from '../lib/map';
   import { WALL_MIN_WIDTH, fitBox, loadWallTheme, saveWallTheme, wallFontPx, type WallTheme } from '../lib/control';
@@ -178,7 +178,11 @@
   const wind = $derived(live.snapshot?.production?.wind?.mw ?? null);
   const windDiff = $derived(windVsForecast(live.snapshot, history, now));
   const inertia = $derived(inertiaLevel(kinetic.value));
-  const freqOutside = $derived(freq.value != null && (freq.value < NORMAL_FREQUENCY[0] || freq.value > NORMAL_FREQUENCY[1]));
+  // Only a fresh value alerts; an old one is greyed out instead.
+  const freqAlert = $derived.by(() => {
+    const level = freq.stale ? null : frequencyLevel(freq.value);
+    return level === 'low' || level === 'high' ? level : null;
+  });
   const dataTime = $derived(parseTime(live.snapshot?.time));
 
   const gridStates: Record<string, { label: Key; color: string }> = {
@@ -300,6 +304,12 @@
     <div class="state" style:background={status.gridStateStale ? '#757575' : grid.color}>
       {t('gridStateLabel', t(grid.label))}
     </div>
+
+    {#if freqAlert}
+      <div class="state freq-alert" role="alert">
+        {t(freqAlert === 'low' ? 'controlFrequencyLow' : 'controlFrequencyHigh', formatNumber(freq.value ?? 0, lang, 3))}
+      </div>
+    {/if}
 
     <div class="credits">
       <Credits link={false} />
@@ -546,15 +556,15 @@
 
     <!-- Column 4: frequency, inertia, prices -->
     <div class="col">
-      <WallTile title={t('controlFrequency')}>
+      <WallTile title={t('controlFrequency')} alert={freqAlert != null}>
         {#snippet headline()}
-          <span class="hl" class:stale={freq.stale} class:alert={freqOutside && !freq.stale}>
+          <span class="hl" class:stale={freq.stale}>
             {freq.value == null ? '–' : `${formatNumber(freq.value, lang, 3)} Hz`}
           </span>
         {/snippet}
         {#snippet children(_w, h)}
           <TimeChart
-            lines={[line(SERIES.frequency.key, t('frequency'), COLORS.frequency, sixHours)]}
+            lines={[line(SERIES.frequency.key, t('frequency'), freqAlert ? '#FFFFFF' : COLORS.frequency, sixHours)]}
             from={sixHours}
             to={nowS}
             unit="Hz"
@@ -656,6 +666,9 @@
     border-radius: 999px;
     white-space: nowrap;
   }
+  .freq-alert { background: #c62828; }
+  /* The bar has no room for the alert, a fault note and the sources at once; the sources give way. */
+  .topbar:has(:global(.freq-alert)):has(:global(.pill)) .credits { display: none; }
   .credits { font-size: 0.7rem; line-height: 1.3; color: var(--muted); max-width: 42rem; }
   .notes { flex: 1; display: flex; gap: 0.5rem; flex-wrap: wrap; min-width: 0; }
   .pill { padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.85rem; background: color-mix(in srgb, var(--muted) 18%, transparent); }

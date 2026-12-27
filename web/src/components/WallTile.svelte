@@ -11,6 +11,7 @@
     headline,
     legendNote,
     bodyHeight,
+    alert = false,
     children,
   }: {
     title: string;
@@ -20,6 +21,8 @@
     legendNote?: Snippet;
     /** A fixed body height (CSS length) instead of sharing the column's height. */
     bodyHeight?: string;
+    /** A solid red background with white text, for a value that needs attention now. */
+    alert?: boolean;
     children: Snippet<[number, number]>;
   } = $props();
 
@@ -27,7 +30,7 @@
   let height = $state(0);
 </script>
 
-<section class="tile" class:fixed={bodyHeight} style:--body-h={bodyHeight}>
+<section class="tile" class:fixed={bodyHeight} class:alert style:--body-h={bodyHeight}>
   <div class="head">
     <h3>{title}</h3>
     {#if headline}<div class="headline">{@render headline()}</div>{/if}
@@ -59,6 +62,15 @@
     border-radius: 0.6rem;
     padding: 0.6rem 0.8rem 0.4rem;
     overflow: hidden;
+  }
+  /* Redefines the theme colours, so the chart inside follows too. */
+  .tile.alert {
+    --surface: #c62828;
+    --on-surface: #ffffff;
+    --muted: #ffe3e3;
+    --outline: #ff8a80;
+    --chart-band: rgba(255, 255, 255, 0.16);
+    color: var(--on-surface);
   }
   .head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.8rem; }
   h3 { font-size: 0.95rem; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

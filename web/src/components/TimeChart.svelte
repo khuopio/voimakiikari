@@ -131,7 +131,8 @@
   /** Tooltip values on the same axis as [data]. */
   const shownCols = $derived(merged?.shown ?? []);
 
-  const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || '#888';
+  // Read at the chart, so a parent (such as an alerting tile) can redefine the colours.
+  const cssVar = (name: string) => getComputedStyle(el).getPropertyValue(name).trim() || '#888';
 
   function timeLabels(vals: number[], lang: string, spanSeconds: number): string[] {
     const locale = lang === 'fi' ? 'fi-FI' : 'en-GB';
@@ -235,7 +236,7 @@
             const top = u.valToPos(band[1], 'y', true);
             const bottom = u.valToPos(band[0], 'y', true);
             u.ctx.save();
-            u.ctx.fillStyle = 'rgba(46,125,50,0.12)';
+            u.ctx.fillStyle = cssVar('--chart-band');
             u.ctx.fillRect(u.bbox.left, top, u.bbox.width, bottom - top);
             u.ctx.restore();
           },

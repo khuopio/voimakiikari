@@ -45,6 +45,14 @@ export function inertiaLevel(gws: number | null): InertiaLevel | null {
 /** The normal Nordic frequency band. */
 export const NORMAL_FREQUENCY: [number, number] = [49.9, 50.1];
 
+/** Which side of the normal band a frequency is on; the band's edges are normal. */
+export function frequencyLevel(hz: number | null): 'low' | 'normal' | 'high' | null {
+  if (hz == null) return null;
+  if (hz < NORMAL_FREQUENCY[0]) return 'low';
+  if (hz > NORMAL_FREQUENCY[1]) return 'high';
+  return 'normal';
+}
+
 /**
  * Activated regulation per quarter hour as positive MW: scheduled plus direct activation in
  * the same quarter hour, as in the app's domain/Regulation.kt.
