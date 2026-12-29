@@ -80,7 +80,7 @@
       {t('finland').toUpperCase()}
     </text>
     {#each shown as s (s.border.code)}
-      {@const g = link(s, linkGeography[s.border.code])}
+      {const g = $derived(link(s, linkGeography[s.border.code]))}
       <line x1={g.label.x} y1={g.label.y} x2={g.mid.x} y2={g.mid.y} stroke="var(--map-leader)" stroke-width="2" />
       <line
         x1={g.tail.x} y1={g.tail.y} x2={g.shaftEnd.x} y2={g.shaftEnd.y}
@@ -98,10 +98,9 @@
     {/each}
   </svg>
   {#each shown as s (s.border.code)}
-    {@const pos = chipPos(s.border.code)}
+    {const pos = $derived(chipPos(s.border.code))}
     <div
-      class="chip"
-      class:stale={s.stale}
+      class={['chip', { stale: s.stale }]}
       style:left="{pos.x}px"
       style:top="{pos.y}px"
       bind:clientWidth={null, (w) => (chipSizes[s.border.code] = { w: w ?? 0, h: chipSizes[s.border.code]?.h ?? 0 })}

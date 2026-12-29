@@ -84,7 +84,7 @@
       <button class="close" onclick={onclose} aria-label={t('close')}>✕</button>
     </div>
     <div class="value-line">
-      <span class="value" class:stale={row.stale}>{row.mw == null ? t('noData') : t('mw', formatMw(row.mw, lang))}</span>
+      <span class={['value', { stale: row.stale }]}>{row.mw == null ? t('noData') : t('mw', formatMw(row.mw, lang))}</span>
       {#if row.sharePct != null}
         <span class="muted">{t('percent', formatPercent(row.sharePct, lang))}</span>
       {/if}

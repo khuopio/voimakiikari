@@ -30,7 +30,7 @@
   let height = $state(0);
 </script>
 
-<section class="tile" class:fixed={bodyHeight} class:red={alert === 'red'} class:yellow={alert === 'yellow'} style:--body-h={bodyHeight}>
+<section class={['tile', { fixed: bodyHeight, red: alert === 'red', yellow: alert === 'yellow' }]} style:--body-h={bodyHeight}>
   <div class="head">
     <h3>{title}</h3>
     {#if headline}<div class="headline">{@render headline()}</div>{/if}
@@ -38,7 +38,7 @@
   {#if legend.length}
     <div class="legend">
       {#each legend as l (l.label)}
-        <span><i class:dashed={l.dashed} style:--c={l.color}></i>{l.label}</span>
+        <span><i class={{ dashed: l.dashed }} style:--c={l.color}></i>{l.label}</span>
       {/each}
       {#if legendNote}<div class="legend-note">{@render legendNote()}</div>{/if}
     </div>

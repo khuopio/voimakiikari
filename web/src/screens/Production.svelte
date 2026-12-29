@@ -123,7 +123,7 @@
         <div class="info">
           <div class="name"><span class="dot" style:background={r.type.color}></span>{localName(r.type)}</div>
           <div class="value-line">
-            <span class="value" class:stale={r.stale}>{r.mw == null ? t('noData') : t('mw', formatMw(r.mw, i18n.lang))}</span>
+            <span class={['value', { stale: r.stale }]}>{r.mw == null ? t('noData') : t('mw', formatMw(r.mw, i18n.lang))}</span>
             {#if r.sharePct != null}
               <span class="muted">{t('percent', formatPercent(r.sharePct, i18n.lang))}</span>
             {/if}
@@ -156,11 +156,11 @@
     <TimeChart lines={mixLines} {from} to={nowS} stacked legend={false} />
     <div class="mix-legend">
       {#each [...productionTypes].reverse() as p (p.key)}
-        {@const r = byKey.get(p.key)}
+        {const r = $derived(byKey.get(p.key))}
         <div class="mix-row">
           <span class="dot" style:background={p.color}></span>
           <span class="label">{localName(p)}</span>
-          <span class:stale={r?.stale}>{r?.mw == null ? '–' : t('mw', formatMw(r.mw, i18n.lang))}</span>
+          <span class={{ stale: r?.stale }}>{r?.mw == null ? '–' : t('mw', formatMw(r.mw, i18n.lang))}</span>
         </div>
       {/each}
     </div>
@@ -181,11 +181,11 @@
             <span class="dot" style:background={r.reactor.color}></span>
             <span class="label">{localName(r.reactor)}</span>
             <span class="muted small">{r.time ? t('asOf', formatTime(r.time, i18n.lang, live.now)) : ''}</span>
-            <span class="reactor-mw" class:stale={r.stale}>{r.mw == null ? '–' : t('mw', formatMw(r.mw, i18n.lang))}</span>
+            <span class={['reactor-mw', { stale: r.stale }]}>{r.mw == null ? '–' : t('mw', formatMw(r.mw, i18n.lang))}</span>
           </div>
           {#if outageText(r.reactor.code)}
-            {@const o = reactorOut.get(r.reactor.code)}
-            <div class="small reactor-outage" class:red={o?.planned === false}>{outageText(r.reactor.code)}</div>
+            {const o = $derived(reactorOut.get(r.reactor.code))}
+            <div class={['small reactor-outage', { red: o?.planned === false }]}>{outageText(r.reactor.code)}</div>
           {/if}
         </div>
       {/each}

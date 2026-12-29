@@ -295,7 +295,7 @@
   );
 </script>
 
-<div class="wall" class:fit class:idle>
+<div class={['wall', { fit, idle }]}>
   <header class="topbar">
     <div class="brand">
       <img src="./favicon.svg" alt="" />
@@ -367,7 +367,7 @@
         {#each kpis as k (k.label)}
           <div class="kpi">
             <div class="kpi-label">{k.label}</div>
-            <div class="kpi-value" class:stale={k.stale}>{k.value}<span class="unit">{k.unit}</span></div>
+            <div class={['kpi-value', { stale: k.stale }]}>{k.value}<span class="unit">{k.unit}</span></div>
             {#if k.sub != null}
               <div class="kpi-sub muted">{t('changePerPeriod', formatChange(k.sub, lang))}</div>
             {/if}
@@ -379,17 +379,17 @@
         <h3>{t('productionByType')}</h3>
         <div class="type-rows">
         {#each production.rows as r (r.type.key)}
-          <div class="type" class:none={r.mw == null || r.mw < 0.5}>
+          <div class={['type', { none: r.mw == null || r.mw < 0.5 }]}>
             <span class="swatch" style:background={r.type.color}></span>
             <span class="name">{localName(r.type)}</span>
-            <span class="mw" class:stale={r.stale}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
+            <span class={['mw', { stale: r.stale }]}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
             <span class="share muted">{r.sharePct == null ? '' : `${formatPercent(r.sharePct, lang)} %`}</span>
             <span class="bar"><i style:width="{((r.sharePct ?? 0) / maxShare) * 100}%" style:background={r.type.color}></i></span>
           </div>
         {/each}
         </div>
         {#if outageSummary && (outageSummary.count ?? 0) > 0}
-          <div class="outage-line" class:red={worstUnplanned != null && outageLevel(worstUnplanned) === 'red'}>
+          <div class={['outage-line', { red: worstUnplanned != null && outageLevel(worstUnplanned) === 'red' }]}>
             <div>{t('controlOutages')}: {formatMw(outageSummary.unavailableMw ?? 0, lang)} MW</div>
             {#if worstUnplanned}
               <div>{t('outageUnplanned')}: {worstUnplanned.unit ?? outageName(worstUnplanned)}, {formatMw(worstUnplanned.unavailableMw ?? 0, lang)} MW</div>
@@ -407,10 +407,10 @@
                   <span class="swatch" style:background={r.reactor.color}></span>
                   <span class="name">{localName(r.reactor)}</span>
                   {#if reactorOut.get(r.reactor.code)?.end}
-                    {@const o = reactorOut.get(r.reactor.code)}
-                    <span class="reactor-outage" class:red={o?.planned === false}>{t(o && o.unavailableMw != null && o.installedMw != null && o.unavailableMw < o.installedMw - 0.5 ? 'reactorLimit' : 'reactorOutage', formatTime(new Date(o?.end ?? ''), lang, now))}</span>
+                    {const o = $derived(reactorOut.get(r.reactor.code))}
+                    <span class={['reactor-outage', { red: o?.planned === false }]}>{t(o && o.unavailableMw != null && o.installedMw != null && o.unavailableMw < o.installedMw - 0.5 ? 'reactorLimit' : 'reactorOutage', formatTime(new Date(o?.end ?? ''), lang, now))}</span>
                   {/if}
-                  <span class="mw" class:stale={r.stale}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
+                  <span class={['mw', { stale: r.stale }]}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
                 </div>
               {/each}
             </div>
@@ -435,8 +435,8 @@
       <!-- The map sits at the left; net position and the two balancing charts fill the space beside it. -->
       <WallTile title={t('transfersTitle')} bodyHeight="36.6rem">
         {#snippet children(w, h)}
-          {@const box = fitBox(w, h, MAP_W / MAP_H)}
-          {@const sideH = Math.max(60, (h - fontPx * 10.6) / 2)}
+          {const box = $derived(fitBox(w, h, MAP_W / MAP_H))}
+          {const sideH = $derived(Math.max(60, (h - fontPx * 10.6) / 2))}
           <div class="map-row">
             <div class="map" style:width="{box.width}px">
               <TransferMap {states} />
@@ -445,15 +445,15 @@
               {#if net}
                 <div class="net">
                   <div class="hl-label muted">{net.mw >= 0.5 ? t('netExport') : net.mw <= -0.5 ? t('netImport') : t('netBalanced')}</div>
-                  <div class="hl" class:stale={net.stale}>{t('mw', formatMw(Math.abs(net.mw), lang))}</div>
+                  <div class={['hl', { stale: net.stale }]}>{t('mw', formatMw(Math.abs(net.mw), lang))}</div>
                 </div>
               {/if}
               <div class="mini">
                 <div class="mini-head">
                   <div class="muted">{t('controlRegulation')}</div>
                   <div>
-                    <b class:stale={regUp.stale} style:color={COLORS.up}>{mw(regUp.value)}</b>
-                    <b class:stale={regDown.stale} style:color={COLORS.down}>{mw(regDown.value)}</b>
+                    <b class={{ stale: regUp.stale }} style:color={COLORS.up}>{mw(regUp.value)}</b>
+                    <b class={{ stale: regDown.stale }} style:color={COLORS.down}>{mw(regDown.value)}</b>
                   </div>
                 </div>
                 <TimeChart lines={regLines} from={day} to={nowS} yMin={0} minRange={50} stepped legend={false} height={sideH} fontPx={axisPx} />
@@ -539,12 +539,12 @@
         ]}
       >
         {#snippet children(_w, h)}
-          {@const ch = h - fontPx * 1.5}
+          {const ch = $derived(h - fontPx * 1.5)}
           <div class="days both">
             <div>
               <div class="half-head">
                 <span class="muted">{t('electricBoilers')}</span>
-                <b class:stale={boilers.stale} style:color={COLORS.boilers}>{t('mw', mw(boilers.value))}</b>
+                <b class={{ stale: boilers.stale }} style:color={COLORS.boilers}>{t('mw', mw(boilers.value))}</b>
               </div>
               <TimeChart lines={boilerLines} from={day} to={nowS} yMin={0} minRange={50} legend={false} height={ch} fontPx={axisPx} />
             </div>
@@ -552,8 +552,8 @@
               <div class="half-head">
                 <span class="muted">{t('batteries')}</span>
                 <span>
-                  <b class:stale={charging.stale} style:color={COLORS.charging} title={t('batteryCharging')}>{mw(charging.value)}</b>
-                  <b class:stale={discharging.stale} style:color={COLORS.discharging} title={t('batteryDischarging')}>{mw(discharging.value)}</b>
+                  <b class={{ stale: charging.stale }} style:color={COLORS.charging} title={t('batteryCharging')}>{mw(charging.value)}</b>
+                  <b class={{ stale: discharging.stale }} style:color={COLORS.discharging} title={t('batteryDischarging')}>{mw(discharging.value)}</b>
                   <span class="muted">MW</span>
                 </span>
               </div>
@@ -568,7 +568,7 @@
     <div class="col">
       <WallTile title={t('controlFrequency')} alert={freqAlert ? 'red' : null}>
         {#snippet headline()}
-          <span class="hl" class:stale={freq.stale}>
+          <span class={['hl', { stale: freq.stale }]}>
             {freq.value == null ? '–' : `${formatNumber(freq.value, lang, 3)} Hz`}
           </span>
         {/snippet}
@@ -592,7 +592,7 @@
           {#if inertiaAlert}
             <span class="hl-label">{inertiaAlert === 'red' ? t('inertiaVeryLow') : t('inertiaLow')}</span>
           {/if}
-          <span class="hl" class:stale={kinetic.stale}>
+          <span class={['hl', { stale: kinetic.stale }]}>
             {kinetic.value == null ? '–' : `${formatNumber(kinetic.value, lang, 0)} GWs`}
           </span>
         {/snippet}
@@ -621,8 +621,8 @@
         {/snippet}
         {#snippet children(w, h)}
           {#if days.today.periods.length || days.tomorrow.periods.length}
-            {@const both = days.tomorrow.periods.length > 0}
-            <div class="days" class:both>
+            {const both = $derived(days.tomorrow.periods.length > 0)}
+            <div class={['days', { both }]}>
               <div>
                 <div class="day-label muted">{t('dayAheadToday')}</div>
                 <PriceBars day={days.today} {now} {convert} unit={priceUnit} decimals={priceDecimals} height={h - fontPx * 1.4} fontPx={axisPx} readout={false} scaleMax={priceMax} />

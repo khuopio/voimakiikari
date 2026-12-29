@@ -91,8 +91,8 @@
     {#snippet controls()}
       <div class="toggles">
         <div class="seg" role="group" aria-label={t('dayAheadTitle')}>
-          <button class:active={unit === 'cKwh'} aria-pressed={unit === 'cKwh'} onclick={() => (unit = 'cKwh')}>{t('unitCKwh')}</button>
-          <button class:active={unit === 'eurMwh'} aria-pressed={unit === 'eurMwh'} onclick={() => (unit = 'eurMwh')}>{t('unitEurMwh')}</button>
+          <button class={{ active: unit === 'cKwh' }} aria-pressed={unit === 'cKwh'} onclick={() => (unit = 'cKwh')}>{t('unitCKwh')}</button>
+          <button class={{ active: unit === 'eurMwh' }} aria-pressed={unit === 'eurMwh'} onclick={() => (unit = 'eurMwh')}>{t('unitEurMwh')}</button>
         </div>
         <label class="vat small"><input type="checkbox" bind:checked={vat} /> {t('withVat')}</label>
       </div>

@@ -47,7 +47,7 @@
         {#each g.items as o (o.id)}
           <div class="outage">
             <div class="line">
-              <span class="badge" class:red={o.planned === false}>{o.planned === false ? t('outageUnplanned') : t('outagePlanned')}</span>
+              <span class={['badge', { red: o.planned === false }]}>{o.planned === false ? t('outageUnplanned') : t('outagePlanned')}</span>
               <span class="name">{route(o)}</span>
               <span class="mw">{size(o)}</span>
             </div>

@@ -89,7 +89,7 @@
     </section>
 
     {#if alertText}
-      <a class="outage-alert" class:yellow={level === 'yellow'} href="#/production">
+      <a class={['outage-alert', { yellow: level === 'yellow' }]} href="#/production">
         <span>{alertText}</span>
         <span class="small">{t('outageAlertMore')} →</span>
       </a>
@@ -101,7 +101,7 @@
           <span class="dot" style:background={m.color}></span>
           <span class="label">{m.label}</span>
           <span class="value-col">
-            <span class="value" class:stale={m.metric.stale}>
+            <span class={['value', { stale: m.metric.stale }]}>
               {m.metric.mw == null ? t('noData') : t('mw', formatMw(m.metric.mw, i18n.lang))}
             </span>
             {#if m.metric.changeMw != null}
@@ -118,7 +118,7 @@
         <div class="type">
           <span class="swatch" style:background={r.type.color}></span>
           <span class="label">{localName(r.type)}</span>
-          <span class:stale={r.stale}>{t('mw', formatMw(r.mw ?? 0, i18n.lang))}</span>
+          <span class={{ stale: r.stale }}>{t('mw', formatMw(r.mw ?? 0, i18n.lang))}</span>
           <span class="share muted small">{r.sharePct == null ? '' : t('percent', formatPercent(r.sharePct, i18n.lang))}</span>
         </div>
       {/each}
