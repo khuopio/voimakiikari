@@ -70,16 +70,14 @@
       <text x={x(day.midnight + h * 3600)} y={height - fontPx * 0.55} class="axis" text-anchor="middle">{String(h).padStart(2, '0')}</text>
     {/each}
     {#each day.periods as p, i (p.start)}
-      {@const v = values[i]}
-      {@const current = p.start <= nowS && nowS < p.end}
+      {const v = $derived(values[i])}
+      {const current = $derived(p.start <= nowS && nowS < p.end)}
       <rect
         x={x(p.start) + 0.5}
         width={Math.max(1, x(p.end) - x(p.start) - 1)}
         y={Math.min(y(v), y(0))}
         height={Math.max(1, Math.abs(y(v) - y(0)))}
-        class:current
-        class:past={p.end <= nowS}
-        class:hover={hovered === p}
+        class={{ current, past: p.end <= nowS, hover: hovered === p }}
         role="presentation"
         onmouseenter={() => (hovered = p)}
       />

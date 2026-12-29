@@ -25,7 +25,7 @@
   const linkLabel = $derived(b.link === 'AC' ? t('linkAC') : b.link === 'DC' ? t('linkDC') : t('linkNone'));
 </script>
 
-<article class="card" class:stale={state.stale}>
+<article class={['card', { stale: state.stale }]}>
   <div class="row">
     <span class="dot" style:background={b.color}></span>
     <span class="name">{name}</span>
@@ -33,7 +33,7 @@
     <span class="value">{state.mw == null ? '–' : t('mw', formatMw(Math.abs(state.mw), i18n.lang))}</span>
   </div>
   <div class="row muted small">
-    <span class:export={state.direction === 'export'} class:import={state.direction === 'import'}>{status}</span>
+    <span class={{ export: state.direction === 'export', import: state.direction === 'import' }}>{status}</span>
     {#if state.time}
       <span class="time">{t('updatedAt', formatTime(state.time, i18n.lang, now))}</span>
     {/if}
@@ -48,7 +48,7 @@
     <div class="muted small">{intraday}</div>
   {/if}
   {#each outages.filter((o) => o.availableMw != null && o.end) as o (o.id)}
-    <div class="small outage" class:red={o.planned === false}>
+    <div class={['small outage', { red: o.planned === false }]}>
       {t(o.direction === 'export' ? 'borderOutageExport' : 'borderOutageImport', formatMw(o.availableMw ?? 0, i18n.lang), formatTime(new Date(o.end ?? ''), i18n.lang, now))}
     </div>
   {/each}

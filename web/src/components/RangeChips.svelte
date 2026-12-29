@@ -8,7 +8,7 @@
 
 <div class="ranges" role="group" aria-label={label}>
   {#each HISTORY_RANGES as r (r)}
-    <button class:active={range === r} aria-pressed={range === r} onclick={() => (range = r)}>{t(names[r])}</button>
+    <button class={{ active: range === r }} aria-pressed={range === r} onclick={() => (range = r)}>{t(names[r])}</button>
   {/each}
 </div>
 

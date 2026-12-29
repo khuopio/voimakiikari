@@ -316,7 +316,7 @@
 <div class="wrap" onmouseleave={() => (hover = null)} role="presentation">
   <div class="chart" bind:this={el}></div>
   {#if hover}
-    <div class="tip small" class:right={hover.left > width / 2} style:left="{hover.left}px">
+    <div class={['tip small', { right: hover.left > width / 2 }]} style:left="{hover.left}px">
       <div class="muted">{formatTime(hover.time, i18n.lang, new Date())}</div>
       {#each hover.rows as r (r.label)}
         <div class="tip-row">
@@ -336,7 +336,7 @@
     {#each legendLines as l (l.key)}
       {#if toggle}
         <button
-          class:dim={only != null && only !== l.key}
+          class={{ dim: only != null && only !== l.key }}
           aria-pressed={only === l.key}
           onclick={() => (only = only === l.key ? null : l.key)}
         >

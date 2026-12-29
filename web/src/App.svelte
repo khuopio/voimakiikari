@@ -65,7 +65,7 @@
 
 <nav aria-label={t('appName')}>
   {#each tabs as x (x.id)}
-    <a href="#/{x.id}" class:active={tab === x.id} aria-current={tab === x.id ? 'page' : undefined}>{t(x.label)}</a>
+    <a href="#/{x.id}" class={{ active: tab === x.id }} aria-current={tab === x.id ? 'page' : undefined}>{t(x.label)}</a>
   {/each}
 </nav>
 

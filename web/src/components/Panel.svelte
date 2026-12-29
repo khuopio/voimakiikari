@@ -26,7 +26,7 @@
   } = $props();
 </script>
 
-<section class="card" class:wide>
+<section class={['card', { wide }]}>
   <div class="head">
     <h3>{title}</h3>
     {#if controls}{@render controls()}{/if}
@@ -38,9 +38,9 @@
           {#if v.label}
             <div class="label small" style:color={v.color}>{v.label}</div>
           {/if}
-          <div class="value" class:stale={v.stale} class:alert={v.alert && !v.stale} class:warn={v.warn && !v.alert && !v.stale}>{v.text}</div>
+          <div class={['value', { stale: v.stale, alert: v.alert && !v.stale, warn: v.warn && !v.alert && !v.stale }]}>{v.text}</div>
           {#if v.tag && !v.stale}
-            <div class="tag small" class:alert={v.alert} class:warn={v.warn && !v.alert}>{v.tag}</div>
+            <div class={['tag small', { alert: v.alert, warn: v.warn && !v.alert }]}>{v.tag}</div>
           {/if}
         </div>
       {/each}

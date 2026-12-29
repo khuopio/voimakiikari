@@ -55,7 +55,7 @@
 
   <section class="side">
     {#if net}
-      <div class="card net" class:stale={net.stale}>
+      <div class={['card net', { stale: net.stale }]}>
         <div class="muted small">
           {net.mw >= 0.5 ? t('netExport') : net.mw <= -0.5 ? t('netImport') : t('netBalanced')}
         </div>

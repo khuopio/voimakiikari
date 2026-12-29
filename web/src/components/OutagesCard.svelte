@@ -50,7 +50,7 @@
       {#each groups.active as o (o.id)}
         <div class="outage">
           <div class="line">
-            <span class="badge" class:red={outageLevel(o) === 'red'} class:yellow={outageLevel(o) === 'yellow'}>{o.planned === false ? t('outageUnplanned') : t('outagePlanned')}</span>
+            <span class={['badge', { red: outageLevel(o) === 'red', yellow: outageLevel(o) === 'yellow' }]}>{o.planned === false ? t('outageUnplanned') : t('outagePlanned')}</span>
             <span class="name">{outageName(o)}</span>
             <span class="mw">{size(o)}</span>
           </div>
@@ -66,7 +66,7 @@
       {#each groups.upcoming as o (o.id)}
         <div class="outage">
           <div class="line">
-            <span class="badge" class:red={outageLevel(o) === 'red'} class:yellow={outageLevel(o) === 'yellow'}>{o.planned === false ? t('outageUnplanned') : t('outagePlanned')}</span>
+            <span class={['badge', { red: outageLevel(o) === 'red', yellow: outageLevel(o) === 'yellow' }]}>{o.planned === false ? t('outageUnplanned') : t('outagePlanned')}</span>
             <span class="name">{outageName(o)}</span>
             <span class="mw">{size(o)}</span>
           </div>
