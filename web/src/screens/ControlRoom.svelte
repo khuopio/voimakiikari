@@ -20,6 +20,7 @@
   import TransferMap from '../components/TransferMap.svelte';
   import WallTile from '../components/WallTile.svelte';
   import Credits from '../components/Credits.svelte';
+  import OutagesDialog from '../components/OutagesDialog.svelte';
 
   const COLORS = {
     consumption: '#E65100',
@@ -163,6 +164,7 @@
   const production = $derived(productionSummary(live.snapshot, history, now));
   const reactorList = $derived(reactorRows(live.snapshot, null, now));
   const reactorOut = $derived(reactorOutages(live.snapshot));
+  let outagesOpen = $state(false);
   const outageSummary = $derived(live.snapshot?.outages);
   // The unplanned outage named in the outage line: the first alerting one (red before yellow), else the biggest.
   const worstUnplanned = $derived(
@@ -388,13 +390,19 @@
           </div>
         {/each}
         </div>
-        {#if outageSummary && (outageSummary.count ?? 0) > 0}
-          <div class={['outage-line', { red: worstUnplanned != null && outageLevel(worstUnplanned) === 'red' }]}>
-            <div>{t('controlOutages')}: {formatMw(outageSummary.unavailableMw ?? 0, lang)} MW</div>
+        {#if outageSummary}
+          <!-- Also shown when nothing is out, since the window lists coming outages too. -->
+          <button
+            class={['outage-line', { red: worstUnplanned != null && outageLevel(worstUnplanned) === 'red', none: !outageSummary.count }]}
+            aria-haspopup="dialog"
+            title={t('controlOutagesOpen')}
+            onclick={() => (outagesOpen = true)}
+          >
+            <span>{t('controlOutages')}: {formatMw(outageSummary.unavailableMw ?? 0, lang)} MW <i aria-hidden="true">›</i></span>
             {#if worstUnplanned}
-              <div>{t('outageUnplanned')}: {worstUnplanned.unit ?? outageName(worstUnplanned)}, {formatMw(worstUnplanned.unavailableMw ?? 0, lang)} MW</div>
+              <span>{t('outageUnplanned')}: {worstUnplanned.unit ?? outageName(worstUnplanned)}, {formatMw(worstUnplanned.unavailableMw ?? 0, lang)} MW</span>
             {/if}
-          </div>
+          </button>
         {/if}
       </section>
 
@@ -408,7 +416,7 @@
                   <span class="name">{localName(r.reactor)}</span>
                   {#if reactorOut.get(r.reactor.code)?.end}
                     {const o = $derived(reactorOut.get(r.reactor.code))}
-                    <span class={['reactor-outage', { red: o?.planned === false }]}>{t(o && o.unavailableMw != null && o.installedMw != null && o.unavailableMw < o.installedMw - 0.5 ? 'reactorLimit' : 'reactorOutage', formatTime(new Date(o?.end ?? ''), lang, now))}</span>
+                    <button class={['reactor-outage', { red: o?.planned === false }]} aria-haspopup="dialog" title={t('controlOutagesOpen')} onclick={() => (outagesOpen = true)}>{t(o && o.unavailableMw != null && o.installedMw != null && o.unavailableMw < o.installedMw - 0.5 ? 'reactorLimit' : 'reactorOutage', formatTime(new Date(o?.end ?? ''), lang, now))}</button>
                   {/if}
                   <span class={['mw', { stale: r.stale }]}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
                 </div>
@@ -645,6 +653,10 @@
   </div>
 </div>
 
+{#if outagesOpen}
+  <OutagesDialog onclose={() => (outagesOpen = false)} />
+{/if}
+
 <style>
   :global(html.wall-fit),
   :global(html.wall-fit body) {
@@ -742,8 +754,16 @@
   .kpi-sub { font-size: 0.75rem; font-variant-numeric: tabular-nums; }
 
   .types { flex: none; display: flex; flex-direction: column; }
+  .outage-line,
+  .reactor-outage { background: none; border: none; padding: 0; text-align: left; cursor: pointer; }
+  .idle .outage-line,
+  .idle .reactor-outage { cursor: none; }
+  .outage-line:hover,
+  .reactor-outage:hover { text-decoration: underline; }
   .outage-line { margin-top: 0.4rem; font-size: 0.85rem; font-weight: 600; color: var(--warn); }
-  .outage-line > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .outage-line.none { color: var(--muted); }
+  .outage-line i { font-style: normal; }
+  .outage-line > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .outage-line.red, .reactor-outage.red { color: var(--import); }
   .reactor-outage { font-size: 0.8rem; font-weight: 600; color: var(--warn); white-space: nowrap; }
   .type-rows { display: flex; flex-direction: column; gap: 0.3rem; }
