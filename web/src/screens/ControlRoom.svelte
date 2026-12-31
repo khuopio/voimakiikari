@@ -8,7 +8,7 @@
   import { pollWhileVisible } from '../lib/poll';
   import { borders, flowKey, CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, REGULATION_KEYS, SERIES, productionTypes } from '../lib/registry';
   import { productionSummary, reactorRows, reactors, windVsForecast } from '../lib/production';
-  import { outageAlerts, outageLevel, outageName, reactorOutages } from '../lib/outages';
+  import { outageAlerts, outageLevel, outageName, reactorOutages, typeOutages } from '../lib/outages';
   import { between, points } from '../lib/series';
   import { statusSummary } from '../lib/status';
   import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, frequencyLevel, inertiaLevel, reading, regulation } from '../lib/system';
@@ -165,6 +165,12 @@
   const reactorList = $derived(reactorRows(live.snapshot, null, now));
   const reactorOut = $derived(reactorOutages(live.snapshot));
   let outagesOpen = $state(false);
+  // The production type the outage window is filtered to; null for every outage.
+  let outagesType = $state<string | null>(null);
+  function openOutages(type: string | null = null) {
+    outagesType = type;
+    outagesOpen = true;
+  }
   const outageSummary = $derived(live.snapshot?.outages);
   // The unplanned outage named in the outage line: the first alerting one (red before yellow), else the biggest.
   const worstUnplanned = $derived(
@@ -381,9 +387,14 @@
         <h3>{t('productionByType')}</h3>
         <div class="type-rows">
         {#each production.rows as r (r.type.key)}
+          {const out = $derived(typeOutages(live.snapshot, r.type.key))}
           <div class={['type', { none: r.mw == null || r.mw < 0.5 }]}>
             <span class="swatch" style:background={r.type.color}></span>
-            <span class="name">{localName(r.type)}</span>
+            <span class="name">
+              {#if out.count > 0}
+                <button class={['type-outage', { red: out.red }]} aria-haspopup="dialog" title={t('controlOutagesOpen')} onclick={() => openOutages(r.type.key)}>{localName(r.type)}<i aria-hidden="true">&nbsp;›</i></button>
+              {:else}{localName(r.type)}{/if}
+            </span>
             <span class={['mw', { stale: r.stale }]}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
             <span class="share muted">{r.sharePct == null ? '' : `${formatPercent(r.sharePct, lang)} %`}</span>
             <span class="bar"><i style:width="{((r.sharePct ?? 0) / maxShare) * 100}%" style:background={r.type.color}></i></span>
@@ -396,7 +407,7 @@
             class={['outage-line', { red: worstUnplanned != null && outageLevel(worstUnplanned) === 'red', none: !outageSummary.count }]}
             aria-haspopup="dialog"
             title={t('controlOutagesOpen')}
-            onclick={() => (outagesOpen = true)}
+            onclick={() => openOutages()}
           >
             <span>{t('controlOutages')}: {formatMw(outageSummary.unavailableMw ?? 0, lang)} MW <i aria-hidden="true">›</i></span>
             {#if worstUnplanned}
@@ -416,7 +427,7 @@
                   <span class="name">{localName(r.reactor)}</span>
                   {#if reactorOut.get(r.reactor.code)?.end}
                     {const o = $derived(reactorOut.get(r.reactor.code))}
-                    <button class={['reactor-outage', { red: o?.planned === false }]} aria-haspopup="dialog" title={t('controlOutagesOpen')} onclick={() => (outagesOpen = true)}>{t(o && o.unavailableMw != null && o.installedMw != null && o.unavailableMw < o.installedMw - 0.5 ? 'reactorLimit' : 'reactorOutage', formatTime(new Date(o?.end ?? ''), lang, now))}</button>
+                    <button class={['reactor-outage', { red: o?.planned === false }]} aria-haspopup="dialog" title={t('controlOutagesOpen')} onclick={() => openOutages()}>{t(o && o.unavailableMw != null && o.installedMw != null && o.unavailableMw < o.installedMw - 0.5 ? 'reactorLimit' : 'reactorOutage', formatTime(new Date(o?.end ?? ''), lang, now))}</button>
                   {/if}
                   <span class={['mw', { stale: r.stale }]}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
                 </div>
@@ -654,7 +665,7 @@
 </div>
 
 {#if outagesOpen}
-  <OutagesDialog onclose={() => (outagesOpen = false)} />
+  <OutagesDialog type={outagesType} onclose={() => (outagesOpen = false)} />
 {/if}
 
 <style>
@@ -756,6 +767,13 @@
   .types { flex: none; display: flex; flex-direction: column; }
   .outage-line,
   .reactor-outage { background: none; border: none; padding: 0; text-align: left; cursor: pointer; }
+  /* The button's box covers the whole row, so a click anywhere on the row opens the window. */
+  .type-outage { background: none; border: none; padding: 0; text-align: left; line-height: inherit; cursor: pointer; }
+  .type-outage::after { content: ''; position: absolute; inset: 0; }
+  .type-outage:hover { text-decoration: underline; }
+  .type-outage i { font-style: normal; font-weight: 700; color: var(--warn); }
+  .type-outage.red i { color: var(--import); }
+  .idle .type-outage,
   .idle .outage-line,
   .idle .reactor-outage { cursor: none; }
   .outage-line:hover,
@@ -768,6 +786,7 @@
   .reactor-outage { font-size: 0.8rem; font-weight: 600; color: var(--warn); white-space: nowrap; }
   .type-rows { display: flex; flex-direction: column; gap: 0.3rem; }
   .type {
+    position: relative;
     display: grid;
     grid-template-columns: 0.3rem minmax(0, 1fr) 3.6rem 2.9rem;
     grid-template-rows: auto 0.25rem;
