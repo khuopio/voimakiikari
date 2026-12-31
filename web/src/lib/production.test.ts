@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { forecastRange, helsinkiMidnight, productionSummary, reactorRows, stack, windVsForecast } from './production';
+import { consumptionVsForecast, forecastRange, helsinkiMidnight, productionSummary, reactorRows, stack, windVsForecast } from './production';
 import { netImportSeries, statusSummary } from './status';
 import type { History, Snapshot } from './model';
 
@@ -140,5 +140,21 @@ describe('windVsForecast', () => {
     expect(windVsForecast(snapshot, fc([period - 3600, period + 900], [1000, 5000]), now)).toBeNull();
     const later = new Date(now.getTime() + 6 * 3600_000);
     expect(windVsForecast(snapshot, fc([period], [2900]), later)).toBeNull();
+  });
+});
+
+describe('consumptionVsForecast', () => {
+  // The snapshot's consumption: 11000 MW at 10:24, in the 10:15 period.
+  const period = Date.parse('2026-12-16T10:15:00Z') / 1000;
+  const fc = (t: number[], v: number[]) => ({ series: { 'fc.consumption': { t, v } } }) as History;
+
+  it('compares with the forecast for the period of the measurement', () => {
+    expect(consumptionVsForecast(snapshot, fc([period - 900, period, period + 900], [9000, 10800, 12000]), now)).toBe(200);
+  });
+
+  it('is null without a forecast for that period or with stale consumption', () => {
+    expect(consumptionVsForecast(snapshot, null, now)).toBeNull();
+    expect(consumptionVsForecast(snapshot, fc([period - 3600, period + 900], [9000, 12000]), now)).toBeNull();
+    expect(consumptionVsForecast(snapshot, fc([period], [10800]), new Date(now.getTime() + 6 * 3600_000))).toBeNull();
   });
 });
