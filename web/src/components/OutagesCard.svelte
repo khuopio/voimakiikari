@@ -4,8 +4,11 @@
   import { formatMw, formatTime } from '../lib/format';
   import { live } from '../lib/live.svelte';
   import type { Outage, OutageList } from '../lib/model';
-  import { fuelName, groupOutages, outageLevel, outageName } from '../lib/outages';
+  import { fuelName, groupOutages, hasFuel, outageLevel, outageName } from '../lib/outages';
   import { pollWhileVisible } from '../lib/poll';
+
+  /** Only outages of these fuels; all of them when left out. */
+  let { fuels = null }: { fuels?: string[] | null } = $props();
 
   let list = $state<OutageList | null>(null);
   let failed = $state(false);
@@ -20,8 +23,13 @@
   }
   $effect(() => pollWhileVisible(load, 5 * 60_000));
 
-  const groups = $derived(groupOutages(list?.outages ?? [], live.now));
-  const summary = $derived(live.snapshot?.outages);
+  const groups = $derived(groupOutages((list?.outages ?? []).filter((o) => hasFuel(o, fuels)), live.now));
+  const sum = (os: Outage[]) => os.reduce((s, o) => s + (o.unavailableMw ?? 0), 0);
+  const summary = $derived(
+    fuels
+      ? { count: groups.active.length, unavailableMw: sum(groups.active), unplannedMw: sum(groups.active.filter((o) => o.planned === false)) }
+      : live.snapshot?.outages,
+  );
   const time = (iso: string | null | undefined) => (iso ? formatTime(new Date(iso), i18n.lang, live.now) : '?');
   const mw = (v: number | null | undefined) => formatMw(v ?? 0, i18n.lang);
   const size = (o: Outage) =>

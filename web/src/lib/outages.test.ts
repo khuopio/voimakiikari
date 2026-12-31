@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Outage, Snapshot } from './model';
-import { alertLevel, borderOutages, groupTransmission, groupOutages, outageAlerts, outageLevel, outageName, reactorOf, reactorOutages } from './outages';
+import { alertLevel, borderOutages, groupTransmission, groupOutages, outageAlerts, outageLevel, outageName, reactorOf, reactorOutages, typeOutages } from './outages';
 
 const o = (p: Partial<Outage>): Outage => ({ id: p.id ?? Math.random().toString(), ...p });
 
@@ -35,6 +35,15 @@ describe('outages', () => {
   it('keeps the biggest outage per reactor', () => {
     const snap: Snapshot = { outages: { active: [o({ id: 'x', unit: 'OL2', unavailableMw: 100 }), o({ id: 'y', unit: 'Olkiluoto 2', unavailableMw: 890 })] } };
     expect(reactorOutages(snap).get('OL2')?.id).toBe('y');
+  });
+
+  it('finds outages for production type rows', () => {
+    const snap: Snapshot = { outages: { active: [o({ fuel: 'wind', planned: false }), o({ fuel: 'peat', planned: false }), o({ fuel: 'storage' })] } };
+    expect(typeOutages(snap, 'wind')).toEqual({ count: 1, red: false });
+    expect(typeOutages(snap, 'hydro')).toEqual({ count: 0, red: false });
+    expect(typeOutages(snap, 'districtHeating')).toEqual({ count: 1, red: true });
+    expect(typeOutages(snap, 'industrial')).toEqual({ count: 1, red: true });
+    expect(typeOutages(null, 'wind').count).toBe(0);
   });
 
   it('groups active and upcoming', () => {

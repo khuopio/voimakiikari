@@ -26,6 +26,25 @@ export function fuelName(fuel: string | null | undefined, lang: 'fi' | 'en'): st
 /** Wind and solar outages (icing, for one) alert in yellow: their output depends on the weather anyway. */
 const WEATHER_FUELS = new Set(['wind', 'solar']);
 
+/** Fuels burnt in thermal plants. A message names only the fuel, so it can't be told which thermal row a unit is on. */
+export const THERMAL_FUELS = ['biomass', 'coal', 'gas', 'oil', 'peat', 'other'];
+const TYPE_FUELS: Record<string, string[]> = {
+  nuclear: ['nuclear'],
+  wind: ['wind'],
+  hydro: ['hydro'],
+  solar: ['solar'],
+  districtHeating: THERMAL_FUELS,
+  industrial: THERMAL_FUELS,
+  reserveAndSmall: THERMAL_FUELS,
+  peakLoad: THERMAL_FUELS,
+};
+
+/** The outage fuels that can belong to a "production by type" row. */
+export const fuelsOfType = (typeKey: string): string[] => TYPE_FUELS[typeKey] ?? [];
+
+/** Whether an outage is of one of [fuels]; no fuel counts as other, and no list takes every outage. */
+export const hasFuel = (o: Outage, fuels: string[] | null | undefined): boolean => !fuels || fuels.includes(o.fuel ?? 'other');
+
 export type OutageLevel = 'red' | 'yellow';
 
 /** Red for an unplanned outage, yellow for an unplanned wind or solar one; null when planned. */
@@ -39,6 +58,13 @@ export function outageAlerts(snapshot: Snapshot | null | undefined): Outage[] {
   return (snapshot?.outages?.active ?? [])
     .filter((o) => o.planned === false && (o.unavailableMw ?? 0) >= OUTAGE_ALERT_MW)
     .sort((a, b) => (outageLevel(a) === outageLevel(b) ? (b.unavailableMw ?? 0) - (a.unavailableMw ?? 0) : outageLevel(a) === 'red' ? -1 : 1));
+}
+
+/** Outages in force now that can belong to a production type row, and whether any of them is a red one. */
+export function typeOutages(snapshot: Snapshot | null | undefined, typeKey: string): { count: number; red: boolean } {
+  const fuels = fuelsOfType(typeKey);
+  const hits = (snapshot?.outages?.active ?? []).filter((o) => hasFuel(o, fuels));
+  return { count: hits.length, red: hits.some((o) => outageLevel(o) === 'red') };
 }
 
 /** The alert's colour: red if any alerting outage is red, else yellow. */
