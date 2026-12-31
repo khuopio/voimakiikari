@@ -1,39 +1,30 @@
 <script lang="ts">
   import { DEMO, fetchHistory, TRANSFER_KEYS } from '../lib/api';
-  import { borderName, i18n, localName, setLang, t, type Key } from '../lib/i18n.svelte';
+  import { i18n, localName, setLang, t, type Key } from '../lib/i18n.svelte';
   import { formatChange, formatMw, formatNumber, formatPercent, formatTime } from '../lib/format';
   import { live } from '../lib/live.svelte';
   import { convertPrice, currentPeriod, loadPriceSettings, priceDays } from '../lib/market';
   import type { History } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
-  import { borders, flowKey, CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, REGULATION_KEYS, SERIES, productionTypes } from '../lib/registry';
-  import { productionSummary, reactorRows, reactors, windVsForecast } from '../lib/production';
+  import { CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, REGULATION_KEYS, SERIES, productionTypes } from '../lib/registry';
+  import { consumptionVsForecast, productionSummary, reactorRows, reactors, windVsForecast } from '../lib/production';
   import { outageAlerts, outageLevel, outageName, reactorOutages, typeOutages } from '../lib/outages';
-  import { between, points } from '../lib/series';
+  import { points } from '../lib/series';
   import { statusSummary } from '../lib/status';
-  import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, frequencyLevel, inertiaLevel, reading, regulation } from '../lib/system';
+  import { frequencyLevel, inertiaLevel, reading } from '../lib/system';
   import { borderStates, netPosition, parseTime } from '../lib/transfers';
   import { MAP_H, MAP_W } from '../lib/map';
   import { WALL_MIN_WIDTH, fitBox, loadWallTheme, saveWallTheme, wallFontPx, type WallTheme } from '../lib/control';
+  import { COLORS, wallCharts, type Span, type WallChartId } from '../lib/wallCharts';
+  import ChartDialog from '../components/ChartDialog.svelte';
+  import ChartTitle from '../components/ChartTitle.svelte';
   import PriceBars from '../components/PriceBars.svelte';
-  import TimeChart, { type ChartLine } from '../components/TimeChart.svelte';
+  import TimeChart from '../components/TimeChart.svelte';
   import TransferMap from '../components/TransferMap.svelte';
   import WallTile from '../components/WallTile.svelte';
   import Credits from '../components/Credits.svelte';
   import OutagesDialog from '../components/OutagesDialog.svelte';
 
-  const COLORS = {
-    consumption: '#E65100',
-    production: '#1565C0',
-    frequency: '#00838F',
-    kinetic: '#5E35B1',
-    wind: '#0288D1',
-    boilers: '#D84315',
-    up: '#2E7D32',
-    down: '#C62828',
-    charging: '#3949AB',
-    discharging: '#00897B',
-  };
   const KEYS = [
     CONSUMPTION_KEY,
     PRODUCTION_KEY,
@@ -177,7 +168,6 @@
     outageAlerts(live.snapshot)[0] ??
       (outageSummary?.active ?? []).filter((o) => o.planned === false).sort((a, b) => (b.unavailableMw ?? 0) - (a.unavailableMw ?? 0))[0],
   );
-  const reactorLines = $derived(reactorList.map((r) => line(r.reactor.series, localName(r.reactor), r.reactor.color, day)));
   const states = $derived(borderStates(live.snapshot, now));
   const net = $derived(netPosition(states, live.snapshot?.consumptionMw));
   const freq = $derived(reading(live.snapshot, SERIES.frequency, now));
@@ -185,6 +175,7 @@
   const co2 = $derived(reading(live.snapshot, SERIES.co2Consumed, now));
   const wind = $derived(live.snapshot?.production?.wind?.mw ?? null);
   const windDiff = $derived(windVsForecast(live.snapshot, history, now));
+  const consumptionDiff = $derived(consumptionVsForecast(live.snapshot, history, now));
   // As with frequency, only a fresh value alerts.
   const inertiaAlert = $derived.by(() => {
     const level = kinetic.stale ? null : inertiaLevel(kinetic.value);
@@ -218,10 +209,15 @@
   const price = (v: number | null | undefined) => (v == null ? '–' : formatNumber(convert(v), lang, priceDecimals));
 
   const mw = (v: number | null | undefined) => (v == null ? '–' : formatMw(v, lang));
-  const line = (key: string, label: string, color: string, from: number, to = nowS, dashed = false): ChartLine => {
-    const p = between(points(history, key), from, to);
-    return { key, label, color, t: p.t, v: p.v, dashed };
-  };
+
+  // Every chart, for its tile here and for the window that enlarges it.
+  const charts = $derived(
+    wallCharts({ convert, unit: priceUnit, decimals: priceDecimals, axisDecimals: priceSettings.unit === 'cKwh' ? 1 : 0 }),
+  );
+  let openChart = $state<WallChartId | null>(null);
+  const opener = (id: WallChartId) => () => (openChart = id);
+  const span = $derived<Span>({ from: day, now: nowS, to: ahead, forecastFrom: nowS - 3600 });
+  const lines = (id: WallChartId, s = span) => charts[id].lines(history, s);
 
   const kpis = $derived([
     { label: t('consumption'), value: mw(status.consumption.mw), unit: 'MW', stale: status.consumption.stale, sub: status.consumption.changeMw },
@@ -250,49 +246,17 @@
     },
   ]);
 
-  const consProd = $derived([
-    line(CONSUMPTION_KEY, t('consumption'), COLORS.consumption, day),
-    line(PRODUCTION_KEY, t('production'), COLORS.production, day),
-    line(FORECAST_KEYS.consumption, t('forecast'), COLORS.consumption + '99', nowS - 3600, ahead, true),
-  ]);
   // mFRR activations and FCR-N balancing energy prices, as on the System and Market views.
   const regUp = $derived(reading(live.snapshot, SERIES.regulationUp, now));
   const regDown = $derived(reading(live.snapshot, { ...SERIES.regulationUp, field: 'regulationDownMw' }, now));
-  const reg = $derived(regulation(history));
-  const regLines = $derived<ChartLine[]>([
-    { key: 'up', label: t('regulationUp'), color: COLORS.up, ...between(reg.up, day) },
-    { key: 'down', label: t('regulationDown'), color: COLORS.down, ...between(reg.down, day) },
-  ]);
-  const fcrnLines = $derived.by((): ChartLine[] => {
-    const up = between(points(history, PRICE_KEYS.fcrnUp), day, nowS);
-    const down = between(points(history, PRICE_KEYS.fcrnDown), day, nowS);
-    return [
-      { key: 'up', label: t('fcrnUp'), color: COLORS.up, t: up.t, v: up.v.map(convert) },
-      { key: 'down', label: t('fcrnDown'), color: COLORS.down, t: down.t, v: down.v.map(convert) },
-    ];
-  });
   const boilers = $derived(reading(live.snapshot, SERIES.boilers, now));
   const charging = $derived(reading(live.snapshot, SERIES.charging, now));
   const discharging = $derived(reading(live.snapshot, SERIES.discharging, now));
-  const boilerLines = $derived([line(SERIES.boilers.key, t('electricBoilers'), COLORS.boilers, day)]);
-  const batteryLines = $derived([
-    line(SERIES.charging.key, t('batteryCharging'), COLORS.charging, day),
-    line(SERIES.discharging.key, t('batteryDischarging'), COLORS.discharging, day),
-  ]);
-  // Positive is export from Finland, as on the Transfers view.
-  const flowLines = $derived(
-    borders
-      .map((b) => line(flowKey(b.code), borderName(b), b.color, day))
-      .filter((l) => l.t.length > 0),
-  );
-  const windLines = $derived([
-    line('prod.wind', t('measured'), COLORS.wind, day),
-    line(FORECAST_KEYS.wind, t('forecast'), COLORS.wind + '99', nowS - 3600, ahead, true),
-  ]);
-  const inertiaThresholds = [
-    { value: INERTIA_LOW_GWS, color: '--warn' },
-    { value: INERTIA_VERY_LOW_GWS, color: '--import' },
-  ];
+  const flowLines = $derived(lines('transfers'));
+  // Only the reactors listed above the chart.
+  const reactorLines = $derived(lines('reactors').filter((l) => reactorList.some((r) => r.reactor.series === l.key)));
+  // An alerting tile has a solid background, so its line is recoloured to stand out.
+  const recolour = (id: WallChartId, color: string | null, s = span) => lines(id, s).map((l) => ({ ...l, color: color ?? l.color }));
   const axisPx = $derived(Math.round(fontPx * 0.75));
   const maxShare = $derived(Math.max(1, ...production.rows.map((r) => r.sharePct ?? 0)));
   const hhmmss = $derived(
@@ -418,7 +382,7 @@
       </section>
 
       {#if reactorList.length > 0}
-        <WallTile title={t('controlReactors')}>
+        <WallTile title={t('controlReactors')} onopen={opener('reactors')}>
           {#snippet children(_w, h)}
             <div class="reactor-grid">
               {#each reactorList as r (r.reactor.code)}
@@ -434,11 +398,10 @@
               {/each}
             </div>
             <TimeChart
+              {...charts.reactors.style}
               lines={reactorLines}
               from={day}
               to={nowS}
-              yMin={0}
-              minRange={100}
               legend={false}
               height={h - fontPx * 0.9 * 1.35 * reactorList.length - 8}
               fontPx={axisPx}
@@ -469,34 +432,27 @@
               {/if}
               <div class="mini">
                 <div class="mini-head">
-                  <div class="muted">{t('controlRegulation')}</div>
+                  <div class="muted"><ChartTitle title={t('controlRegulation')} onopen={opener('regulation')} /></div>
                   <div>
                     <b class={{ stale: regUp.stale }} style:color={COLORS.up}>{mw(regUp.value)}</b>
                     <b class={{ stale: regDown.stale }} style:color={COLORS.down}>{mw(regDown.value)}</b>
                   </div>
                 </div>
-                <TimeChart lines={regLines} from={day} to={nowS} yMin={0} minRange={50} stepped legend={false} height={sideH} fontPx={axisPx} />
+                <div class="opens" role="presentation" onclick={opener('regulation')}>
+                  <TimeChart {...charts.regulation.style} lines={lines('regulation')} from={day} to={nowS} legend={false} height={sideH} fontPx={axisPx} />
+                </div>
               </div>
               <div class="mini">
                 <div class="mini-head">
-                  <div class="muted">{t('controlFcrnPrice')}</div>
+                  <div class="muted"><ChartTitle title={t('controlFcrnPrice')} onopen={opener('fcrn')} /></div>
                   <div>
                     <b style:color={COLORS.up}>{price(live.snapshot?.prices?.imbalance421?.eurMwh)}</b>
                     <b style:color={COLORS.down}>{price(live.snapshot?.prices?.imbalance420?.eurMwh)}</b>
                   </div>
                 </div>
-                <TimeChart
-                  lines={fcrnLines}
-                  from={day}
-                  to={nowS}
-                  unit={priceUnit}
-                  format={(v, l) => formatNumber(v, l as 'fi', priceSettings.unit === 'cKwh' ? 1 : 0)}
-                  stepped
-                  zeroLine
-                  legend={false}
-                  height={sideH}
-                  fontPx={axisPx}
-                />
+                <div class="opens" role="presentation" onclick={opener('fcrn')}>
+                  <TimeChart {...charts.fcrn.style} lines={lines('fcrn')} from={day} to={nowS} legend={false} height={sideH} fontPx={axisPx} />
+                </div>
               </div>
               <div class="mini-legend muted">
                 <span><i style:background={COLORS.up}></i>{t('regulationUp')}</span>
@@ -506,9 +462,9 @@
           </div>
         {/snippet}
       </WallTile>
-      <WallTile title={t('controlTransfers')} legend={flowLines.map((l) => ({ label: l.label, color: l.color }))}>
+      <WallTile title={t('controlTransfers')} onopen={opener('transfers')} legend={flowLines.map((l) => ({ label: l.label, color: l.color }))}>
         {#snippet children(_w, h)}
-          <TimeChart lines={flowLines} from={day} to={nowS} zeroLine legend={false} height={h} fontPx={axisPx} />
+          <TimeChart {...charts.transfers.style} lines={flowLines} from={day} to={nowS} legend={false} height={h} fontPx={axisPx} />
         {/snippet}
       </WallTile>
     </div>
@@ -517,18 +473,24 @@
     <div class="col">
       <WallTile
         title={t('controlConsProd')}
+        onopen={opener('consProd')}
         legend={[
           { label: t('consumption'), color: COLORS.consumption },
           { label: t('production'), color: COLORS.production },
           { label: t('forecast'), color: COLORS.consumption, dashed: true },
         ]}
       >
+        <!-- In the headline, since three legend entries leave no room beside them, and in the consumption line's colour. -->
+        {#snippet headline()}
+          {#if consumptionDiff != null}<span class="hl-note" style:color={COLORS.consumption} title={t('consumption')}>{t('controlVsForecast', formatChange(consumptionDiff, lang))}</span>{/if}
+        {/snippet}
         {#snippet children(_w, h)}
-          <TimeChart lines={consProd} from={day} to={ahead} nowLine={nowS} legend={false} height={h} fontPx={axisPx} />
+          <TimeChart {...charts.consProd.style} lines={lines('consProd')} from={day} to={ahead} nowLine={nowS} legend={false} height={h} fontPx={axisPx} />
         {/snippet}
       </WallTile>
       <WallTile
         title={t('controlWind')}
+        onopen={opener('wind')}
         legend={[
           { label: t('measured'), color: COLORS.wind },
           { label: t('forecast'), color: COLORS.wind, dashed: true },
@@ -546,7 +508,7 @@
           {#if windDiff != null}{t('controlVsForecast', formatChange(windDiff, lang))}{/if}
         {/snippet}
         {#snippet children(_w, h)}
-          <TimeChart lines={windLines} from={day} to={ahead} nowLine={nowS} yMin={0} legend={false} height={h} fontPx={axisPx} />
+          <TimeChart {...charts.wind.style} lines={lines('wind')} from={day} to={ahead} nowLine={nowS} legend={false} height={h} fontPx={axisPx} />
         {/snippet}
       </WallTile>
       <WallTile
@@ -562,21 +524,25 @@
           <div class="days both">
             <div>
               <div class="half-head">
-                <span class="muted">{t('electricBoilers')}</span>
+                <span class="muted"><ChartTitle title={t('electricBoilers')} onopen={opener('boilers')} /></span>
                 <b class={{ stale: boilers.stale }} style:color={COLORS.boilers}>{t('mw', mw(boilers.value))}</b>
               </div>
-              <TimeChart lines={boilerLines} from={day} to={nowS} yMin={0} minRange={50} legend={false} height={ch} fontPx={axisPx} />
+              <div class="opens" role="presentation" onclick={opener('boilers')}>
+                <TimeChart {...charts.boilers.style} lines={lines('boilers')} from={day} to={nowS} legend={false} height={ch} fontPx={axisPx} />
+              </div>
             </div>
             <div>
               <div class="half-head">
-                <span class="muted">{t('batteries')}</span>
+                <span class="muted"><ChartTitle title={t('batteries')} onopen={opener('batteries')} /></span>
                 <span>
                   <b class={{ stale: charging.stale }} style:color={COLORS.charging} title={t('batteryCharging')}>{mw(charging.value)}</b>
                   <b class={{ stale: discharging.stale }} style:color={COLORS.discharging} title={t('batteryDischarging')}>{mw(discharging.value)}</b>
                   <span class="muted">MW</span>
                 </span>
               </div>
-              <TimeChart lines={batteryLines} from={day} to={nowS} yMin={0} minRange={50} legend={false} height={ch} fontPx={axisPx} />
+              <div class="opens" role="presentation" onclick={opener('batteries')}>
+                <TimeChart {...charts.batteries.style} lines={lines('batteries')} from={day} to={nowS} legend={false} height={ch} fontPx={axisPx} />
+              </div>
             </div>
           </div>
         {/snippet}
@@ -585,7 +551,7 @@
 
     <!-- Column 4: frequency, inertia, prices -->
     <div class="col">
-      <WallTile title={t('controlFrequency')} alert={freqAlert ? 'red' : null}>
+      <WallTile title={t('controlFrequency')} onopen={opener('frequency')} alert={freqAlert ? 'red' : null}>
         {#snippet headline()}
           <span class={['hl', { stale: freq.stale }]}>
             {freq.value == null ? '–' : `${formatNumber(freq.value, lang, 3)} Hz`}
@@ -593,20 +559,17 @@
         {/snippet}
         {#snippet children(_w, h)}
           <TimeChart
-            lines={[line(SERIES.frequency.key, t('frequency'), freqAlert ? '#FFFFFF' : COLORS.frequency, sixHours)]}
+            {...charts.frequency.style}
+            lines={recolour('frequency', freqAlert ? '#FFFFFF' : null, { ...span, from: sixHours })}
             from={sixHours}
             to={nowS}
-            unit="Hz"
-            format={(v, l) => formatNumber(v, l as 'fi', 2)}
-            band={NORMAL_FREQUENCY}
-            minRange={0.2}
             legend={false}
             height={h}
             fontPx={axisPx}
           />
         {/snippet}
       </WallTile>
-      <WallTile title={t('controlInertia')} alert={inertiaAlert}>
+      <WallTile title={t('controlInertia')} onopen={opener('inertia')} alert={inertiaAlert}>
         {#snippet headline()}
           {#if inertiaAlert}
             <span class="hl-label">{inertiaAlert === 'red' ? t('inertiaVeryLow') : t('inertiaLow')}</span>
@@ -617,19 +580,17 @@
         {/snippet}
         {#snippet children(_w, h)}
           <TimeChart
-            lines={[line(SERIES.kinetic.key, t('kineticEnergy'), inertiaAlert === 'red' ? '#FFFFFF' : inertiaAlert === 'yellow' ? '#1A1C1E' : COLORS.kinetic, day)]}
+            {...charts.inertia.style}
+            lines={recolour('inertia', inertiaAlert === 'red' ? '#FFFFFF' : inertiaAlert === 'yellow' ? '#1A1C1E' : null)}
             from={day}
             to={nowS}
-            unit="GWs"
-            minRange={20}
-            thresholds={inertiaThresholds}
             legend={false}
             height={h}
             fontPx={axisPx}
           />
         {/snippet}
       </WallTile>
-      <WallTile title={t('dayAheadTitle')}>
+      <WallTile title={t('dayAheadTitle')} onopen={opener('dayAhead')}>
         {#snippet headline()}
           {#if days.today.periods.length}
             <span class="hl-label muted">
@@ -663,6 +624,10 @@
     </div>
   </div>
 </div>
+
+{#if openChart}
+  <ChartDialog chart={charts[openChart]} initial={history} height={Math.max(220, vh - fontPx * 14)} fontPx={Math.round(fontPx * 0.9)} onclose={() => (openChart = null)} />
+{/if}
 
 {#if outagesOpen}
   <OutagesDialog type={outagesType} onclose={() => (outagesOpen = false)} />
@@ -823,8 +788,11 @@
   .map { --chip-font: clamp(0.7rem, 2.9cqi, 1rem); }
   .hl { font-size: 1.5rem; font-weight: 700; color: var(--on-surface); }
   .hl-label { font-size: 0.8rem; margin-right: 0.5rem; font-weight: 600; }
+  .hl-note { font-size: 0.95rem; font-weight: 600; }
   .hl.now { color: #e08e00; }
   .stale { color: var(--faint) !important; }
+  .opens { cursor: pointer; }
+  .idle .opens { cursor: none; }
 
   .days { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.8rem; height: 100%; }
   .days.both { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -1,6 +1,7 @@
 import type { History, Snapshot } from './model';
-import { FORECAST_KEYS, productionTypes, type ProductionType } from './registry';
+import { FORECAST_KEYS, SERIES, productionTypes, type ProductionType } from './registry';
 import { between, lastChange, points, valueAt, type Points } from './series';
+import { reading } from './system';
 import { isStale, parseTime } from './transfers';
 
 /** Same rules as the app's domain/Production.kt. */
@@ -177,4 +178,12 @@ export function windVsForecast(snapshot: Snapshot | null, history: History | nul
   if (!wind || wind.mw == null || !wind.time || wind.stale) return null;
   const forecast = valueAt(points(history, FORECAST_KEYS.wind), wind.time.getTime() / 1000, 15 * 60);
   return forecast == null ? null : wind.mw - forecast;
+}
+
+/** How far consumption is above (+) or below (−) Fingrid's consumption forecast, in MW, by the same rules as [windVsForecast]. */
+export function consumptionVsForecast(snapshot: Snapshot | null, history: History | null, now: Date): number | null {
+  const consumption = reading(snapshot, SERIES.consumption, now);
+  if (consumption.value == null || !consumption.time || consumption.stale) return null;
+  const forecast = valueAt(points(history, FORECAST_KEYS.consumption), consumption.time.getTime() / 1000, 15 * 60);
+  return forecast == null ? null : consumption.value - forecast;
 }
