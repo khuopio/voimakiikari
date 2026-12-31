@@ -10,7 +10,7 @@ import java.time.Instant
 /**
  * Time-series store on SQLite. Times are stored as epoch seconds (UTC).
  *
- * - `samples`: measured values at full resolution, kept 48 h.
+ * - `samples`: measured values at full resolution, kept 7 days ([FULL_RETENTION]).
  * - `samples_15m`: 15-minute averages of measured values, kept 30 days.
  * - `forecasts`: forecasts and published-ahead capacities; a newer fetch replaces the value for the same period.
  * - `prices`: day-ahead (and later imbalance) prices.
@@ -92,6 +92,20 @@ class Store(private val path: String) : AutoCloseable {
         datasetId, from.epochSecond, to.epochSecond,
     )
 
+    /**
+     * Every stored reading, unaveraged. Before the oldest reading still stored in the range, the 15-minute
+     * averages, so the range has no hole where the readings themselves are gone.
+     */
+    fun samplesFull(datasetId: Int, from: Instant, to: Instant): List<Point> {
+        val readings = samples(datasetId, from, to)
+        val first = readings.firstOrNull()?.start ?: return samples15m(datasetId, from, to)
+        val older = queryPoints(
+            "SELECT start_utc, value FROM samples_15m WHERE dataset_id = ? AND start_utc >= ? AND start_utc <= ? ORDER BY start_utc",
+            datasetId, from.epochSecond, first.epochSecond - 900,
+        )
+        return older + readings
+    }
+
     /** 15-minute averages, using `samples` where it still holds data and `samples_15m` before that. */
     fun samples15m(datasetId: Int, from: Instant, to: Instant): List<Point> {
         val stored = queryPoints(
@@ -158,11 +172,12 @@ class Store(private val path: String) : AutoCloseable {
 
     /**
      * Rolls full-resolution samples into 15-minute averages, then applies retention:
-     * 48 h for samples and forecasts (future forecasts are kept), 30 days for 15-minute averages and prices.
+     * 7 days for samples and forecasts (future forecasts are kept), 30 days for 15-minute averages and prices.
      */
-    fun maintain(now: Instant, fullRetention: Duration = Duration.ofHours(48), coarseRetention: Duration = Duration.ofDays(30)) =
+    fun maintain(now: Instant, fullRetention: Duration = FULL_RETENTION, coarseRetention: Duration = Duration.ofDays(30)) =
         synchronized(lock) {
-            val fullCutoff = now.minus(fullRetention).epochSecond
+            // On a quarter-hour boundary, so a half-deleted quarter is never averaged again from what is left of it.
+            val fullCutoff = Math.floorDiv(now.minus(fullRetention).epochSecond, 900L) * 900
             val coarseCutoff = now.minus(coarseRetention).epochSecond
             val lastCompleteBucket = (now.epochSecond / 900) * 900
             conn.autoCommit = false
@@ -239,5 +254,10 @@ class Store(private val path: String) : AutoCloseable {
                 buildList { while (rs.next()) add(Point(Instant.ofEpochSecond(rs.getLong(1)), rs.getDouble(2))) }
             }
         }
+    }
+
+    companion object {
+        /** How long every reading is kept before only its 15-minute average remains. */
+        val FULL_RETENTION: Duration = Duration.ofDays(7)
     }
 }

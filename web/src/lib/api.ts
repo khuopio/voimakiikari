@@ -58,6 +58,12 @@ export async function fetchSnapshot(signal?: AbortSignal): Promise<Snapshot> {
 
 export const TRANSFER_KEYS = borders.map((b) => flowKey(b.code));
 
+/** The last 7 days as every stored reading, not 15-minute averages, for at most 10 series. */
+export async function fetchFullWeek(keys: string[]): Promise<History> {
+  if (DEMO) return (await import('../mock/demo')).demoHistory(keys, '7d', new Date(), true);
+  return getJson<History>(`/history?${new URLSearchParams({ series: keys.join(','), range: '7d', resolution: 'full' })}`);
+}
+
 /** [view] names the tab, for usage counts; leave it out for a second load in the same tab. */
 export async function fetchHistory(keys: string[], range: HistoryRange, view?: View, signal?: AbortSignal): Promise<History> {
   if (DEMO) return (await import('../mock/demo')).demoHistory(keys, range, new Date());

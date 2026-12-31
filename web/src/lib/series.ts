@@ -36,6 +36,29 @@ export function between(p: Points, from: number, to = Infinity): Points {
   return { t, v };
 }
 
+/** The usual step between times: the median. */
+export function usualStep(t: number[]): number {
+  const steps = t.slice(1).map((x, i) => x - t[i]).sort((a, b) => a - b);
+  return steps.length ? steps[Math.floor(steps.length / 2)] : 0;
+}
+
+/** True when [t] starts with 15-minute averages and goes on with closer readings (see the server's resolution=full). */
+export function startsCoarse(t: number[]): boolean {
+  return t.length > 2 && t[1] - t[0] >= 900 && usualStep(t.slice(-20)) < 900;
+}
+
+/**
+ * Whether values are missing between t[i - 1] and t[i]: more than four usual steps, and longer than the
+ * steps on both sides. The second rule keeps older 15-minute averages joined up when newer readings
+ * in the same series are a minute apart.
+ */
+export function isGap(t: number[], i: number, step: number): boolean {
+  const d = t[i] - t[i - 1];
+  if (step <= 0 || d <= 4 * step) return false;
+  const beside = Math.max(i >= 2 ? t[i - 1] - t[i - 2] : 0, i + 1 < t.length ? t[i + 1] - t[i] : 0);
+  return d >= 1800 || d > 2 * beside;
+}
+
 /** Latest value minus the one before it: the change over one period. */
 export function lastChange(p: Points): number | null {
   const n = p.t.length;

@@ -17,6 +17,7 @@
   import 'uplot/dist/uPlot.min.css';
   import { i18n, t } from '../lib/i18n.svelte';
   import { formatMw, formatTime } from '../lib/format';
+  import { isGap, usualStep } from '../lib/series';
 
   let {
     lines,
@@ -30,6 +31,7 @@
     unit = 'MW',
     format,
     band,
+    markOutside = false,
     nowLine,
     yMin,
     minRange = 0,
@@ -53,6 +55,8 @@
     format?: (v: number, lang: string) => string;
     /** A shaded range of normal values, such as 49.9–50.1 Hz. */
     band?: [number, number];
+    /** Put a red dot on every reading outside [band], so a one-minute dip is seen in a week of data. */
+    markOutside?: boolean;
     /** Epoch seconds of a vertical "now" line, for charts that reach into the forecast. */
     nowLine?: number;
     /** Where the y axis starts, such as 0 for power that is never negative. */
@@ -84,13 +88,12 @@
    * an outage shows as a gap and is not bridged.
    */
   function withGaps(l: ChartLine): { t: number[]; v: (number | null)[]; shown: (number | null)[] } {
-    const steps = l.t.slice(1).map((x, i) => x - l.t[i]).sort((a, b) => a - b);
-    const step = steps.length ? steps[Math.floor(steps.length / 2)] : 0;
+    const step = usualStep(l.t);
     const t: number[] = [];
     const v: (number | null)[] = [];
     const shown: (number | null)[] = [];
     l.t.forEach((x, i) => {
-      if (i > 0 && step > 0 && x - l.t[i - 1] > 4 * step) {
+      if (i > 0 && isGap(l.t, i, step)) {
         t.push(l.t[i - 1] + step);
         v.push(null);
         shown.push(null);
@@ -282,6 +285,22 @@
             ctx.lineTo(u.bbox.left + u.bbox.width, y);
             ctx.stroke();
             ctx.restore();
+          },
+        ],
+        draw: [
+          (u) => {
+            if (!band || !markOutside) return;
+            u.ctx.save();
+            u.ctx.fillStyle = '#E53935';
+            for (let s = 1; s < u.data.length; s++) {
+              u.data[s].forEach((v, i) => {
+                if (v == null || (v >= band[0] && v <= band[1])) return;
+                u.ctx.beginPath();
+                u.ctx.arc(u.valToPos(u.data[0][i], 'x', true), u.valToPos(v, 'y', true), 3.5 * scale * devicePixelRatio, 0, 2 * Math.PI);
+                u.ctx.fill();
+              });
+            }
+            u.ctx.restore();
           },
         ],
         setCursor: [

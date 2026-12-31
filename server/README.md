@@ -1,6 +1,6 @@
 # server
 
-Cache server hosted under voimakiikari.net. It polls Fingrid (and, once a key exists, ENTSO-E) in tiers, keeps 48 h of samples at full resolution and 30 days at 15 minutes, and serves `/snapshot` and `/history` to the app. It is the only component that holds the API keys.
+Cache server hosted under voimakiikari.net. It polls Fingrid (and, once a key exists, ENTSO-E) in tiers, keeps 7 days of samples at full resolution and 30 days at 15 minutes, and serves `/snapshot` and `/history` to the app. It is the only component that holds the API keys.
 
 Kotlin 2.5, Ktor 3, SQLite. The dataset registry is in `../shared/registry` so the Android app can use the same module.
 
@@ -118,7 +118,7 @@ Outages in force now and those starting within `days` days (1–30, default 7), 
 | `series` | `flow.SE1,flow.SE3` or `87,89` | Registry keys or Fingrid IDs, at most 40. `price.dayAhead` is the ENTSO-E price; `nuclear.OL1`…`nuclear.OL3` are the Olkiluoto units (tvo.fi), `nuclear.LO1`, `nuclear.LO2` the Loviisa units (ENTSO-E). |
 | `range` | `6h`, `24h` (default), `48h`, `7d`, `30d` | Back from now; forecasts also include the next 48 h |
 | `from`, `to` | ISO-8601 instants | Instead of `range`, at most 32 days |
-| `resolution` | `auto` (default), `full`, `15m` | `auto` is full within 48 h and 15-minute averages beyond |
+| `resolution` | `auto` (default), `full`, `15m` | `auto` is full within 48 h and 15-minute averages beyond. `full` gives every stored reading for the last 7 days and 15-minute averages before that; beyond 48 h it takes at most 10 series |
 
 ```json
 {"from": "...", "to": "...", "resolution": "full",

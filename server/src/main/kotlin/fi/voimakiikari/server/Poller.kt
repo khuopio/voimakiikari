@@ -197,6 +197,7 @@ class Poller(
     }
 
     companion object {
+        /** How far back a series with nothing newer stored is asked for, and `/history` is unaveraged by default. */
         val RETENTION: Duration = Duration.ofHours(48)
         val FORECAST_HORIZON: Duration = Duration.ofHours(48)
         private val INITIAL_BACKOFF: Duration = Duration.ofSeconds(30)
