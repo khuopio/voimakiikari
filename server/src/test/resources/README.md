@@ -10,3 +10,4 @@ When you have a key, replace them with recordings, for example:
 - `fingrid-87-page1.json`, `fingrid-87-page2.json`: dataset 87 split over two pages.
 - `entsoe-a44-a03.xml`: an ENTSO-E day-ahead price document using curve type A03, where repeated prices are left out.
 - `entsoe-ack.xml`: ENTSO-E's answer when no data is available yet.
+- `frequency-events.json`: real Fingrid data (CC BY 4.0) around midnight CET on 30 and 31 December 2026, as `/history` served it: the frequency deviations of those nights.

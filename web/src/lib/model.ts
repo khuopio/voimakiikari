@@ -132,6 +132,56 @@ export interface TransmissionOutage {
   reason?: string | null;
 }
 
+/** A series before and after a frequency event, in MW. */
+export interface SeriesChange {
+  key: string;
+  beforeMw: number;
+  afterMw: number;
+}
+
+/** An unplanned outage in the Nordic countries or on their links that began around a frequency event. */
+export interface NordicOutage {
+  /** A bidding zone such as SE3, or a link such as NO2–DE. */
+  place: string;
+  name: string;
+  /** Null for a link: its message does not tell what was lost. */
+  mw?: number | null;
+  link?: boolean;
+  start?: string | null;
+  reason?: string | null;
+}
+
+/** Frequency outside 49.9–50.1 Hz, or a sudden jump (server/…/FrequencyEvents.kt). */
+export interface FrequencyEvent {
+  start: string;
+  end: string;
+  /** False while the readings after the event are still coming in. */
+  settled?: boolean;
+  /** One-minute readings outside the band; 0 for a jump inside it. */
+  readingsOutside?: number;
+  direction: 'over' | 'under';
+  extremeHz: number;
+  sudden?: boolean;
+  /** The readings around the change that the figures below explain. */
+  change?: { from: string; fromHz: number; to: string; toHz: number } | null;
+  marketBoundary?: 'day' | 'hour' | 'quarter' | null;
+  kineticEnergyGws?: number | null;
+  cause?: 'finland' | 'partly' | 'elsewhere' | 'unknown';
+  /** How much more (or less) Finland fed the Nordic grid, positive when it pushed frequency the way it went. */
+  finlandMw?: number | null;
+  /** The imbalance it takes at least to move the frequency this much. */
+  neededMw?: number | null;
+  changes?: SeriesChange[];
+  /** Null until ENTSO-E has been asked. */
+  nordic?: { checkedAt?: string | null; queries?: number; failed?: number; outages: NordicOutage[] } | null;
+}
+
+export interface EventList {
+  generatedAt?: string | null;
+  days?: number | null;
+  events: FrequencyEvent[];
+}
+
 export interface OutageList {
   generatedAt?: string | null;
   updated?: string | null;

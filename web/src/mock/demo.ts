@@ -1,4 +1,4 @@
-import type { History, HistoryRange, Outage, OutageList, Snapshot, TransmissionOutage } from '../lib/model';
+import type { EventList, History, HistoryRange, Outage, OutageList, Snapshot, TransmissionOutage } from '../lib/model';
 import { helsinkiMidnight } from '../lib/production';
 
 /**
@@ -249,4 +249,33 @@ function demoOutageSummary(now: Date): Snapshot['outages'] {
 
 export function demoOutages(now: Date): OutageList {
   return { generatedAt: now.toISOString(), updated: now.toISOString(), days: 7, alertMw: 300, outages: demoOutageList(now).filter((o) => Date.parse(o.start ?? '') < now.getTime() + 7 * 86400_000), transmission: demoTransmission(now) };
+}
+
+/** Made-up frequency events: one from elsewhere at a market change, one caused in Finland, one jump inside the band. */
+export function demoEvents(now: Date): EventList {
+  const h = 3600_000;
+  const at = (hours: number, minutes = 0) => new Date(Math.floor(now.getTime() / h) * h + hours * h + minutes * 60_000 - 9_000).toISOString();
+  return {
+    generatedAt: now.toISOString(),
+    days: 7,
+    events: [
+      {
+        start: at(-5), end: at(-5, 24), settled: true, readingsOutside: 11, direction: 'over', extremeHz: 50.147, sudden: true, marketBoundary: 'hour',
+        cause: 'elsewhere', finlandMw: 51, neededMw: 732,
+        changes: [{ key: 'flow.SE3', beforeMw: -330, afterMw: -201 }, { key: 'flow.SE1', beforeMw: -1853, afterMw: -1934 }, { key: 'flow.EE', beforeMw: 987, afterMw: 946 }],
+        nordic: { checkedAt: at(-4), queries: 24, failed: 0, outages: [] },
+      },
+      {
+        start: at(-30, 17), end: at(-30, 22), settled: true, readingsOutside: 5, direction: 'under', extremeHz: 49.842, sudden: true, marketBoundary: null,
+        cause: 'finland', finlandMw: 905, neededMw: 850,
+        changes: [{ key: 'prod.nuclear', beforeMw: 4238, afterMw: 3348 }, { key: 'flow.SE1', beforeMw: -900, afterMw: -1790 }],
+        nordic: { checkedAt: at(-29), queries: 35, failed: 0, outages: [{ place: 'FI', name: 'Demo reactor 1', mw: 890, link: false, start: at(-30, 17), reason: 'Demo' }] },
+      },
+      {
+        start: at(-50, 30), end: at(-50, 30), settled: true, readingsOutside: 0, direction: 'under', extremeHz: 49.92, sudden: true, marketBoundary: 'quarter',
+        cause: 'partly', finlandMw: 160, neededMw: 510, changes: [{ key: 'sys.consumption', beforeMw: 10100, afterMw: 10250 }],
+        nordic: { checkedAt: at(-49), queries: 35, failed: 2, outages: [] },
+      },
+    ],
+  };
 }

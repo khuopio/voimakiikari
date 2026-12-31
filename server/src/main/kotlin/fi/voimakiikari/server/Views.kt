@@ -20,7 +20,7 @@ import kotlin.math.abs
 private val flowSign: Map<Int, Int> = Registry.borders.associate { it.flowDatasetId to it.sign }
 
 /** Applies the registry's sign so every flow reads positive = export from Finland. */
-private fun signed(datasetId: Int, value: Double) = value * (flowSign[datasetId] ?: 1)
+internal fun signed(datasetId: Int, value: Double) = value * (flowSign[datasetId] ?: 1)
 
 /**
  * Builds `/snapshot`: the latest value of everything, in the shape from the spec's

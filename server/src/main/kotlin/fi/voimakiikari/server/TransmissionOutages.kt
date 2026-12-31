@@ -125,33 +125,44 @@ class EntsoeTransmissionClient(
         val acks = mutableListOf<String>()
         for ((code, eic) in FinnishBorders.neighbours) {
             for ((inArea, outArea) in listOf(eic to FinnishBorders.FI, FinnishBorders.FI to eic)) {
-                var offset = 0
-                while (offset <= MAX_OFFSET) {
-                    val response = http.get(baseUrl) {
-                        parameter("documentType", "A78")
-                        parameter("In_Domain", inArea)
-                        parameter("Out_Domain", outArea)
-                        parameter("periodStart", EntsoePriceSource.PERIOD_FORMAT.format(from))
-                        parameter("periodEnd", EntsoePriceSource.PERIOD_FORMAT.format(to))
-                        if (offset > 0) parameter("offset", offset)
-                        parameter("securityToken", token)
-                    }
-                    val texts = OutageParser.documents(response.bodyAsBytes())
-                    val ack = texts.singleOrNull()?.takeIf { it.contains("Acknowledgement_MarketDocument") }
-                    if (ack != null) {
-                        if (offset == 0) acks += "$code ${if (outArea == FinnishBorders.FI) "export" else "import"}: ${EntsoeUnitClient.ackReason(ack)}"
-                        break
-                    }
-                    if (response.status.value !in 200..299) throw IllegalStateException("ENTSO-E answered HTTP ${response.status.value} for A78 $code")
-                    texts.forEach { all += TransmissionParser.parse(it) }
-                    docs += texts.size
-                    if (texts.size < EntsoeOutageClient.PAGE_SIZE) break
-                    offset += EntsoeOutageClient.PAGE_SIZE
-                }
+                val answer = fetchDirection(inArea, outArea, from, to)
+                all += answer.outages
+                docs += answer.documents
+                answer.ack?.let { acks += "$code ${if (outArea == FinnishBorders.FI) "export" else "import"}: $it" }
             }
         }
         lastNote = (listOf("A78: $docs documents") + acks.take(2)).joinToString("; ")
         return all
+    }
+
+    /** [ack] is ENTSO-E's reason when it had nothing for the direction. */
+    class Answer(val outages: List<TransmissionOutage>, val documents: Int, val ack: String?)
+
+    /** Messages for one direction, from [outArea] to [inArea], overlapping [from, to). */
+    suspend fun fetchDirection(inArea: String, outArea: String, from: Instant, to: Instant): Answer {
+        val outages = mutableListOf<TransmissionOutage>()
+        var docs = 0
+        var offset = 0
+        while (offset <= MAX_OFFSET) {
+            val response = http.get(baseUrl) {
+                parameter("documentType", "A78")
+                parameter("In_Domain", inArea)
+                parameter("Out_Domain", outArea)
+                parameter("periodStart", EntsoePriceSource.PERIOD_FORMAT.format(from))
+                parameter("periodEnd", EntsoePriceSource.PERIOD_FORMAT.format(to))
+                if (offset > 0) parameter("offset", offset)
+                parameter("securityToken", token)
+            }
+            val texts = OutageParser.documents(response.bodyAsBytes())
+            val ack = texts.singleOrNull()?.takeIf { it.contains("Acknowledgement_MarketDocument") }
+            if (ack != null) return Answer(outages, docs, EntsoeUnitClient.ackReason(ack).takeIf { offset == 0 })
+            if (response.status.value !in 200..299) throw IllegalStateException("ENTSO-E answered HTTP ${response.status.value} for A78 $outArea to $inArea")
+            texts.forEach { outages += TransmissionParser.parse(it) }
+            docs += texts.size
+            if (texts.size < EntsoeOutageClient.PAGE_SIZE) break
+            offset += EntsoeOutageClient.PAGE_SIZE
+        }
+        return Answer(outages, docs, null)
     }
 
     private companion object {

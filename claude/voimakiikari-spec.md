@@ -52,7 +52,7 @@ Diagram (in the original doc), described in text:
 
 Details:
 
-- **Cache server:** a single small service, hosted under voimakiikari.net, with a scheduler, a time-series store and two read endpoints, `/snapshot` and `/history`. Built in Kotlin with Ktor and SQLite; the endpoint formats are documented in `server/README.md`. The dataset registry is a shared Kotlin module in `shared/registry`, used by the server and later the app.
+- **Cache server:** a single small service, hosted under voimakiikari.net, with a scheduler, a time-series store and read endpoints, mainly `/snapshot` and `/history`. Built in Kotlin with Ktor and SQLite; the endpoint formats are documented in `server/README.md`. The dataset registry is a shared Kotlin module in `shared/registry`, used by the server and later the app.
 - **App:** Kotlin, Jetpack Compose, Retrofit, Room and WorkManager. Data flows one way, from the repository to ViewModels as `StateFlow`.
 - **Own-key fallback:** a setting where the user pastes a Fingrid key. The app then polls a reduced set of series directly and hides the Market price chart.
 

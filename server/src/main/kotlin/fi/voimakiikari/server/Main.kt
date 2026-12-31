@@ -68,6 +68,16 @@ fun main() {
     }
     outages?.let { scope.launch { it.run() } }
 
+    val nordic = config.entsoeApiKey?.let { key ->
+        val transmission = EntsoeTransmissionClient(http, config.entsoeBaseUrl, key)
+        NordicOutageSearch(
+            production = { area, from, to -> EntsoeOutageClient(http, config.entsoeBaseUrl, key, area).fetch(from, to) },
+            link = { inArea, outArea, from, to -> transmission.fetchDirection(inArea, outArea, from, to).outages },
+        )
+    }
+    val events = FrequencyEventLog(store, clock, nordic?.let { it::find })
+    scope.launch { events.run() }
+
     val usage = if (config.usageStatsEnabled) UsageStats(store, clock) else null
     usage?.let { u ->
         scope.launch {
@@ -89,7 +99,7 @@ fun main() {
         }
     }
 
-    val state = ServerState(store, clock, poller, limiter, priceSource.name, historyPerMinute = config.historyPerMinute, prices = pricePoller, tvo = tvo, units = units, outages = outages,
+    val state = ServerState(store, clock, poller, limiter, priceSource.name, historyPerMinute = config.historyPerMinute, prices = pricePoller, tvo = tvo, units = units, outages = outages, events = events,
         usage = usage, releases = releases, statsPath = config.statsPath, statsPassword = config.statsPassword,
     )
     val server = embeddedServer(ServerCIO, port = config.port, host = "0.0.0.0") { module(state) }

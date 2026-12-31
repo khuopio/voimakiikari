@@ -1,4 +1,4 @@
-import type { History, HistoryRange, OutageList, Snapshot } from './model';
+import type { EventList, History, HistoryRange, OutageList, Snapshot } from './model';
 import { borders, flowKey } from './registry';
 
 /**
@@ -75,4 +75,10 @@ export async function fetchHistory(keys: string[], range: HistoryRange, view?: V
 export async function fetchOutages(days = 7, signal?: AbortSignal): Promise<OutageList> {
   if (DEMO) return (await import('../mock/demo')).demoOutages(new Date());
   return getJson<OutageList>(`/outages?days=${days}`, signal);
+}
+
+/** Frequency events that began in the last [days] days, newest first. */
+export async function fetchEvents(days = 7, signal?: AbortSignal): Promise<EventList> {
+  if (DEMO) return (await import('../mock/demo')).demoEvents(new Date());
+  return getJson<EventList>(`/events?days=${days}`, signal);
 }

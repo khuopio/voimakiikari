@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { DEMO, fetchHistory, TRANSFER_KEYS } from '../lib/api';
+  import { DEMO, fetchEvents, fetchHistory, TRANSFER_KEYS } from '../lib/api';
   import { i18n, localName, setLang, t, type Key } from '../lib/i18n.svelte';
   import { formatChange, formatMw, formatNumber, formatPercent, formatTime } from '../lib/format';
   import { live } from '../lib/live.svelte';
   import { convertPrice, currentPeriod, loadPriceSettings, priceDays } from '../lib/market';
-  import type { History } from '../lib/model';
+  import type { FrequencyEvent, History } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
   import { CONSUMPTION_KEY, FORECAST_KEYS, PRICE_KEYS, PRODUCTION_KEY, REGULATION_KEYS, SERIES, productionTypes } from '../lib/registry';
   import { consumptionVsForecast, productionSummary, reactorRows, reactors, windVsForecast } from '../lib/production';
   import { outageAlerts, outageLevel, outageName, reactorOutages, typeOutages } from '../lib/outages';
+  import { recentEvents } from '../lib/events';
   import { points } from '../lib/series';
   import { statusSummary } from '../lib/status';
   import { frequencyLevel, inertiaLevel, reading } from '../lib/system';
@@ -23,6 +24,7 @@
   import TransferMap from '../components/TransferMap.svelte';
   import WallTile from '../components/WallTile.svelte';
   import Credits from '../components/Credits.svelte';
+  import EventsDialog from '../components/EventsDialog.svelte';
   import OutagesDialog from '../components/OutagesDialog.svelte';
 
   const KEYS = [
@@ -54,6 +56,18 @@
     }
   }
   $effect(() => pollWhileVisible(load, 3 * 60_000));
+
+  // Frequency deviations; null until loaded, or for a server without the log.
+  let events = $state.raw<FrequencyEvent[] | null>(null);
+  let eventsOpen = $state(false);
+  async function loadEvents() {
+    try {
+      events = (await fetchEvents()).events;
+    } catch {
+      // The frequency tile keeps the last count.
+    }
+  }
+  $effect(() => pollWhileVisible(loadEvents, 3 * 60_000));
 
   // Screen size: the page is laid out for 1920 × 1080 and scaled with the root font size.
   let vw = $state(window.innerWidth);
@@ -170,6 +184,7 @@
   );
   const states = $derived(borderStates(live.snapshot, now));
   const net = $derived(netPosition(states, live.snapshot?.consumptionMw));
+  const eventCount = $derived(events ? recentEvents(events, now).length : null);
   const freq = $derived(reading(live.snapshot, SERIES.frequency, now));
   const kinetic = $derived(reading(live.snapshot, SERIES.kinetic, now));
   const co2 = $derived(reading(live.snapshot, SERIES.co2Consumed, now));
@@ -553,6 +568,9 @@
     <div class="col">
       <WallTile title={t('controlFrequency')} onopen={opener('frequency')} alert={freqAlert ? 'red' : null}>
         {#snippet headline()}
+          {#if eventCount != null}
+            <button class="events-link" aria-haspopup="dialog" title={t('eventsOpen')} onclick={() => (eventsOpen = true)}>{eventCount === 1 ? t('eventsCountOne') : t('eventsCount', eventCount)} ›</button>
+          {/if}
           <span class={['hl', { stale: freq.stale }]}>
             {freq.value == null ? '–' : `${formatNumber(freq.value, lang, 3)} Hz`}
           </span>
@@ -627,6 +645,10 @@
 
 {#if openChart}
   <ChartDialog chart={charts[openChart]} initial={history} height={Math.max(220, vh - fontPx * 14)} fontPx={Math.round(fontPx * 0.9)} onclose={() => (openChart = null)} />
+{/if}
+
+{#if eventsOpen && events}
+  <EventsDialog {events} onclose={() => (eventsOpen = false)} />
 {/if}
 
 {#if outagesOpen}
@@ -788,6 +810,9 @@
   .map { --chip-font: clamp(0.7rem, 2.9cqi, 1rem); }
   .hl { font-size: 1.5rem; font-weight: 700; color: var(--on-surface); }
   .hl-label { font-size: 0.8rem; margin-right: 0.5rem; font-weight: 600; }
+  .events-link { background: none; border: none; padding: 0; margin-right: 0.6rem; font-size: 0.85rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+  .events-link:hover { text-decoration: underline; }
+  .idle .events-link { cursor: none; }
   .hl-note { font-size: 0.95rem; font-weight: 600; }
   .hl.now { color: #e08e00; }
   .stale { color: var(--faint) !important; }
