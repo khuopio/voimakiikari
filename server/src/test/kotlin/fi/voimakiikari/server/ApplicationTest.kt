@@ -106,6 +106,17 @@ class ApplicationTest {
     }
 
     @Test
+    fun fullResolutionOver7DaysTakesFewSeries() = testApplication {
+        application { module(ServerState(seededStore(), clock, null, null, "none")) }
+        val h = obj(client.get("/history?series=flow.SE1&range=7d&resolution=full").bodyAsText())
+        assertEquals("full", h["resolution"]!!.jsonPrimitive.content)
+        assertEquals(listOf(-700.0, -812.0), h["series"]!!.jsonObject["flow.SE1"]!!.jsonObject["v"]!!.jsonArray.map { it.jsonPrimitive.double })
+        val eleven = List(11) { "flow.SE1" }.joinToString(",")
+        assertEquals(HttpStatusCode.BadRequest, client.get("/history?series=$eleven&range=7d&resolution=full").status)
+        assertEquals(HttpStatusCode.OK, client.get("/history?series=$eleven&range=24h&resolution=full").status)
+    }
+
+    @Test
     fun historyUses15MinutesBeyond48Hours() = testApplication {
         application { module(ServerState(seededStore(), clock, null, null, "none")) }
         val h = obj(client.get("/history?series=flow.SE1&range=7d").bodyAsText())

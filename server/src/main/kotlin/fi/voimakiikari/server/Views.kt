@@ -145,6 +145,7 @@ class BadRequestException(message: String) : Exception(message)
  *   `price.dayAhead` selects the ENTSO-E day-ahead price, `nuclear.OL1`…`nuclear.OL3` the Olkiluoto units (tvo.fi) and `nuclear.LO1`, `nuclear.LO2` the Loviisa units (ENTSO-E).
  * - `range`: `6h`, `24h`, `48h`, `7d` or `30d` (default `24h`), or `from` and `to` as ISO-8601 instants.
  * - `resolution`: `full`, `15m` or `auto` (default). `auto` is full within the last 48 h and 15-minute beyond.
+ *   `full` goes back 7 days, with 15-minute averages before that; past 48 h it takes at most 10 series.
  *
  * Each series is columnar to keep the payload small: `t` holds epoch seconds of period starts, `v` the values.
  */
@@ -161,6 +162,10 @@ class HistoryBuilder(private val store: Store, private val clock: Clock) {
             "full", "15m" -> r
             "auto" -> if (!from.isBefore(now.minus(Poller.RETENTION))) "full" else "15m"
             else -> throw BadRequestException("resolution must be full, 15m or auto")
+        }
+        // Long spans of every reading are big, so few series at a time.
+        if (resolution == "full" && from.isBefore(now.minus(Poller.RETENTION)) && keys.size > MAX_LONG_FULL_SERIES) {
+            throw BadRequestException("at most $MAX_LONG_FULL_SERIES series per request with resolution=full beyond 48 h")
         }
 
         return buildJsonObject {
@@ -187,7 +192,7 @@ class HistoryBuilder(private val store: Store, private val clock: Clock) {
         val points = when {
             ds.kind == Kind.FORECAST -> store.forecasts(ds.id, from, to)
             resolution == "15m" -> store.samples15m(ds.id, from, to)
-            else -> store.samples(ds.id, from, to)
+            else -> store.samplesFull(ds.id, from, to)
         }
         val adjust = ds.category == Category.BORDER_FLOW
         put("id", ds.id)
@@ -235,6 +240,7 @@ class HistoryBuilder(private val store: Store, private val clock: Clock) {
             "7d" to Duration.ofDays(7),
             "30d" to Duration.ofDays(30),
         )
+        const val MAX_LONG_FULL_SERIES = 10
         private val MAX_SPAN: Duration = Duration.ofDays(32)
     }
 }

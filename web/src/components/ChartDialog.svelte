@@ -1,10 +1,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { fetchHistory } from '../lib/api';
-  import { t } from '../lib/i18n.svelte';
+  import { fetchFullWeek, fetchHistory } from '../lib/api';
+  import { formatNumber } from '../lib/format';
+  import { i18n, t } from '../lib/i18n.svelte';
   import { live } from '../lib/live.svelte';
   import type { History, HistoryRange } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
+  import { startsCoarse } from '../lib/series';
   import { chartSpan, RANGE_HOURS, type WallChart } from '../lib/wallCharts';
   import RangeChips from './RangeChips.svelte';
   import TimeChart from './TimeChart.svelte';
@@ -38,7 +40,7 @@
     failed = false;
     const stop = pollWhileVisible(async () => {
       try {
-        const history = await fetchHistory(keys, r);
+        const history = await (r === '7d' ? fetchFullWeek(keys) : fetchHistory(keys, r));
         if (!current) return;
         loaded = { range: r, history };
         failed = false;
@@ -58,7 +60,10 @@
   const span = $derived(chartSpan(chart, range, nowS, history));
   const lines = $derived(chart.lines(history, span));
   const notes = $derived(
-    [range === '7d' && chart.future !== 'prices' ? t('chart7dAverages') : null, range === '7d' && chart.future === 'forecast' ? t('chart7dForecast') : null].filter(Boolean),
+    [
+      chart.style.band ? t('chartOutside', chart.style.band.map((v) => formatNumber(v, i18n.lang, 1)).join('–')) : null,
+      range === '7d' && lines.some((l) => startsCoarse(l.t)) ? t('chartOldAverages') : null,
+    ].filter(Boolean),
   );
 
   let dialog: HTMLDialogElement;
@@ -88,7 +93,7 @@
     </div>
     <div class="plot" style:min-height="{height}px">
       {#if history}
-        <TimeChart {...chart.style} {lines} from={span.from} to={span.to} nowLine={span.to > nowS ? nowS : undefined} toggle={lines.length > 2} {height} {fontPx} />
+        <TimeChart {...chart.style} markOutside {lines} from={span.from} to={span.to} nowLine={span.to > nowS ? nowS : undefined} toggle={lines.length > 2} {height} {fontPx} />
       {:else}
         <p class="muted" role="status">{failed ? t('controlNoData') : t('loading')}</p>
       {/if}

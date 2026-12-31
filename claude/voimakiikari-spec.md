@@ -46,7 +46,7 @@ The server polls Fingrid and ENTSO-E and serves one compact snapshot; the app on
 Diagram (in the original doc), described in text:
 
 - Sources: Fingrid open data (about 30 series, 3 min to 1 h; API key, 10,000 calls a day) and ENTSO-E Transparency (day-ahead prices, XML). Both feed the cache server.
-- Cache server: polls the sources in tiers, stores 48 h of samples, serves snapshot and history, holds both API keys. It feeds the Android app.
+- Cache server: polls the sources in tiers, stores 7 days of samples, serves snapshot and history, holds both API keys. It feeds the Android app.
 - Android app layers, top to bottom: Retrofit client, Room cache, Repository, ViewModels, Compose UI (widget later).
 - Fallback path: with a personal API key, the app calls Fingrid directly, bypassing the server.
 
@@ -141,7 +141,7 @@ Rules:
 
 - **Derived values** (shares, 3-minute deltas, "other" production, fossil-free share) are computed in the app, never stored.
 - **Staleness:** each snapshot field carries its own timestamp. The app greys out any value older than three polling intervals.
-- **Retention:** the server keeps 48 hours at full resolution and 30 days at 15-minute resolution. The app keeps 48 hours in Room.
+- **Retention:** the server keeps 7 days at full resolution and 30 days at 15-minute resolution. The app keeps 48 hours in Room.
 
 Snapshot shape, with values from the reference screenshot:
 

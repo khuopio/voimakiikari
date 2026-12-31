@@ -186,10 +186,10 @@ export function demoSnapshot(now: Date): Snapshot {
   };
 }
 
-export function demoHistory(keys: string[], range: HistoryRange, now: Date): History {
+export function demoHistory(keys: string[], range: HistoryRange, now: Date, full = false): History {
   const end = latestPeriod(now);
   const start = end - HOURS[range] * 3600;
-  const step = range === '7d' ? 900 : 180;
+  const step = range === '7d' && !full ? 900 : 180;
   const series: History['series'] = {};
   for (const key of keys) {
     const t: number[] = [];
@@ -208,7 +208,7 @@ export function demoHistory(keys: string[], range: HistoryRange, now: Date): His
     }
     series[key] = { key, unit: 'MW', kind: forecast ? 'forecast' : 'measured', t, v };
   }
-  return { from: iso(start), to: iso(end), resolution: range === '7d' ? '15m' : 'full', series };
+  return { from: iso(start), to: iso(end), resolution: range === '7d' && !full ? '15m' : 'full', series };
 }
 
 /** Made-up outages: two unplanned now (one wind), one planned now, two coming. */
