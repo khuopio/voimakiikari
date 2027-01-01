@@ -179,6 +179,23 @@ class FrequencyEventsTest {
     }
 
     @Test
+    fun aFailedQueryIsMadeOnceMore() = runTest {
+        val e = FrequencyDetector.detect(minutes(*calm, 49.85)).single()
+        var tries = 0
+        val search = NordicOutageSearch(
+            production = { area, _, _ ->
+                if (area != NordicOutageSearch.ZONES["NO1"]) emptyList()
+                else if (tries++ == 0) error("HTTP 599") else listOf(outage("late", e.start, 700.0))
+            },
+            link = { _, _, _, _ -> emptyList() },
+        )
+        val found = search.find(e)
+        assertEquals(listOf("Unit late"), found.outages.map { it.name })
+        assertEquals(0, found.failed)
+        assertNull(found.lastError)
+    }
+
+    @Test
     fun nordicChecksFollowTheScheduleAndSurviveFailures() = runTest {
         val store = tempStore()
         val clock = MutableClock(t0.plusSeconds(20 * 60))

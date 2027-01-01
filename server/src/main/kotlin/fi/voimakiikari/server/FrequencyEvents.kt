@@ -13,8 +13,10 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 import java.time.Clock
 import java.time.Duration
@@ -258,17 +260,22 @@ class FrequencyEventLog(
     /** After a failed check, no new one before this. */
     private var nordicRetryAt: Instant = Instant.EPOCH
 
-    suspend fun run() {
+    /** The ENTSO-E search runs beside the scan: it can take many minutes, and new events must not wait for it. */
+    suspend fun run() = coroutineScope {
+        launch { everyMinute("Frequency event log", { lastError = it }) { scan() } }
+        if (nordic != null) launch { everyMinute("Nordic outage search", { if (it != null) nordicNote = it }) { checkNordic() } }
+    }
+
+    private suspend fun everyMinute(what: String, report: (String?) -> Unit, block: suspend () -> Unit) {
         while (coroutineContext.isActive) {
             try {
-                scan()
-                checkNordic()
-                lastError = null
+                block()
+                report(null)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                lastError = e.message ?: e::class.simpleName
-                log.warn("Frequency event log failed: {}", e.message)
+                report(e.message ?: e::class.simpleName)
+                log.warn("{} failed: {}", what, e.message)
             }
             delay(Duration.ofMinutes(1).toMillis())
         }
