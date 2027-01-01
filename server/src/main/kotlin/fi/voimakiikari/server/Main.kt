@@ -75,7 +75,8 @@ fun main() {
             link = { inArea, outArea, from, to -> transmission.fetchDirection(inArea, outArea, from, to).outages },
         )
     }
-    val events = FrequencyEventLog(store, clock, nordic?.let { it::find })
+    val schedules = config.entsoeApiKey?.let { key -> NordicScheduleSearch(EntsoeScheduleClient(http, config.entsoeBaseUrl, key)::fetch) }
+    val events = FrequencyEventLog(store, clock, nordic?.let { it::find }, schedules?.let { it::find })
     scope.launch { events.run() }
 
     val usage = if (config.usageStatsEnabled) UsageStats(store, clock) else null

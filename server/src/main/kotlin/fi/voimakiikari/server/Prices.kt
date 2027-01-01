@@ -74,10 +74,14 @@ class EntsoePriceSource(
          * every position, A03 omits positions whose price repeats the previous one,
          * so gaps are filled forward up to the end of the period.
          */
-        fun parseA44(xml: String): List<PricePoint> {
+        fun parseA44(xml: String): List<PricePoint> =
+            parseSteps(xml, "price.amount").map { PricePoint(it.start, it.end, it.value) }
+
+        /** The values in the points' [valueTag], oldest first; empty for an Acknowledgement. */
+        internal fun parseSteps(xml: String, valueTag: String): List<MarketStep> {
             val doc = parseEntsoeXml(xml)
             if (doc.documentElement.tagName.endsWith("Acknowledgement_MarketDocument")) return emptyList()
-            val result = sortedMapOf<Instant, PricePoint>()
+            val result = sortedMapOf<Instant, MarketStep>()
             for (series in doc.documentElement.childElements("TimeSeries")) {
                 for (period in series.childElements("Period")) {
                     val interval = period.childElements("timeInterval").firstOrNull() ?: continue
@@ -86,25 +90,27 @@ class EntsoePriceSource(
                     val step = Duration.parse(period.childText("resolution") ?: continue)
                     val byPosition = period.childElements("Point").mapNotNull { p ->
                         val pos = p.childText("position")?.toIntOrNull() ?: return@mapNotNull null
-                        val price = p.childText("price.amount")?.toDoubleOrNull() ?: return@mapNotNull null
-                        pos to price
+                        val value = p.childText(valueTag)?.toDoubleOrNull() ?: return@mapNotNull null
+                        pos to value
                     }.toMap()
                     val slots = (Duration.between(start, end).seconds / step.seconds).toInt()
                     var last: Double? = null
                     for (pos in 1..slots) {
-                        val price = byPosition[pos] ?: last ?: continue
-                        last = price
+                        val value = byPosition[pos] ?: last ?: continue
+                        last = value
                         val s = start.plus(step.multipliedBy((pos - 1).toLong()))
                         // Several TimeSeries can cover the same period; keep the first.
-                        result.putIfAbsent(s, PricePoint(s, s.plus(step), price))
+                        result.putIfAbsent(s, MarketStep(s, s.plus(step), value))
                     }
                 }
             }
             return result.values.toList()
         }
-
     }
 }
+
+/** One value of a Publication_MarketDocument, in force from [start] to [end]. */
+data class MarketStep(val start: Instant, val end: Instant, val value: Double)
 
 /** ENTSO-E writes times like `2026-12-04T23:00Z`, without seconds. */
 internal fun normalise(t: String): String =

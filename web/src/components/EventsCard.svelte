@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { changeMw, roundTens, topChanges } from '../lib/events';
+  import { changeMw, roundTens, scheduleIsBig, topChanges } from '../lib/events';
   import { formatChange, formatMw, formatNumber, formatTime } from '../lib/format';
   import { i18n, localName, t, type Key } from '../lib/i18n.svelte';
   import { live } from '../lib/live.svelte';
@@ -54,11 +54,24 @@
       .filter(Boolean)
       .join(' ');
 
+  function schedule(e: FrequencyEvent): string | null {
+    const s = e.schedule;
+    if (s?.netChangeMw == null || !s.links.length) return null;
+    const signed = (mw: number) => formatChange(mw, lang);
+    const top = s.links[0];
+    return [
+      t('eventSchedule', signed(s.netChangeMw), `${top.name} ${signed(top.afterMw - top.beforeMw)} MW`, s.rank ?? '–', s.of ?? '–'),
+      scheduleIsBig(e) == null ? null : t(scheduleIsBig(e) ? 'eventScheduleBig' : 'eventScheduleSmall'),
+      s.missing?.length ? t('eventScheduleMissing', s.missing.join(', ')) : null,
+    ].filter((x) => x != null).join(' ');
+  }
+
   function details(e: FrequencyEvent): string[] {
     const top = topChanges(e);
     return [
       share(e),
       e.marketBoundary ? t(BOUNDARIES[e.marketBoundary]) : null,
+      schedule(e),
       top.length ? t('eventChanges', top.map(change).join(', ')) + '.' : null,
       !e.nordic ? null : e.nordic.outages.length ? t('eventOutages', e.nordic.outages.map(outage).join('; ')) + '.' : e.nordic.failed ? null : t('eventNoOutages'),
       e.nordic?.failed ? t('eventOutagesPartial') : null,

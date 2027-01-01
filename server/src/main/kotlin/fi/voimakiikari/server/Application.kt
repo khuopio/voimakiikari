@@ -286,6 +286,8 @@ internal suspend fun ServerState.healthJson(): JsonObject {
             put("lastError", events?.lastError)
             put("nordicLastSuccess", events?.nordicLastSuccess?.toString())
             put("nordicNote", events?.nordicNote)
+            put("schedulesLastSuccess", events?.schedulesLastSuccess?.toString())
+            put("schedulesNote", events?.schedulesNote)
         }
         // Kept at the top level for anything that already reads it.
         put("fingridCallsLast24h", limiter?.callsInLast24h())

@@ -1,7 +1,5 @@
 package fi.voimakiikari.server
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -61,44 +59,27 @@ class NordicOutageSearch(
         fun begins(start: Instant) = start >= earliest && start <= latest
 
         val found = mutableListOf<NordicOutage>()
-        /** One call and what to do with its answer, so that a failed one can be made again. */
-        class Query(val name: String, val run: suspend () -> Unit)
         val queries = buildList {
             // Losing production can only pull frequency down.
-            if (!event.over) for ((zone, eic) in ZONES) add(Query(zone) {
+            if (!event.over) for ((zone, eic) in ZONES) add(EntsoeQuery(zone) {
                 OutageParser.latest(production(eic, from, to))
                     .filter { !it.planned && begins(it.start) && (it.maxUnavailableMw() ?: 0.0) >= MIN_MW }
                     .mapTo(found) { NordicOutage(zone, it.unit, it.maxUnavailableMw(), false, it.start, it.reasonText) }
             })
             // Losing a link moves it either way, depending on which way the link was carrying power.
-            for ((name, ends) in LINKS) for ((inArea, outArea) in listOf(ends, ends.second to ends.first)) add(Query(name) {
+            for ((name, ends) in LINKS) for ((inArea, outArea) in listOf(ends, ends.second to ends.first)) add(EntsoeQuery(name) {
                 TransmissionParser.latest(link(inArea, outArea, from, to))
                     .filter { !it.planned && begins(it.start) }
                     .mapTo(found) { NordicOutage(name, it.assets.joinToString().ifEmpty { name }, null, true, it.start, it.reasonText) }
             })
         }
 
-        var lastError: String? = null
-        suspend fun failing(ask: List<Query>): List<Query> = ask.filter { q ->
-            delay(spacing.toMillis())
-            try {
-                q.run()
-                false
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                lastError = "${q.name}: ${e.message ?: e::class.simpleName}"
-                true
-            }
-        }
-        // ENTSO-E times out now and then, so what failed is asked once more.
-        val failed = failing(failing(queries))
-        if (failed.isEmpty()) lastError = null
+        val result = runQueries(queries, spacing)
 
         // The same unit is often reported both as a plant and a unit, and a link once per direction.
         val outages = found.distinctBy { Triple(it.place, if (it.link) it.name else it.mw, it.start) }
             .sortedWith(compareByDescending<NordicOutage> { it.mw ?: 0.0 }.thenBy { it.start })
-        return NordicFindings(outages, queries.size, failed.size, lastError)
+        return NordicFindings(outages, queries.size, result.failed.size, result.lastError)
     }
 
     companion object {

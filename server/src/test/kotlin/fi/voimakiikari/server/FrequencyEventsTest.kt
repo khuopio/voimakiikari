@@ -202,7 +202,7 @@ class FrequencyEventsTest {
         store.upsertSamples(177, minutes(*calm, 49.88))
         var asked = 0
         var fail = true
-        val log = FrequencyEventLog(store, clock) { asked++; NordicFindings(emptyList(), 2, if (fail) 2 else 0, "x".takeIf { fail }) }
+        val log = FrequencyEventLog(store, clock, nordic = { asked++; NordicFindings(emptyList(), 2, if (fail) 2 else 0, "x".takeIf { fail }) })
         suspend fun after(d: Duration): Int { clock.advance(d); log.scan(); log.checkNordic(); return asked }
 
         assertEquals(0, after(Duration.ofMinutes(5)))

@@ -264,6 +264,7 @@ export function demoEvents(now: Date): EventList {
         cause: 'elsewhere', finlandMw: 51, neededMw: 732,
         changes: [{ key: 'flow.SE3', beforeMw: -330, afterMw: -201 }, { key: 'flow.SE1', beforeMw: -1853, afterMw: -1934 }, { key: 'flow.EE', beforeMw: 987, afterMw: 946 }],
         nordic: { checkedAt: at(-4), queries: 24, failed: 0, outages: [] },
+        schedule: { checkedAt: at(-4), netChangeMw: -1240, rank: 2, of: 95, links: [{ name: 'NO2–DE', beforeMw: 1400, afterMw: 600 }, { name: 'SE4–LT', beforeMw: 700, afterMw: 260 }], missing: ['NO2–GB'] },
       },
       {
         start: at(-30, 17), end: at(-30, 22), settled: true, readingsOutside: 5, direction: 'under', extremeHz: 49.842, sudden: true, marketBoundary: null,

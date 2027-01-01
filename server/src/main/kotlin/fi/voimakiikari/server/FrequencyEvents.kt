@@ -163,19 +163,24 @@ data class FinlandChange(val changes: List<SeriesChange>, val event: FrequencyEv
  * market day changes at midnight Central European time.
  */
 fun marketBoundary(event: FrequencyEvent): String? {
+    val t = boundaryTime(event)?.atZone(MARKET_ZONE) ?: return null
+    return if (t.minute != 0) "quarter" else if (t.hour != 0) "hour" else "day"
+}
+
+/** The start of the market period whose change a sudden event falls on. */
+fun boundaryTime(event: FrequencyEvent): Instant? {
     if (!event.sudden) return null
     val s = event.to.start.epochSecond
     val nearest = Math.floorDiv(s + 450, 900L) * 900
-    if (abs(s - nearest) > 90) return null
-    val t = Instant.ofEpochSecond(nearest).atZone(MARKET_ZONE)
-    return if (t.minute != 0) "quarter" else if (t.hour != 0) "hour" else "day"
+    return Instant.ofEpochSecond(nearest).takeIf { abs(s - nearest) <= 90 }
 }
 
 private val MARKET_ZONE = ZoneId.of("Europe/Brussels")
 
 /** The saved events, one row each, as the JSON that `/events` serves. */
 class EventStore(private val store: Store) {
-    data class Row(val start: Instant, val end: Instant, val settled: Boolean, val body: String, val nordic: String?, val nordicChecks: Int)
+    data class Row(val start: Instant, val end: Instant, val settled: Boolean, val body: String, val nordic: String?, val nordicChecks: Int,
+        val schedule: String?, val scheduleChecks: Int)
 
     init {
         store.withConnection { c ->
@@ -185,18 +190,22 @@ class EventStore(private val store: Store) {
                         start_utc INTEGER PRIMARY KEY, end_utc INTEGER NOT NULL, settled INTEGER NOT NULL,
                         body TEXT NOT NULL, nordic TEXT, nordic_checks INTEGER NOT NULL DEFAULT 0)""",
                 )
+                // Added after the table was first deployed.
+                val columns = it.executeQuery("PRAGMA table_info(frequency_events)").use { rs -> buildSet { while (rs.next()) add(rs.getString("name")) } }
+                if ("schedule" !in columns) it.execute("ALTER TABLE frequency_events ADD COLUMN schedule TEXT")
+                if ("schedule_checks" !in columns) it.execute("ALTER TABLE frequency_events ADD COLUMN schedule_checks INTEGER NOT NULL DEFAULT 0")
             }
         }
     }
 
     /** Events that began at or after [from], newest first. */
     fun since(from: Instant): List<Row> = store.withConnection { c ->
-        c.prepareStatement("SELECT start_utc, end_utc, settled, body, nordic, nordic_checks FROM frequency_events WHERE start_utc >= ? ORDER BY start_utc DESC").use { ps ->
+        c.prepareStatement("SELECT start_utc, end_utc, settled, body, nordic, nordic_checks, schedule, schedule_checks FROM frequency_events WHERE start_utc >= ? ORDER BY start_utc DESC").use { ps ->
             ps.setLong(1, from.epochSecond)
             ps.executeQuery().use { rs ->
                 buildList {
                     while (rs.next()) {
-                        add(Row(Instant.ofEpochSecond(rs.getLong(1)), Instant.ofEpochSecond(rs.getLong(2)), rs.getInt(3) == 1, rs.getString(4), rs.getString(5), rs.getInt(6)))
+                        add(Row(Instant.ofEpochSecond(rs.getLong(1)), Instant.ofEpochSecond(rs.getLong(2)), rs.getInt(3) == 1, rs.getString(4), rs.getString(5), rs.getInt(6), rs.getString(7), rs.getInt(8)))
                     }
                 }
             }
@@ -214,10 +223,14 @@ class EventStore(private val store: Store) {
     }
 
     /** [checks] is how many of the planned checks are now behind it. */
-    fun setNordic(start: Instant, nordic: String?, checks: Int) {
+    fun setNordic(start: Instant, nordic: String?, checks: Int) = setFindings("nordic", start, nordic, checks)
+
+    fun setSchedule(start: Instant, schedule: String?, checks: Int) = setFindings("schedule", start, schedule, checks)
+
+    private fun setFindings(column: String, start: Instant, json: String?, checks: Int) {
         store.withConnection { c ->
-            c.prepareStatement("UPDATE frequency_events SET nordic = ?, nordic_checks = ? WHERE start_utc = ?").use { ps ->
-                ps.setString(1, nordic); ps.setInt(2, checks); ps.setLong(3, start.epochSecond)
+            c.prepareStatement("UPDATE frequency_events SET $column = ?, ${column}_checks = ? WHERE start_utc = ?").use { ps ->
+                ps.setString(1, json); ps.setInt(2, checks); ps.setLong(3, start.epochSecond)
                 ps.executeUpdate()
             }
         }
@@ -242,6 +255,8 @@ class FrequencyEventLog(
     private val clock: Clock,
     /** Unplanned outages around an event in the Nordic countries and on their links; null without an ENTSO-E key. */
     private val nordic: (suspend (FrequencyEvent) -> NordicFindings)? = null,
+    /** How the schedules of the links out of the Nordic area changed at a given time; null without an ENTSO-E key. */
+    private val schedules: (suspend (Instant) -> ScheduleFindings)? = null,
 ) {
     private val log = LoggerFactory.getLogger(FrequencyEventLog::class.java)
     private val events = EventStore(store)
@@ -259,11 +274,17 @@ class FrequencyEventLog(
         private set
     /** After a failed check, no new one before this. */
     private var nordicRetryAt: Instant = Instant.EPOCH
+    @Volatile var schedulesLastSuccess: Instant? = null
+        private set
+    @Volatile var schedulesNote: String? = null
+        private set
+    private var schedulesRetryAt: Instant = Instant.EPOCH
 
     /** The ENTSO-E search runs beside the scan: it can take many minutes, and new events must not wait for it. */
     suspend fun run() = coroutineScope {
         launch { everyMinute("Frequency event log", { lastError = it }) { scan() } }
         if (nordic != null) launch { everyMinute("Nordic outage search", { if (it != null) nordicNote = it }) { checkNordic() } }
+        if (schedules != null) launch { everyMinute("Nordic schedule search", { if (it != null) schedulesNote = it }) { checkSchedules() } }
     }
 
     private suspend fun everyMinute(what: String, report: (String?) -> Unit, block: suspend () -> Unit) {
@@ -313,7 +334,7 @@ class FrequencyEventLog(
         val row = due.firstOrNull() ?: return
         // An event found late (the first round after an install) needs one check, not all three.
         val checks = CHECK_AFTER.count { Duration.between(row.end, now) >= it }
-        val event = FrequencyDetector.detect(store.samples(frequencyId, row.start.minusSeconds(3600), row.end)).firstOrNull { it.start == row.start }
+        val event = eventOf(row)
             ?: return events.setNordic(row.start, row.nordic, checks)
         val findings = ask(event)
         nordicNote = "${findings.queries - findings.failed}/${findings.queries} queries ok" + (findings.lastError?.let { "; last error: $it" } ?: "")
@@ -323,6 +344,32 @@ class FrequencyEventLog(
         }
         nordicLastSuccess = now
         events.setNordic(row.start, findings.json(now).toString(), checks)
+    }
+
+    private fun eventOf(row: EventStore.Row): FrequencyEvent? =
+        FrequencyDetector.detect(store.samples(frequencyId, row.start.minusSeconds(3600), row.end)).firstOrNull { it.start == row.start }
+
+    /** Schedules are known beforehand but corrected after intraday trade, so they are read again after a day. */
+    internal suspend fun checkSchedules() {
+        val ask = schedules ?: return
+        val now = clock.instant()
+        if (now < schedulesRetryAt) return
+        val row = events.since(now.minus(Duration.ofDays(7))).firstOrNull { row ->
+            row.settled && row.scheduleChecks < SCHEDULES_AFTER.size && Duration.between(row.end, now) >= SCHEDULES_AFTER[row.scheduleChecks]
+        } ?: return
+        val checks = SCHEDULES_AFTER.count { Duration.between(row.end, now) >= it }
+        // Away from a market period change there is no schedule change to look at.
+        val at = eventOf(row)?.let(::boundaryTime) ?: return events.setSchedule(row.start, row.schedule, checks)
+        val findings = ask(at)
+        schedulesNote = "${findings.queries - findings.failed}/${findings.queries} queries ok, ${findings.links.size} links" +
+            (if (findings.missing.isEmpty()) "" else "; no schedule: ${findings.missing.joinToString()}") +
+            (findings.lastError?.let { "; last error: $it" } ?: "")
+        if (findings.failed == findings.queries) {
+            schedulesRetryAt = now.plus(Duration.ofMinutes(15))
+            return
+        }
+        schedulesLastSuccess = now
+        events.setSchedule(row.start, findings.json(now).toString(), checks)
     }
 
     private fun body(e: FrequencyEvent, finland: FinlandChange?, settled: Boolean): JsonObject = buildJsonObject {
@@ -356,7 +403,7 @@ class FrequencyEventLog(
         }
     }
 
-    /** `/events`: newest first. `nordic` is null until ENTSO-E has been asked. */
+    /** `/events`: newest first. `nordic` and `schedule` are null until ENTSO-E has been asked. */
     fun json(days: Long): JsonObject {
         val now = clock.instant()
         return buildJsonObject {
@@ -368,7 +415,8 @@ class FrequencyEventLog(
             putJsonArray("events") {
                 events.since(now.minus(Duration.ofDays(days))).forEach { row ->
                     val nordic: JsonElement = row.nordic?.let(Json::parseToJsonElement) ?: JsonNull
-                    add(JsonObject(Json.parseToJsonElement(row.body).jsonObject + ("nordic" to nordic)))
+                    val schedule: JsonElement = row.schedule?.let(Json::parseToJsonElement) ?: JsonNull
+                    add(JsonObject(Json.parseToJsonElement(row.body).jsonObject + mapOf("nordic" to nordic, "schedule" to schedule)))
                 }
             }
         }
@@ -379,6 +427,7 @@ class FrequencyEventLog(
         private val SETTLE: Duration = Duration.ofMinutes(30)
         private val GIVE_UP: Duration = Duration.ofHours(3)
         val KEEP: Duration = Duration.ofDays(400)
+        private val SCHEDULES_AFTER = listOf(Duration.ofMinutes(30), Duration.ofHours(24))
         private val CHECK_AFTER = listOf(Duration.ofMinutes(30), Duration.ofHours(6), Duration.ofHours(24))
     }
 }
