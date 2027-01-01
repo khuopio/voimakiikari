@@ -16,7 +16,7 @@
   import { borderStates, netPosition, parseTime } from '../lib/transfers';
   import { MAP_H, MAP_W } from '../lib/map';
   import { WALL_MIN_WIDTH, fitBox, loadWallTheme, saveWallTheme, wallFontPx, type WallTheme } from '../lib/control';
-  import { COLORS, wallCharts, type Span, type WallChartId } from '../lib/wallCharts';
+  import { COLORS, productionChart, wallCharts, type Span, type WallChartId } from '../lib/wallCharts';
   import ChartDialog from '../components/ChartDialog.svelte';
   import ChartTitle from '../components/ChartTitle.svelte';
   import PriceBars from '../components/PriceBars.svelte';
@@ -231,6 +231,18 @@
   );
   let openChart = $state<WallChartId | null>(null);
   const opener = (id: WallChartId) => () => (openChart = id);
+  /** The production type whose chart is open, by key. */
+  let openType = $state<string | null>(null);
+  const openTypeChart = $derived.by(() => {
+    const type = productionTypes.find((p) => p.key === openType);
+    return type ? (type.key === 'wind' ? charts.wind : productionChart(type)) : null;
+  });
+  const dialogChart = $derived(openChart ? charts[openChart] : openTypeChart);
+  const dialogOutages = $derived(openType ? typeOutages(live.snapshot, openType) : null);
+  const closeChart = () => {
+    openChart = null;
+    openType = null;
+  };
   const span = $derived<Span>({ from: day, now: nowS, to: ahead, forecastFrom: nowS - 3600 });
   const lines = (id: WallChartId, s = span) => charts[id].lines(history, s);
 
@@ -370,9 +382,8 @@
           <div class={['type', { none: r.mw == null || r.mw < 0.5 }]}>
             <span class="swatch" style:background={r.type.color}></span>
             <span class="name">
-              {#if out.count > 0}
-                <button class={['type-outage', { red: out.red }]} aria-haspopup="dialog" title={t('controlOutagesOpen')} onclick={() => openOutages(r.type.key)}>{localName(r.type)}<i aria-hidden="true">&nbsp;›</i></button>
-              {:else}{localName(r.type)}{/if}
+              <button class="type-open" aria-haspopup="dialog" title={t('chartOpen')} onclick={() => (openType = r.type.key)}>{localName(r.type)}</button>
+              {#if out.count > 0}<button class={['type-outage', { red: out.red }]} aria-haspopup="dialog" aria-label="{localName(r.type)}: {t('controlOutagesOpen')}" title={t('controlOutagesOpen')} onclick={() => openOutages(r.type.key)}>›</button>{/if}
             </span>
             <span class={['mw', { stale: r.stale }]}>{r.mw == null ? '–' : formatMw(r.mw, lang)}</span>
             <span class="share muted">{r.sharePct == null ? '' : `${formatPercent(r.sharePct, lang)} %`}</span>
@@ -643,8 +654,24 @@
   </div>
 </div>
 
-{#if openChart}
-  <ChartDialog chart={charts[openChart]} initial={history} height={Math.max(220, vh - fontPx * 14)} fontPx={Math.round(fontPx * 0.9)} onclose={() => (openChart = null)} />
+{#if dialogChart}
+  <ChartDialog
+    chart={dialogChart}
+    initial={history}
+    height={Math.max(220, vh - fontPx * 14)}
+    fontPx={Math.round(fontPx * 0.9)}
+    outages={dialogOutages?.count
+      ? {
+          red: dialogOutages.red,
+          open: () => {
+            const type = openType;
+            closeChart();
+            openOutages(type);
+          },
+        }
+      : undefined}
+    onclose={closeChart}
+  />
 {/if}
 
 {#if eventsOpen && events}
@@ -754,12 +781,17 @@
   .types { flex: none; display: flex; flex-direction: column; }
   .outage-line,
   .reactor-outage { background: none; border: none; padding: 0; text-align: left; cursor: pointer; }
-  /* The button's box covers the whole row, so a click anywhere on the row opens the window. */
+  /* The name's button covers the whole row, so a click anywhere on it opens the chart; the outage mark sits on top. */
+  .type-open,
   .type-outage { background: none; border: none; padding: 0; text-align: left; line-height: inherit; cursor: pointer; }
-  .type-outage::after { content: ''; position: absolute; inset: 0; }
-  .type-outage:hover { text-decoration: underline; }
-  .type-outage i { font-style: normal; font-weight: 700; color: var(--warn); }
-  .type-outage.red i { color: var(--import); }
+  .type-open::after { content: ''; position: absolute; inset: 0; }
+  .type-open { min-width: 0; }
+  .type-open:hover { text-decoration: underline; }
+  .type-outage { position: relative; z-index: 1; font-weight: 700; color: var(--warn); }
+  /* A bigger target than the mark itself. */
+  .type-outage::after { content: ''; position: absolute; inset: -0.1rem -0.3rem; }
+  .type-outage.red { color: var(--import); }
+  .idle .type-open,
   .idle .type-outage,
   .idle .outage-line,
   .idle .reactor-outage { cursor: none; }
@@ -786,7 +818,7 @@
   }
   .type.none { opacity: 0.55; }
   .type .swatch { grid-row: 1 / 3; align-self: stretch; border-radius: 2px; }
-  .type .name { overflow-wrap: break-word; hyphens: auto; }
+  .type .name { display: flex; align-items: flex-end; gap: 0.3rem; overflow-wrap: break-word; hyphens: auto; }
   .type .mw { text-align: right; font-weight: 700; align-self: end; }
   .type .share { text-align: right; font-size: 0.8rem; align-self: end; }
   .type .bar { grid-column: 2 / 5; grid-row: 2; height: 0.25rem; background: color-mix(in srgb, var(--muted) 12%, transparent); border-radius: 2px; overflow: hidden; }

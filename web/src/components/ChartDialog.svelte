@@ -17,6 +17,7 @@
     initial,
     height,
     fontPx,
+    outages,
     onclose,
   }: {
     chart: WallChart;
@@ -24,6 +25,8 @@
     initial: History | null;
     height: number;
     fontPx: number;
+    /** A button to the outages behind this chart, when there are any. */
+    outages?: { red: boolean; open: () => void };
     onclose: () => void;
   } = $props();
 
@@ -87,8 +90,11 @@
 >
   <div class="body">
     <div class="top">
-      <h2 id="chart-dialog-title">{t(chart.title)}</h2>
-      <RangeChips bind:range label={t(chart.title)} />
+      <h2 id="chart-dialog-title">{chart.title}</h2>
+      <RangeChips bind:range label={chart.title} />
+      {#if outages}
+        <button class={['outages', { red: outages.red }]} aria-haspopup="dialog" onclick={outages.open}>{t('outagesDialogTitle')} <span aria-hidden="true">›</span></button>
+      {/if}
       <button class="close" onclick={onclose} aria-label={t('close')}>✕</button>
     </div>
     <div class="plot" style:min-height="{height}px">
@@ -118,6 +124,9 @@
   .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; margin-bottom: 0.8rem; }
   h2 { font-size: 1.3rem; margin: 0; }
   .close { margin-left: auto; background: none; border: none; font-size: 1.3rem; cursor: pointer; padding: 0.25rem 0.5rem; }
+  .outages { background: none; border: none; padding: 0; font-weight: 600; color: var(--warn); cursor: pointer; }
+  .outages.red { color: var(--import); }
+  .outages:hover { text-decoration: underline; }
   p { margin: 0; }
   /* Kept when empty, so the window does not change size between ranges. */
   .small { margin-top: 0.6rem; min-height: 1.3em; }
