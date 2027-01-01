@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { demoHistory } from '../mock/demo';
 import { HISTORY_RANGES } from './model';
-import { chartSpan, RANGE_HOURS, wallCharts, type WallChartId } from './wallCharts';
+import { productionTypes } from './registry';
+import { chartSpan, productionChart, RANGE_HOURS, wallCharts, type WallChartId } from './wallCharts';
 
 const now = new Date('2026-12-31T10:00:00Z');
 const nowS = now.getTime() / 1000;
@@ -21,6 +22,14 @@ describe('control room charts', () => {
           expect(l.t.at(-1)).toBeLessThanOrEqual(s.to);
         }
       }
+    }
+  });
+
+  it('has a chart for every production type', () => {
+    for (const type of productionTypes) {
+      const chart = productionChart(type);
+      const h = demoHistory(chart.keys, '24h', now);
+      for (const l of chart.lines(h, chartSpan(chart, '24h', nowS, h))) expect(l.t.length, type.key).toBeGreaterThan(0);
     }
   });
 
