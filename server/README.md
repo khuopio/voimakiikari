@@ -111,6 +111,19 @@ Transmission outages on Finland's borders come from the same source (document ty
 
 Outages in force now and those starting within `days` days (1–30, default 7), active ones first by MW out, then by start time. Each has `id`, `unit`, `plant`, `fuel` (nuclear, hydro, wind, solar, biomass, coal, gas, oil, peat, storage or other), `installedMw`, `unavailableMw` (now; null before the start), `maxUnavailableMw`, `planned` (false for an unplanned outage), `active`, `start`, `end`, `reason` and `revision`. `transmission` lists the border outages in the same window. Each has `id`, `border` (SE1, SE3, EE or NO), `direction` (export = from Finland, import = into Finland), `assets` (line, cable or substation names), `assetType` (ac, dc, substation or transformer), `availableMw` (now), `minAvailableMw`, `planned`, `active`, `start`, `end`, `reason` and `revision`. `alertMw` (300) is the size of an unplanned outage that the apps raise an alert for (yellow for wind or solar, whose output depends on the weather anyway, red for the rest).
 
+### `GET /events?days=7`
+
+The log of frequency deviations, newest first, for the last `days` days (1–400, default 7). An event is a run of one-minute readings outside 49.9–50.1 Hz (gaps of up to 10 minutes joined), or a change of 0.08 Hz or more between two readings. Events are saved in the database with the changes around them, so they stay for 400 days although the readings themselves are kept for 7. The first start goes through every stored reading.
+
+Each event has `start`, `end`, `settled` (false until the data after it is in), `readingsOutside`, `direction` (`over` or `under`), `extremeHz`, `extremeAt`, `sudden`, `change` (the two readings the figures explain: the biggest one-minute step, or for a slow drift the last near-normal reading and the extreme), `marketBoundary` (`day`, `hour`, `quarter` or null: a sudden change within 90 s of a market period change, `day` being midnight Central European time), `kineticEnergyGws`, `changes` (`key`, `beforeMw`, `afterMw`: the average of the two values before and after), and:
+
+- `finlandMw`: the change in production − consumption − export to Estonia, which is how much more Finland fed the Nordic synchronous area, positive when it pushed frequency the way it went.
+- `neededMw`: the imbalance it takes to move the frequency that much, from the 6,000 MW/Hz that FCR-N gives. The real figure is higher, since loads and FCR-D also react.
+- `cause`: `finland` when the first is at least half of the second, `partly` from a fifth, `elsewhere` below that, `unknown` without data. It is an estimate: Fingrid's series come every 3 minutes, and schedules and reserves move at the same time.
+- `nordic`: null until ENTSO-E has been asked (needs `ENTSOE_API_KEY`), then the unplanned outages that began within 10 minutes of the change: production units of 100 MW or more in the zones of the Nordic synchronous area (A77, A80; only for low frequency) and the DC links out of it plus Fenno-Skan (A78). Asked 30 minutes, 6 hours and 24 hours after the event, since messages come late; up to 46 calls each time. `failed` of `queries` tells how many calls failed.
+
+`/health` shows `events.lastRun`, `lastError`, `nordicLastSuccess` and `nordicNote`; a failure never makes the server `degraded`.
+
 ### `GET /history`
 
 | Parameter | Example | Meaning |

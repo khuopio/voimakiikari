@@ -49,6 +49,7 @@ class ServerState(
     val tvo: TvoPoller? = null,
     val units: EntsoeUnitPoller? = null,
     val outages: OutagePoller? = null,
+    val events: FrequencyEventLog? = null,
     val usage: UsageStats? = null,
     val releases: GitHubReleases? = null,
     val statsPath: String? = null,
@@ -161,13 +162,24 @@ fun Application.module(state: ServerState) {
             call.response.cacheControl(CacheControl.MaxAge(maxAgeSeconds = 60, visibility = CacheControl.Visibility.Public))
             call.respondText(OutageJson.list(poller, state.clock.instant(), days).toString(), ContentType.Application.Json)
         }
+        get("/events") {
+            countUsage(state, "events")
+            val log = state.events
+            if (log == null) {
+                call.respondText(error("the event log is not running").toString(), ContentType.Application.Json, HttpStatusCode.NotFound)
+                return@get
+            }
+            val days = call.request.queryParameters["days"]?.toLongOrNull()?.coerceIn(1, FrequencyEventLog.KEEP.toDays()) ?: 7
+            call.response.cacheControl(CacheControl.MaxAge(maxAgeSeconds = 60, visibility = CacheControl.Visibility.Public))
+            call.respondText(log.json(days).toString(), ContentType.Application.Json)
+        }
         get("/health") {
             call.response.cacheControl(CacheControl.NoCache(null))
             call.respondText(state.healthJson().toString(), ContentType.Application.Json)
         }
         get("/") {
             call.respondText(
-                "Voimakiikari cache server. Endpoints: /snapshot, /history?series=flow.SE1&range=24h, /outages?days=7, /health. " +
+                "Voimakiikari cache server. Endpoints: /snapshot, /history?series=flow.SE1&range=24h, /outages?days=7, /events?days=7, /health. " +
                     "Data: Fingrid open data (CC BY 4.0), ENTSO-E Transparency Platform, and Olkiluoto unit output from tvo.fi.",
             )
         }
@@ -267,6 +279,13 @@ internal suspend fun ServerState.healthJson(): JsonObject {
             put("transmissionLastError", outages?.transmissionLastError)
             put("transmissionNote", outages?.transmissionNote?.invoke())
             put("transmissionKnown", outages?.transmission?.size)
+        }
+        // The frequency event log; reported here, never changes the top-level status.
+        putJsonObject("events") {
+            put("lastRun", events?.lastRun?.toString())
+            put("lastError", events?.lastError)
+            put("nordicLastSuccess", events?.nordicLastSuccess?.toString())
+            put("nordicNote", events?.nordicNote)
         }
         // Kept at the top level for anything that already reads it.
         put("fingridCallsLast24h", limiter?.callsInLast24h())

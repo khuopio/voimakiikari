@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { fetchHistory } from '../lib/api';
+  import { fetchEvents, fetchHistory } from '../lib/api';
   import { i18n, t } from '../lib/i18n.svelte';
   import { formatMw, formatNumber } from '../lib/format';
   import { live } from '../lib/live.svelte';
-  import type { History, HistoryRange } from '../lib/model';
+  import type { FrequencyEvent, History, HistoryRange } from '../lib/model';
   import { pollWhileVisible } from '../lib/poll';
   import { FORECAST_KEYS, REGULATION_KEYS, SERIES } from '../lib/registry';
   import { between, points } from '../lib/series';
   import { INERTIA_LOW_GWS, INERTIA_VERY_LOW_GWS, NORMAL_FREQUENCY, inertiaLevel, reading, regulation } from '../lib/system';
   import { parseTime } from '../lib/transfers';
+  import EventsCard from '../components/EventsCard.svelte';
   import DataHeader from '../components/DataHeader.svelte';
   import Panel from '../components/Panel.svelte';
   import RangeChips from '../components/RangeChips.svelte';
@@ -54,6 +55,18 @@
     const r = range;
     return pollWhileVisible(() => load(r), 3 * 60_000);
   });
+
+  let events = $state.raw<FrequencyEvent[] | null>(null);
+  let eventsFailed = $state(false);
+  async function loadEvents() {
+    try {
+      events = (await fetchEvents()).events;
+      eventsFailed = false;
+    } catch {
+      eventsFailed = true;
+    }
+  }
+  $effect(() => pollWhileVisible(loadEvents, 3 * 60_000));
 
   const now = $derived(live.now);
   const nowS = $derived(Math.floor(now.getTime() / 1000));
@@ -304,6 +317,8 @@
     />
   </Panel>
 </div>
+
+<EventsCard {events} failed={eventsFailed} limit={5} />
 
 {#if anyStale}
   <p class="muted small">{t('staleHint')}</p>
