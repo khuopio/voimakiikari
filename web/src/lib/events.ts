@@ -22,5 +22,11 @@ export function recentEvents(events: FrequencyEvent[], now: Date, hours = 24): F
   return events.filter((e) => Date.parse(e.end) >= from);
 }
 
+/** Whether the scheduled change is at least the imbalance the deviation takes; null when either is unknown. */
+export function scheduleIsBig(e: FrequencyEvent): boolean | null {
+  const net = e.schedule?.netChangeMw;
+  return net == null || e.neededMw == null ? null : Math.abs(net) >= e.neededMw;
+}
+
 /** Finland's share and the power needed are estimates, so they are shown to the nearest 10 MW. */
 export const roundTens = (mw: number): number => Math.round(mw / 10) * 10;

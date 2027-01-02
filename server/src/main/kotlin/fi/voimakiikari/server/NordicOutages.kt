@@ -1,7 +1,5 @@
 package fi.voimakiikari.server
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -60,40 +58,28 @@ class NordicOutageSearch(
         val to = latest.truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(1))
         fun begins(start: Instant) = start >= earliest && start <= latest
 
-        var queries = 0
-        var failed = 0
-        var lastError: String? = null
-        suspend fun <T> ask(what: String, block: suspend () -> List<T>): List<T> {
-            if (queries++ > 0) delay(spacing.toMillis())
-            return try {
-                block()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failed++
-                lastError = "$what: ${e.message ?: e::class.simpleName}"
-                emptyList()
-            }
+        val found = mutableListOf<NordicOutage>()
+        val queries = buildList {
+            // Losing production can only pull frequency down.
+            if (!event.over) for ((zone, eic) in ZONES) add(EntsoeQuery(zone) {
+                OutageParser.latest(production(eic, from, to))
+                    .filter { !it.planned && begins(it.start) && (it.maxUnavailableMw() ?: 0.0) >= MIN_MW }
+                    .mapTo(found) { NordicOutage(zone, it.unit, it.maxUnavailableMw(), false, it.start, it.reasonText) }
+            })
+            // Losing a link moves it either way, depending on which way the link was carrying power.
+            for ((name, ends) in LINKS) for ((inArea, outArea) in listOf(ends, ends.second to ends.first)) add(EntsoeQuery(name) {
+                TransmissionParser.latest(link(inArea, outArea, from, to))
+                    .filter { !it.planned && begins(it.start) }
+                    .mapTo(found) { NordicOutage(name, it.assets.joinToString().ifEmpty { name }, null, true, it.start, it.reasonText) }
+            })
         }
 
-        val found = mutableListOf<NordicOutage>()
-        // Losing production can only pull frequency down.
-        if (!event.over) for ((zone, eic) in ZONES) {
-            OutageParser.latest(ask(zone) { production(eic, from, to) })
-                .filter { !it.planned && begins(it.start) && (it.maxUnavailableMw() ?: 0.0) >= MIN_MW }
-                .mapTo(found) { NordicOutage(zone, it.unit, it.maxUnavailableMw(), false, it.start, it.reasonText) }
-        }
-        // Losing a link moves it either way, depending on which way the link was carrying power.
-        for ((name, ends) in LINKS) {
-            val both = ask(name) { link(ends.first, ends.second, from, to) } + ask(name) { link(ends.second, ends.first, from, to) }
-            TransmissionParser.latest(both)
-                .filter { !it.planned && begins(it.start) }
-                .mapTo(found) { NordicOutage(name, it.assets.joinToString().ifEmpty { name }, null, true, it.start, it.reasonText) }
-        }
+        val result = runQueries(queries, spacing)
+
         // The same unit is often reported both as a plant and a unit, and a link once per direction.
         val outages = found.distinctBy { Triple(it.place, if (it.link) it.name else it.mw, it.start) }
             .sortedWith(compareByDescending<NordicOutage> { it.mw ?: 0.0 }.thenBy { it.start })
-        return NordicFindings(outages, queries, failed, lastError)
+        return NordicFindings(outages, queries.size, result.failed.size, result.lastError)
     }
 
     companion object {

@@ -151,6 +151,18 @@ export interface NordicOutage {
   reason?: string | null;
 }
 
+export interface NordicSchedule {
+  checkedAt?: string | null;
+  /** Change of the scheduled net export; null when no link had a schedule. */
+  netChangeMw?: number | null;
+  /** Where the size of the change falls among the [of] quarter-hour changes around it, 1 the biggest. */
+  rank?: number | null;
+  of?: number | null;
+  /** Net export per link, biggest change first. */
+  links: { name: string; beforeMw: number; afterMw: number }[];
+  missing?: string[];
+}
+
 /** Frequency outside 49.9–50.1 Hz, or a sudden jump (server/…/FrequencyEvents.kt). */
 export interface FrequencyEvent {
   start: string;
@@ -174,6 +186,8 @@ export interface FrequencyEvent {
   changes?: SeriesChange[];
   /** Null until ENTSO-E has been asked. */
   nordic?: { checkedAt?: string | null; queries?: number; failed?: number; outages: NordicOutage[] } | null;
+  /** How the schedules of the links out of the Nordic area changed then; null if not asked or not at a market period change. */
+  schedule?: NordicSchedule | null;
 }
 
 export interface EventList {
